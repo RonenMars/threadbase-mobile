@@ -146,7 +146,7 @@ function makeStyles(theme: Theme) {
       color: theme.text.primary,
       fontSize: 12,
       fontFamily: 'monospace',
-      lineHeight: 18,
+      lineHeight: 23,
     },
     strong: {
       fontWeight: '700',
@@ -179,7 +179,7 @@ function makeStyles(theme: Theme) {
     },
     headingMinor: {
       color: ansi[13],
-      fontWeight: '600',
+      fontWeight: '700',
     },
     itemRow: {
       flexDirection: 'row',
