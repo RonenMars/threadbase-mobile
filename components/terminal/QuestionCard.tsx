@@ -357,6 +357,7 @@ function makeStyles(theme: Theme, rtl: RtlStyleKit) {
   },
   questionLarge: {
     fontSize: 20,
+    fontWeight: '600',
     lineHeight: 28,
     marginBottom: spacing.md,
   },
