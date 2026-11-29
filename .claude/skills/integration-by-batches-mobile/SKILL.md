@@ -1,6 +1,6 @@
 ---
 name: integration-by-batches-mobile
-description: threadbase-mobile's side of batched PR integration - QA through a pushed test tag and qa.yml, jest/pod/shard specifics for building a batch, landing under the main protection ruleset, and the streamer-pairing rules. Use together with the shared skill threadbase-skills:integration-by-batches when the user says "batch the open PRs", "integrate in batches", or "group the PRs and QA each group" in this repo.
+description: threadbase-mobile's side of batched PR integration - QA through a pushed test tag and qa.yml, jest/pod/shard specifics for building a batch, landing under the main protection ruleset, and the streamer-pairing rules. Use together with the shared skill threadbase-skills:integration-by-batches when the user says "batch the open PRs", "integrate in batches", or "group the PRs and QA each group", or asks for a ThreadWave or Wave Run, in this repo.
 ---
 
 # Integration by batches (mobile)
@@ -68,6 +68,25 @@ curl -s -H "Authorization: Bearer $TOKEN" -H "x-goog-user-project: threadbase-10
 - After a squash-merge the next PR is `BEHIND`; the next `land-pr.sh` run rebases it.
 - The repo auto-deletes merged branches, so merging a parent closes its stacked children. The script refuses with `CHILDREN`; retarget them to `main` first.
 - `gh pr merge --delete-branch` also removes a clean local worktree and branch. The script never passes it.
+
+## Tracking QA on GitHub
+
+The shared skill's "Remote QA tracking" section and its `github-tracking.md` apply, with `"repo": "threadbase-mobile"`. What this repo adds:
+
+- **`Ready for QA` only after the Firebase release list above shows the expected release for every platform in the batch.** A green `qa.yml` is not enough. Fill `build` from that run:
+
+  | Spec field | Value |
+  |---|---|
+  | `sha`, `qaTag` | the tagged tip and the tag |
+  | `contains` | each PR with its `qa_head` SHA |
+  | `artifacts[].workflowRunId` | the `qa.yml` run id |
+  | `artifacts[].firebaseReleaseId`, `appVersion`, `buildNumber` | from the release list line |
+  | `artifacts[].verification` | that line, as printed |
+
+- Add nothing else from that command to the spec: no app id, project number, token or distribution link. The repo is public.
+- If both platforms are in scope, publish `Ready for QA` once both releases are listed. A platform added later makes a new build and resets every tick.
+- **A needed streamer change is a dependency** on that streamer batch's issue: the contract is the call in `services/api-client.ts`, with `level` `qa` and `condition` `deployed` when paired QA needs it running. A flag-gated feature that degrades correctly is `advisory` or `qa`, not `merge`.
+- A pass on the paired build says nothing about the degrade path. Give "old streamer" its own scenario.
 
 ## Traps seen on this repo
 
