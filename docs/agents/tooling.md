@@ -4,7 +4,7 @@ Everything on this page is optional. None of it is needed to build, test, or con
 
 ## Claude Code
 
-This repository enables no Claude plugins or third-party marketplaces by default. Project-specific skills under `.claude/skills/` load without installation (local iOS shipping, opt-in EAS shipping, the fastlane fallback, Cloudflare tunnel setup, and this repo's halves of the add-provider and integration-by-batches workflows). Expo framework guidance and UI design guidance belong in repository documentation or user-level tooling instead of the project skill catalog.
+This repository enables no Claude plugins or third-party marketplaces by default. Project-specific skills under `.claude/skills/` load without installation (local iOS shipping, opt-in EAS shipping, the fastlane fallback, Cloudflare tunnel setup, and this repo's halves of the add-provider and integration-by-batches workflows, the latter also callable as `threadwave-mobile`). Expo framework guidance and UI design guidance belong in repository documentation or user-level tooling instead of the project skill catalog.
 
 ### Shared skills plugin (optional)
 

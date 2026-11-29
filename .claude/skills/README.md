@@ -23,6 +23,7 @@ registering anything. Do not add a skill to `CLAUDE.md` just to make it visible;
 | [`setup-cloudflared`](setup-cloudflared/SKILL.md) | Exposing Metro over HTTPS through a Cloudflare tunnel for remote dev |
 | [`add-provider-mobile`](add-provider-mobile/SKILL.md) | Adding a new agent CLI start chip (health, badges, filters): this repo's file-level steps. The cross-repo workflow is the shared `threadbase-skills:add-provider` |
 | [`integration-by-batches-mobile`](integration-by-batches-mobile/SKILL.md) | Landing open PRs in QA-gated batches: this repo's QA tag, shard and landing specifics. The method is the shared `threadbase-skills:integration-by-batches` |
+| [`threadwave-mobile`](threadwave-mobile/SKILL.md) | The ThreadWave name for `integration-by-batches-mobile`; runs only when typed |
 | `_shared` | Not a skill — shared fragments the ship skills include |
 
 The three release skills overlap deliberately and their descriptions carry the routing rules, because
