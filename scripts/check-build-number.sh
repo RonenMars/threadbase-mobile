@@ -214,5 +214,5 @@ jq ".expo.version = \"$RESOLVED_VERSION\" | .expo.ios.buildNumber = \"$RESOLVED_
   app.json > app.json.tmp && mv app.json.tmp app.json
 
 echo "  ✓ app.json updated to version $RESOLVED_VERSION, buildNumber $RESOLVED_BUILD (commit deferred until after successful upload)"
-# Exit 2 signals to deploy.yml that app.json was bumped and needs committing.
+# Exit 2 signals to deploy-ios.yml that app.json was bumped and needs committing.
 exit 2

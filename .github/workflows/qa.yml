@@ -1,7 +1,7 @@
 name: QA (Firebase)
 
 # Builds an enforced-tracking QA binary with scripts/ship-qa.sh and hands it to
-# Firebase App Distribution. Kept apart from deploy.yml on purpose: the enforced
+# Firebase App Distribution. Kept apart from deploy-ios.yml on purpose: the enforced
 # flag is inlined into the bundle, and the store workflow must never carry it.
 #
 # ship-qa.sh runs here only because GitHub-hosted runners are discarded after the
@@ -9,7 +9,7 @@ name: QA (Firebase)
 # the flag into a later store build. Never add a cache of Metro's cache to this
 # workflow, and never move it to a self-hosted runner.
 
-# Same correlation-id convention as deploy.yml, so the dashboard can find the run.
+# Same correlation-id convention as deploy-ios.yml, so the dashboard can find the run.
 run-name: >-
   QA ${{ inputs.deploy_ref || github.ref_name }}${{ inputs.correlation_id && format(' [{0}]', inputs.correlation_id) || '' }}
 
@@ -58,7 +58,7 @@ jobs:
     runs-on: xcode-27
     timeout-minutes: 90
     env:
-      # Same pinned toolchain as deploy.yml; see the note there.
+      # Same pinned toolchain as deploy-ios.yml; see the note there.
       DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
     steps:
       - name: Checkout application source
@@ -125,7 +125,7 @@ jobs:
       - name: Install Ruby dependencies
         run: bundle install
 
-      # Its own entry, not deploy.yml's, so a store build never restores a cache
+      # Its own entry, not deploy-ios.yml's, so a store build never restores a cache
       # a QA install wrote. The Podfile is hashed because its QA-only branch
       # changes what an install produces without touching Podfile.lock.
       - name: Cache CocoaPods
