@@ -1,10 +1,10 @@
 # Threadbase — store launch plan (steps 1–3)
 
-Nothing here has been uploaded or entered in any console. Step 4 starts only after you approve the picks below.
+The copy in section 1 matches what is live in App Store Connect and the Play Console, re-checked on 2026-11-30.
 
 ## Facts the copy must respect
 
-- Threadbase is a **remote control for Claude Code and Codex** running on machines you own. The phone pairs with a self-hosted `tb-streamer`.
+- Threadbase is a **remote control for Claude Code, OpenAI Codex and GitHub Copilot** running on machines you own. The phone pairs with a self-hosted `tb-streamer`.
 - Android is on Google Play closed testing and iOS on TestFlight, so both listings are for a beta. Say so, and point to `threadbase.sh/betas`.
 - **Contradiction to settle before publishing.** `docs/no-hosted-service.md` says there is no hosted service, but the recent commit `e6b23399 feat(servers): reach a paired server through the Threadbase relay (#1265)` suggests a relay now exists. The copy below avoids "no cloud", "no relay" and "nothing leaves your machine". Confirm which is true, then add the privacy claim if it still holds.
 - Screenshots use demo data from a scripted streamer, not real agents. That is fine for stores, but never caption them as live model output.
@@ -18,9 +18,9 @@ Nothing here has been uploaded or entered in any console. Step 4 starts only aft
 | Field | Limit | Text |
 |---|---|---|
 | Name | 30 | `Threadbase` |
-| Subtitle | 30 | `Remote for Claude Code & Codex` (30) |
-| Promotional text | 170 | `Your coding agent doesn't stop when you leave the desk. See what needs you, answer it from your phone, and pick up any session from any machine.` (146) |
-| Keywords | 100 | `claude code,codex,ai agent,terminal,remote,ssh,developer,coding,session,cli,devops,monitor` (91) |
+| Subtitle | 30 | `Claude Code, Codex & Copilot` (28) |
+| Promotional text | 170 | `Your coding agent doesn't stop when you leave the desk. Answer Claude Code, OpenAI Codex and GitHub Copilot from your phone and pick up any session.` (148) |
+| Keywords | 100 | `claude code,codex,copilot,ai agent,terminal,remote,ssh,developer,coding,cli,devops` (82) |
 | Category | | Developer Tools (primary), Productivity (secondary) |
 
 **Description**
@@ -28,7 +28,7 @@ Nothing here has been uploaded or entered in any console. Step 4 starts only aft
 ```
 Your coding agent is still working. Now you can be too.
 
-Threadbase is a remote control for Claude Code and Codex. It connects your phone to the machines where your agents run, so a question or a finished task never waits for you to get back to your desk.
+Threadbase is a remote control for Claude Code, OpenAI Codex and GitHub Copilot. It connects your phone to the machines where your agents run, so a question or a finished task never waits for you to get back to your desk.
 
 SEE WHAT NEEDS YOU
 The hub shows every agent across every machine at a glance: who is blocked on a question, who is working, who is done. Get a notification the moment an agent needs input.
@@ -40,10 +40,10 @@ START ANYWHERE, CONTINUE ANYWHERE
 Sessions you started in a plain terminal show up automatically. Take one over from your phone, or resume an old conversation into a live session.
 
 SEARCH EVERYTHING YOUR AGENTS EVER DID
-Full-text search across every machine, project and provider. Search by the problem you remember, not the session name, and jump to the exact match.
+Full-text search across the machines, projects and conversation history of Claude Code and OpenAI Codex. Search by the problem you remember, not the session name, and jump to the exact match.
 
 ONE CONTROL PLANE
-Pair as many machines as you like by QR code, with Claude Code and Codex side by side. Every pairing is encrypted end to end and every phone gets its own revocable credential.
+Pair as many machines as you like by QR code, with Claude Code, OpenAI Codex and GitHub Copilot side by side. Every pairing is encrypted end to end and every phone gets its own revocable credential.
 
 BUILT FOR DEVELOPERS
 - Raw terminal view and parsed chat view
@@ -66,9 +66,9 @@ Threadbase is in beta. Get the streamer and join at threadbase.sh/betas.
 | Field | Limit | Text |
 |---|---|---|
 | App name | 30 | `Threadbase` |
-| Short description | 80 | `Remote control for Claude Code & Codex. Answer your agents from your phone.` (75) |
+| Short description | 80 | `Remote for Claude Code, OpenAI Codex & GitHub Copilot, from your phone.` (71) |
 | Category | | Tools or Productivity (Developer tools is not a Play category; Tools is the closest fit) |
-| Full description | 4000 | The App Store description above, unchanged. Play allows basic formatting, so keep the capitalised headers. |
+| Full description | 4000 | The App Store description above, with one line changed: `- Face ID or biometric app lock` becomes `- Fingerprint or face unlock app lock`, because Face ID is iPhone-only. Play allows basic formatting, so keep the capitalised headers. |
 
 ### Shared assets still missing
 - Play **feature graphic** 1024×500 and a 512×512 icon (check `assets/` for the icon).
