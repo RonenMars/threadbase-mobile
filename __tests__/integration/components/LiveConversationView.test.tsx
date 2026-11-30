@@ -835,6 +835,7 @@ describe('LiveConversationView — question card arriving below the fold', () =>
     mockHistorical = []
     mockLive = []
     mockPtyLines = []
+    mockSessionStatus = 'waiting_input'
     mockSendInputState = { isError: false, error: null }
     for (const key of Object.keys(wsHandlers)) delete wsHandlers[key]
     scrollToEndMock.mockClear()
@@ -851,6 +852,22 @@ describe('LiveConversationView — question card arriving below the fold', () =>
     expect(screen.getByTestId('question-card')).toBeTruthy()
     // The card lays out over the frames after it mounts; the pin is what makes
     // the list follow it down to its true bottom.
+    await act(async () => list!.props.onContentSizeChange(400, 5600))
+
+    expect(scrollToEndMock).toHaveBeenCalled()
+  })
+
+  it('re-pins for a card scraped from terminal output too', async () => {
+    mockSessionStatus = 'running'
+    const view = await renderView()
+    const list = screen.getByTestId('live-conversation-list')
+    await act(async () => list!.props.onScrollBeginDrag())
+    await act(async () => list!.props.onScroll(AT_BOTTOM))
+
+    mockPtyLines = ['Do you trust the contents of this directory?', '> 1. Yes, continue', '2. No, quit']
+    await act(async () => view.rerender(<LiveConversationView serverId="srv1" sessionId="sess1" conversationId="conv1" />))
+    expect(screen.getByTestId('question-card')).toBeTruthy()
+    scrollToEndMock.mockClear()
     await act(async () => list!.props.onContentSizeChange(400, 5600))
 
     expect(scrollToEndMock).toHaveBeenCalled()
