@@ -15,7 +15,7 @@ on:
   workflow_dispatch:
 
 env:
-  UMBRELLA_REF: 4b5eedb2183da9696c6ad51feac598131142b184
+  UMBRELLA_REF: a4d6203bdd60d5d984fba02c13443d00d6bc6227
 
 jobs:
   mirror:

@@ -205,6 +205,8 @@ export interface SearchMatch {
   highlights?: SearchHighlight[]
 }
 
+export type SubagentStatus = 'running' | 'finished' | 'quiet'
+
 export interface Conversation {
   id: string
   title: string
@@ -220,6 +222,12 @@ export interface Conversation {
   parentTitle?: string
   /** True when the transcript was written in the last 60 s: a guess, not a process state. */
   subagentActive?: boolean
+  /**
+   * Subagent rows only. Additive: absent on older streamers, and a newer one may send a value this build
+   * does not know. Read it through `resolveSubagentStatus`, never directly.
+   * `quiet` means no recent activity and no open tool call; it is not proof the agent is done.
+   */
+  subagentStatus?: SubagentStatus
   subagentType?: string
   subagentDescription?: string
   subagentName?: string
@@ -285,6 +293,21 @@ export interface ConversationPage {
 // The home-screen UI uses a slightly different naming ('lastActivity' vs
 // 'lastActivityAt'); see toWireSortKey in hooks/useSession.ts for the mapping.
 export type SessionSortKeyWire = 'startedAt' | 'lastActivityAt' | 'projectName' | 'status'
+
+/** One row of `GET /api/peers`: a live Claude session another session can message. */
+export interface PeerRow {
+  id: string
+  name: string
+  projectName: string
+  /** What the CLI `@` picker inserts; absent when the name cannot be quoted. */
+  peerMention?: string
+  /** `uds:<socket path>`, unique per session; used when `peerMention` is absent or shared. */
+  peerAddress?: string
+}
+
+export interface PeersResponse {
+  peers: PeerRow[]
+}
 
 export interface SessionListPage {
   sessions: Session[]
@@ -603,6 +626,12 @@ export interface ServerInfo {
    * are authoritative for showing the Hub banner.
    */
   hostPressure?: true
+  /**
+   * Additive: GET /api/sessions/:id/files lists the session's working tree
+   * relative to its cwd. Absent means an older server: the `@` picker then
+   * falls back to absolute-path /api/browse.
+   */
+  sessionFiles?: true
   /** Additive: POST /api/sessions/:id/raw-key accepts constrained picker controls. */
   rawKeys?: true
   /**
