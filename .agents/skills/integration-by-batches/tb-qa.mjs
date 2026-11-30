@@ -30,7 +30,7 @@ export const FIELDS = [
 
 const owned = (owner, repo) => `repo:${owner}/${repo}`;
 const openIn = (owner, repo) => `${owned(owner, repo)} -qa-stage:Merged,Released,Cancelled`;
-// `legacy` is the name an older board gave the same view.
+// `legacy` and `legacyFilter` are what an older board gave the same view.
 export const views = (owner) => [
   { name: "Wave Pipeline", legacy: "Integration Pipeline", layout: "board", filter: "", columnBy: "QA Stage" },
   { name: "Active Waves", layout: "table", filter: "-qa-stage:Queued,Merged,Released,Cancelled" },
@@ -38,7 +38,7 @@ export const views = (owner) => [
   { name: "Streamer Waves", legacy: "Streamer QA", layout: "table", filter: openIn(owner, "threadbase-streamer") },
   { name: "Ready for Validation", legacy: "Ready for Testing", layout: "table", filter: 'qa-stage:"Ready for QA","In QA"' },
   { name: "Blocked Waves", legacy: "Blocked", layout: "table", filter: "qa-stage:Blocked" },
-  { name: "Upcoming Waves", legacy: "Release Preview", layout: "table", filter: 'label:"threadwave:preview" -qa-stage:Released,Cancelled' },
+  { name: "Upcoming Waves", legacy: "Release Preview", layout: "table", filter: 'label:"threadwave:preview" -qa-stage:Released,Cancelled', legacyFilter: "label:user-facing -qa-stage:Released,Cancelled" },
   { name: "Wave History", legacy: "History", layout: "table", filter: "qa-stage:Merged,Released,Cancelled" },
 ];
 const VIEW_FIELDS = ["Title", "Repository", "QA Stage", "QA Scope", "Integration Run", "Build"];
@@ -189,8 +189,29 @@ export function bootstrap(gh, { dryRun = false, rename = false } = {}) {
     const have = findView(want);
     if (have) {
       report.existing.push(`view ${want.name}`);
-      if (have.name !== want.name) report.manual.push(`View "${have.name}": rename it to "${want.name}" in the UI (the API cannot rename a view).`);
-      if (have.filter !== want.filter) report.warnings.push(`view "${have.name}" has a different filter than the default \`${want.filter || "(none)"}\`; left as is`);
+      const input = {};
+      const changes = [];
+      if (have.name !== want.name) {
+        if (rename) {
+          input.name = want.name;
+          changes.push(`rename view "${have.name}" to "${want.name}"`);
+        } else report.manual.push(`View "${have.name}": bootstrap --rename renames it to "${want.name}".`);
+      }
+      if (have.filter !== want.filter) {
+        if (rename && have.filter === want.legacyFilter) {
+          input.filter = want.filter;
+          changes.push(`filter of view "${want.name}"`);
+        } else report.warnings.push(`view "${have.name}" has a different filter than the default \`${want.filter || "(none)"}\`; left as is`);
+      }
+      if (!changes.length) continue;
+      try {
+        if (!dryRun) gh.updateView(have.id, input);
+        report.created.push(...changes);
+      } catch (e) {
+        report.manual.push(
+          `View "${have.name}": ${input.name ? `rename it to "${want.name}"` : "update it"}${input.filter ? `, set the filter to \`${want.filter}\`` : ""} in the UI (the API refused: ${e.message.slice(0, 160)})`,
+        );
+      }
       continue;
     }
     report.created.push(`view ${want.name}`);
