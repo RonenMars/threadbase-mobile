@@ -10,6 +10,13 @@ export const SUPPORTED_LOCALES = [
   { code: 'ru' },
 ] as const satisfies readonly { code: SupportedLocale }[]
 
+export const SPEECH_RECOGNITION_TAGS: Record<SupportedLocale, string> = {
+  en: 'en-US',
+  he: 'he-IL',
+  ar: 'ar-SA',
+  ru: 'ru-RU',
+}
+
 export function getSupportedLocaleLabel(locale: SupportedLocale, t: TFunction<'settings'>): string {
   switch (locale) {
     case 'en':

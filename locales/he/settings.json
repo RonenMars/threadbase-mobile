@@ -47,6 +47,10 @@
     "actionManage": "ניהול"
   },
   "appearance": {
+    "speechLanguage": "שפת דיבור",
+    "speechLanguageNote": "ההכתבה עוקבת אחר שפת התצוגה, אלא אם בוחרים כאן שפה אחרת. חל על כל הסשנים.",
+    "onlineSpeech": "זיהוי דיבור מקוון",
+    "onlineSpeechNote": "כבוי: הדיבור שלך הופך לטקסט על המכשיר. פעיל: ייתכן שהשמע יישלח ל-Apple או ל-Google כדי להפוך לטקסט.",
     "theme": "ערכת נושא",
     "dark": "כהה",
     "light": "בהיר",

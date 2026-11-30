@@ -63,7 +63,7 @@ const LOCALIZED_INFO_PLIST_STRINGS = {
     ["NSCameraUsageDescription", "Used for QR code scanning during server setup and for attaching photos to your coding sessions."],
     ["NSPhotoLibraryUsageDescription", "Used to attach photos from your library to your coding sessions."],
     ["NSMicrophoneUsageDescription", "Threadbase needs the microphone to dictate prompts."],
-    ["NSSpeechRecognitionUsageDescription", "Threadbase converts your speech to text on-device."],
+    ["NSSpeechRecognitionUsageDescription", "Threadbase converts your speech to text on-device. If you turn on online speech recognition in Threadbase Settings, your audio may be sent to Apple."],
     ["NSLocalNetworkUsageDescription", "Threadbase uses the local network to find and connect to your paired computer."],
   ],
   he: [
@@ -71,7 +71,7 @@ const LOCALIZED_INFO_PLIST_STRINGS = {
     ["NSCameraUsageDescription", "משמש לסריקת קוד QR בהגדרת שרת ולצירוף תמונות לסשני הקוד שלך."],
     ["NSPhotoLibraryUsageDescription", "משמש לצירוף תמונות מהגלריה שלך לסשני הקוד שלך."],
     ["NSMicrophoneUsageDescription", "Threadbase זקוק למיקרופון כדי להכתיב פרומפטים."],
-    ["NSSpeechRecognitionUsageDescription", "Threadbase ממיר את הדיבור שלך לטקסט ישירות על המכשיר."],
+    ["NSSpeechRecognitionUsageDescription", "Threadbase ממיר את הדיבור שלך לטקסט ישירות על המכשיר. אם תפעיל זיהוי דיבור מקוון בהגדרות Threadbase, ייתכן שהשמע יישלח ל-Apple."],
     ["NSLocalNetworkUsageDescription", "Threadbase משתמש ברשת המקומית כדי למצוא ולהתחבר למחשב המקושר שלך."],
   ],
   ar: [
@@ -79,7 +79,7 @@ const LOCALIZED_INFO_PLIST_STRINGS = {
     ["NSCameraUsageDescription", "يُستخدم لمسح رمز QR أثناء إعداد الخادم ولإرفاق الصور بجلسات الكود الخاصة بك."],
     ["NSPhotoLibraryUsageDescription", "يُستخدم لإرفاق صور من مكتبتك بجلسات الكود الخاصة بك."],
     ["NSMicrophoneUsageDescription", "يحتاج Threadbase إلى الميكروفون لإملاء البرومبتات."],
-    ["NSSpeechRecognitionUsageDescription", "يحوّل Threadbase كلامك إلى نص مباشرة على الجهاز."],
+    ["NSSpeechRecognitionUsageDescription", "يحوّل Threadbase كلامك إلى نص مباشرة على الجهاز. إذا فعّلت التعرّف على الكلام عبر الإنترنت من إعدادات Threadbase، فقد يُرسَل صوتك إلى Apple."],
     ["NSLocalNetworkUsageDescription", "يستخدم Threadbase الشبكة المحلية للعثور على الكمبيوتر المقترن بك والاتصال به."],
   ],
   ru: [
@@ -87,7 +87,7 @@ const LOCALIZED_INFO_PLIST_STRINGS = {
     ["NSCameraUsageDescription", "Используется для сканирования QR-кода при настройке сервера и для прикрепления фото к сессиям кодирования."],
     ["NSPhotoLibraryUsageDescription", "Используется для прикрепления фото из вашей библиотеки к сессиям кодирования."],
     ["NSMicrophoneUsageDescription", "Threadbase требуется микрофон для надиктовки промптов."],
-    ["NSSpeechRecognitionUsageDescription", "Threadbase преобразует вашу речь в текст прямо на устройстве."],
+    ["NSSpeechRecognitionUsageDescription", "Threadbase преобразует вашу речь в текст прямо на устройстве. Если включить онлайн-распознавание речи в настройках Threadbase, аудио может отправляться в Apple."],
     ["NSLocalNetworkUsageDescription", "Threadbase использует локальную сеть, чтобы найти ваш привязанный компьютер и подключиться к нему."],
   ],
 };

@@ -1,6 +1,7 @@
 import { renderHook, act } from '@testing-library/react-native'
 import { Alert, Keyboard, Linking } from 'react-native'
 import { onlineManager } from '@tanstack/react-query'
+import { router } from 'expo-router'
 import { useComposerState } from '@/hooks/useComposerState'
 import { pickFromCamera, uploadAttachment } from '@/services/uploads'
 import { AuthError, NetworkError, NotFoundError } from '@/services/api-client'
@@ -20,8 +21,9 @@ jest.mock('@/stores/drafts', () => {
   return { useDraftsStore }
 })
 
+const mockSettings = { autoNameFromMessage: false, allowOnlineSpeechRecognition: false }
 jest.mock('@/stores/settings', () => ({
-  useSettingsStore: () => ({ autoNameFromMessage: false }),
+  useSettingsStore: Object.assign(() => mockSettings, { getState: () => mockSettings }),
 }))
 
 jest.mock('@/stores/sessionNames', () => ({
@@ -33,10 +35,11 @@ jest.mock('@/hooks/useSessionName', () => ({
   useRenameSession: () => ({ mutate: jest.fn() }),
 }))
 
-const mockVoice = { listening: false, start: jest.fn(), stop: jest.fn(), cancel: jest.fn(), onTranscript: (_t: string) => {} }
+const mockVoice = { listening: false, start: jest.fn(), stop: jest.fn(), cancel: jest.fn(), onTranscript: (_t: string) => {}, onFailure: () => {} }
 jest.mock('@/hooks/useVoiceInput', () => ({
-  useVoiceInput: ({ onTranscript }: { onTranscript: (text: string) => void }) => {
+  useVoiceInput: ({ onTranscript, onFailure }: { onTranscript: (text: string) => void; onFailure: () => void }) => {
     mockVoice.onTranscript = onTranscript
+    mockVoice.onFailure = onFailure
     return mockVoice
   },
 }))
@@ -96,6 +99,32 @@ describe('useComposerState', () => {
     process.env.EXPO_PUBLIC_SLASH_COMMANDS = '1'
     await act(() => { result.current.handleInputChange('/usage') })
     expect(result.current.slashBoardVisible).toBe(true)
+  })
+
+  it.each([
+    [false, 'start refusal'],
+    [false, 'recognition error'],
+    [true, 'recognition error'],
+  ])('with online speech %s, explains a %s and links to Settings', async (online, source) => {
+    mockSettings.allowOnlineSpeechRecognition = online
+    const { result } = await renderComposer()
+
+    if (source === 'start refusal') {
+      mockVoice.start.mockRejectedValueOnce(new Error('ON_DEVICE_UNAVAILABLE'))
+      await act(async () => { await result.current.handleToggleMic() })
+    } else {
+      await act(() => { mockVoice.onFailure() })
+    }
+    mockSettings.allowOnlineSpeechRecognition = false
+
+    const [title, message, buttons] = (Alert.alert as jest.Mock).mock.calls[0]
+    const en = require('@/locales/en/common.json').composer
+    expect(title).toBe(en.dictationUnavailableTitle)
+    expect(message).toBe(online ? en.dictationFailedMessage : en.onDeviceDictationUnavailableMessage)
+    const push = jest.spyOn(router, 'push').mockImplementation(() => {})
+    buttons[1].onPress()
+    expect(push).toHaveBeenCalledWith('/settings')
+    push.mockRestore()
   })
 
   it('handleSend cancels a running dictation instead of stopping it', async () => {
