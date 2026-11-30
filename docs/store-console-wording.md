@@ -7,8 +7,8 @@ accurate crash-reporting disclosure this branch requires. Paste into the
 consoles once the corrected privacy policy is live — the Privacy Policy URL
 field in both consoles must point to the updated page before submitting.
 
-> The App Store Connect section matches the published declaration. The Google
-> Play section is still a draft that has not been entered into the console.
+> Both sections match the published declarations, re-checked in each console
+> on 2026-11-30.
 
 ---
 
@@ -75,6 +75,10 @@ streamer the user configures and is not collected by Threadbase.
 
 ## Google Play Console — Data Safety Form
 
+> Published in the Play Console. Declared types: Personal info → Email
+> address, Messages → Other in-app messages, Photos and videos → Photos, App
+> info and performance → Crash logs and Diagnostics, Device or other IDs.
+
 ### "Does your app collect or share any of the required user data types?"
 **Yes.**
 
@@ -109,6 +113,15 @@ streamer the user configures and is not collected by Threadbase.
 > version, generic connection-status category, count of configured servers)
 > shown to you and included only if you opt in when submitting feedback or a
 > crash report.
+
+### Data type: Messages → Other in-app messages
+- **Collected:** Yes (only when provided)
+- **Shared:** No
+- **Optional or required:** Optional
+- **Purpose:** App functionality (customer support)
+
+**Why this data is collected:**
+> The text of a feedback message, sent only when you submit feedback.
 
 ### Data type: Personal info → Email address
 - **Collected:** Yes (only when provided)
@@ -146,11 +159,13 @@ streamer the user configures and is not collected by Threadbase.
 **Yes.**
 
 ### "Do you provide a way for users to request that their data is deleted?"
-**Yes** — contact ronenmars@gmail.com to request deletion of crash reports or
-feedback associated with your anonymous installation id, where feasible.
+**Yes.** The console's deletion link is `https://threadbase.sh/privacy-policy`.
+Deletion requests for crash reports or feedback associated with an anonymous
+installation id go to ronenmars@gmail.com and are handled where feasible.
 
 ### Data types explicitly NOT declared
-Do not check: Location, Financial info, Health and fitness, Messages, Photos
+Do not check: Location, Financial info, Health and fitness, Messages (beyond
+the feedback text above), Photos
 (beyond the optional feedback attachment above), Files and docs (beyond
 feedback), Calendar, Contacts, App activity → Web browsing history, App
 activity → In-app search history, App activity → Installed apps, Device or
