@@ -156,14 +156,14 @@ export function createClient({ owner = "RonenMars", exec = ghExec } = {}) {
         `query($id:ID!){ node(id:$id){ ... on ProjectV2 { id number title url public shortDescription readme
           fields(first:100){ nodes{ ${FIELD_PARTS} } }
           repositories(first:50){ nodes{ nameWithOwner } }
-          views(first:50){ nodes{ name layout filter verticalGroupByFields(first:5){ nodes{ ... on ProjectV2FieldCommon { name } } } } } } } }`,
+          views(first:50){ nodes{ id name layout filter verticalGroupByFields(first:5){ nodes{ ... on ProjectV2FieldCommon { name } } } } } } } }`,
         { id },
       ).node;
       return {
         ...p,
         fields: p.fields.nodes,
         repositories: p.repositories.nodes.map((r) => r.nameWithOwner),
-        views: p.views.nodes.map((v) => ({ name: v.name, layout: v.layout, filter: v.filter ?? "", columnBy: v.verticalGroupByFields.nodes.map((f) => f.name) })),
+        views: p.views.nodes.map((v) => ({ id: v.id, name: v.name, layout: v.layout, filter: v.filter ?? "", columnBy: v.verticalGroupByFields.nodes.map((f) => f.name) })),
       };
     },
     updateProject(id, input) {
@@ -183,6 +183,9 @@ export function createClient({ owner = "RonenMars", exec = ghExec } = {}) {
       gql(`mutation($input:UpdateProjectV2FieldInput!){ updateProjectV2Field(input:$input){ projectV2Field{ ... on ProjectV2FieldCommon { id } } } }`, {
         input: { fieldId, singleSelectOptions: options },
       });
+    },
+    updateView(viewId, input) {
+      gql(`mutation($input:UpdateProjectV2ViewInput!){ updateProjectV2View(input:$input){ clientMutationId } }`, { input: { viewId, ...input } });
     },
     // Only REST can set a board's column field at creation time.
     // The docs say {user_id} here, but only the login works; the numeric id answers 404.
