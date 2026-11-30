@@ -68,7 +68,7 @@ Threadbase is in beta. Get the streamer and join at threadbase.sh/betas.
 | App name | 30 | `Threadbase` |
 | Short description | 80 | `Remote control for Claude Code & Codex. Answer your agents from your phone.` (75) |
 | Category | | Tools or Productivity (Developer tools is not a Play category; Tools is the closest fit) |
-| Full description | 4000 | The App Store description above, unchanged. Play allows basic formatting, so keep the capitalised headers. |
+| Full description | 4000 | The App Store description above, with one line changed: `- Face ID or biometric app lock` becomes `- Fingerprint or face unlock app lock`, because Face ID is iPhone-only. Play allows basic formatting, so keep the capitalised headers. |
 
 ### Shared assets still missing
 - Play **feature graphic** 1024×500 and a 512×512 icon (check `assets/` for the icon).
