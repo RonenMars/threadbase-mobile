@@ -51,7 +51,7 @@ describe('e2e.yml Android APK cache', () => {
     expect(apkJob).toContain(
       './gradlew :app:assembleRelease --build-cache -PreactNativeArchitectures="${REACT_NATIVE_ARCHITECTURES:-x86_64}"',
     );
-    expect(apkJob).toContain('gradle/actions/setup-gradle@v5');
+    expect(apkJob).toMatch(/gradle\/actions\/setup-gradle@[0-9a-f]{40} # v5\./);
     expect(apkJob.match(/uses: actions\/cache@v5/g) || []).toHaveLength(1);
   });
 
@@ -66,7 +66,7 @@ describe('e2e.yml Android APK cache', () => {
   it('does not ask setup-android to install the removed tools package', () => {
     const src = workflowSource();
     const apkJob = src.slice(src.indexOf('  android-apk:\n'), src.indexOf('  android-maestro:\n'));
-    expect(apkJob).toContain('android-actions/setup-android@v4');
+    expect(apkJob).toMatch(/android-actions\/setup-android@[0-9a-f]{40} # v4\./);
     expect(apkJob).toContain('packages: platform-tools');
     expect(apkJob).not.toContain('packages: tools');
   });

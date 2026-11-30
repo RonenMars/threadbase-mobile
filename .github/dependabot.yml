@@ -5,6 +5,11 @@
 
 version: 2
 updates:
+    # Third-party actions are pinned to commit SHAs; this keeps the pins current.
+    - package-ecosystem: "github-actions"
+      directory: "/"
+      schedule:
+          interval: "weekly"
     - package-ecosystem: "npm"
       directory: "/" # Location of package manifests
       schedule:
