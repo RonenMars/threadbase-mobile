@@ -105,7 +105,7 @@ For a partly shipped feature, the unfinished part is in [BACKLOG.md](./BACKLOG.m
 - Feature 1 — Tree view pre-fills the new-session path with the drilled directory (PR #11, `9835ecf`).
 - Feature 2 — Export moved from the history bottom bar into the info shelf (PR #11, `9835ecf`).
 - Feature 3 — Several files attached to one message (`services/uploads.ts`, `hooks/useComposerState.ts`).
-- Feature 4 — Store deploy workflow for the App Store and Google Play (`.github/workflows/deploy.yml`, fastlane; started by hand) ([#602](https://github.com/RonenMars/threadbase-mobile/issues/602)).
+- Feature 4 — Store deploy workflow for the App Store and Google Play (`.github/workflows/deploy-ios.yml` and `deploy-android.yml`, fastlane; started by hand) ([#602](https://github.com/RonenMars/threadbase-mobile/issues/602)).
 - Feature 5 — Onboarding polish, including the `tb pair` exchange (`hooks/useTBPair.ts`) and the notifications step (`NotificationsStep.tsx`) ([#605](https://github.com/RonenMars/threadbase-mobile/issues/605)).
 - Feature 6 (part) — Cross-session search with two-line snippet previews (PR #778) and tap-to-jump to the matching message (`lib/conversationHref.ts`, [anchored-search runbook](./anchored-search-runbook.md)).
 - Feature 12 — Live Activities and Dynamic Island (iOS ActivityKit) with an Android ongoing-notification fallback ([#636](https://github.com/RonenMars/threadbase-mobile/issues/636)).

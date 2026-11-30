@@ -299,9 +299,9 @@ The `[skip-ci]` suffix keeps CI from re-triggering on the bump-only commit. Neve
 
 **`expo prebuild` defaults to `--clean` since SDK 57:** A bare `npx expo prebuild` now wipes and regenerates the committed `ios/` and `android/` directories, discarding the hand-maintained native config (the `ios/Podfile` SwiftUICore/Xcode-26 hook, the bouncycastle pins and `-Xmx` heap tuning in `android/`, etc.). When running prebuild manually on this repo, **always pass `--no-clean`** to patch the existing folders in place. The `ship-*` scripts are unaffected — they only prebuild when the native dir is missing (`[[ ! -d ios ]]`), where there is nothing to clean.
 
-**Deploying to QA, Beta, or Production — Always Ask Which Platform(s):** Before triggering the QA (Firebase), Beta, or Deploy workflows, always ask the user which platform(s) to build and deploy: iOS, Android, or both. Do not assume `all`. This applies to every deployment request unless the user explicitly specifies the platform(s) in their message.
+**Deploying to QA, Beta, or Production — Always Ask Which Platform(s):** Before triggering the QA (Firebase), Beta, Deploy iOS or Deploy Android workflows, always ask the user which platform(s) to build and deploy: iOS, Android, or both. Do not assume `all`. This applies to every deployment request unless the user explicitly specifies the platform(s) in their message.
 
-`.claude/hooks/block-multi-platform-deploy.js` enforces this for Bash calls: it blocks `npm run ship:all`, `ship-ios` and `ship-android` chained in one command, and `gh workflow run deploy|qa` without `platform=ios|android`. `ship-qa.sh` rejects a missing `--platform` itself. The hook only sees the command text, so a platform per Bash call still needs the user's yes.
+`.claude/hooks/block-multi-platform-deploy.js` enforces this for Bash calls: it blocks `npm run ship:all`, `ship-ios` and `ship-android` chained in one command, the Deploy iOS and Deploy Android workflows started in one command, and `gh workflow run qa` without `platform=ios|android`. `ship-qa.sh` rejects a missing `--platform` itself. The hook only sees the command text, so a platform per Bash call still needs the user's yes.
 
 ## npm Scripts — Cross-Platform (Windows) Compatibility
 
@@ -337,7 +337,7 @@ test-<env>/v<version>-<sha>-<date>
 
 **Example:** `test-dev/v1.0.0-bfc800d-2026-07-20` — a dev-only test tag combining several open PRs at app version 1.0.0, pointing at commit `bfc800d` on 2026-07-20.
 
-To validate a build from one of these tags before merging, run the `Deploy` workflow (`.github/workflows/deploy.yml`) with `deploy_ref` set to the tag name — `deploy_ref` accepts any branch, tag, or commit SHA.
+To validate a build from one of these tags before merging, run the `Deploy iOS` or `Deploy Android` workflow (`.github/workflows/deploy-ios.yml`, `deploy-android.yml`) with `deploy_ref` set to the tag name — `deploy_ref` accepts any branch, tag, or commit SHA.
 
 ---
 

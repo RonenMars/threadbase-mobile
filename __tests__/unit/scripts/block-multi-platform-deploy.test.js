@@ -30,10 +30,11 @@ describe('block-multi-platform-deploy', () => {
     ['ship scripts chained', './scripts/ship-ios.sh && ./scripts/ship-android.sh'],
     ['ship scripts with ;', 'bash scripts/ship-ios.sh; bash scripts/ship-android.sh'],
     ['npm ship scripts chained', 'npm run ship:ios && npm run ship:android'],
-    ['deploy workflow, platform defaults to all', 'gh workflow run deploy.yml --ref main -f target=testflight'],
-    ['deploy workflow, platform=all', 'gh workflow run deploy.yml -f platform=all'],
+    ['both deploy workflows chained', 'gh workflow run deploy-ios.yml && gh workflow run deploy-android.yml'],
+    ['both deploy workflows by name', 'gh workflow run "Deploy iOS"; gh workflow run "Deploy Android"'],
     ['qa workflow by name', 'gh workflow run "QA (Firebase)" --ref main'],
-    ['continued lines without a platform', 'gh workflow run deploy.yml --ref main \\\n  -f target=testflight'],
+    ['qa workflow, platform=all', 'gh workflow run qa.yml -f platform=all'],
+    ['continued lines without a platform', 'gh workflow run qa.yml --ref main \\\n  -f groups=qa'],
   ])('blocks %s', (_name, command) => {
     expect(blocked(command)).toBe(true);
   });
@@ -42,8 +43,10 @@ describe('block-multi-platform-deploy', () => {
     ['one iOS ship', 'npm run ship:ios'],
     ['one Android ship', './scripts/ship-android.sh'],
     ['ship-qa with a platform', './scripts/ship-qa.sh --platform ios'],
-    ['deploy workflow, platform=ios', 'gh workflow run deploy.yml -f platform=ios -f target=testflight'],
-    ['continued lines with platform=android', 'gh workflow run deploy.yml --ref main \\\n  -f platform=android'],
+    ['iOS deploy workflow alone', 'gh workflow run deploy-ios.yml -f target=testflight'],
+    ['Android deploy workflow alone', 'gh workflow run "Deploy Android" --ref main'],
+    ['web deploy workflow', 'gh workflow run deploy-web.yml'],
+    ['continued lines with platform=android', 'gh workflow run qa.yml --ref main \\\n  -f platform=android'],
     ['E2E workflow', 'gh workflow run E2E -f platform=ios'],
     ['commit message naming the command', 'git commit -m "docs: explain npm run ship:all"'],
     ['reading both scripts', 'cat scripts/ship-ios.sh scripts/ship-android.sh'],

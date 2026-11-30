@@ -111,7 +111,7 @@ _fetch_play_creds() {
 # 1Password before either the promote path or the build path needs them — mirrors how
 # ship-ios.sh self-bootstraps .env.signing.
 # Inert in CI on two independent counts: scripts/.env.signing-op is gitignored so it never
-# exists on a runner, and deploy.yml materializes both artifacts in earlier steps. Note it
+# exists on a runner, and deploy-android.yml materializes both artifacts in earlier steps. Note it
 # does NOT export PLAY_SA_JSON_B64 into this script — that env is scoped to its own step —
 # so the check below is for a shell that exports it directly, not for CI.
 # With no op config the fall-through is today's behavior: fetch-play-credentials.sh's error.
@@ -263,7 +263,7 @@ else
   # local dev but ships a store build with no Android push tokens.
   [[ -f android/app/google-services.json ]] || {
     echo "ERROR: android/app/google-services.json is missing; this build would ship without Android push." >&2
-    echo "       CI writes it from GOOGLE_SERVICES_JSON_B64 (deploy.yml, step Write Firebase config)." >&2
+    echo "       CI writes it from GOOGLE_SERVICES_JSON_B64 (deploy-android.yml, step Write Firebase config)." >&2
     exit 1
   }
   echo "▸ [8/$TOTAL_STEPS] Bundle and upload"

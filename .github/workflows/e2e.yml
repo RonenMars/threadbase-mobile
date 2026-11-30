@@ -353,7 +353,7 @@ jobs:
           ref: ${{ needs.resolve.outputs.sha }}
 
       - name: Select Xcode 27
-        # Builds with the same SDK the shipping workflows use (deploy.yml), so a
+        # Builds with the same SDK the shipping workflows use (deploy-ios.yml), so a
         # PR shows an Xcode 27 compile failure before a release does. The shards
         # below stay on macos-26: check-sim.js is validated against iOS 26 runtimes.
         run: sudo xcode-select -s /Applications/Xcode_27.2.app
@@ -453,7 +453,7 @@ jobs:
       # Sentry config plugin injects a sentry-cli phase into every Release build
       # and that phase exits 65 without credentials — killing the job ~90 seconds
       # into the compile, before any Maestro flow runs. `development` skips the
-      # upload; deploy.yml stays on the strict default.
+      # upload; deploy-ios.yml stays on the strict default.
       - name: Resolve app env (skips the Sentry source-map upload)
         if: ${{ steps.ios-app-cache.outputs.cache-hit != 'true' }}
         env:
