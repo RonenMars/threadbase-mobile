@@ -1,5 +1,5 @@
 #!/bin/bash
-# Xcode Cloud clones the repo without node_modules or Pods; rebuild both the way deploy.yml does.
+# Xcode Cloud clones the repo without node_modules or Pods; rebuild both the way deploy-ios.yml does.
 set -euo pipefail
 
 cd "$CI_PRIMARY_REPOSITORY_PATH"

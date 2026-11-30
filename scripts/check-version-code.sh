@@ -319,5 +319,5 @@ if [[ -f "$GRADLE_BUILD" ]]; then
 fi
 
 echo "  ✓ app.json + build.gradle updated (commit deferred until after successful upload)"
-# Exit 2 signals to deploy.yml that files were bumped and need committing.
+# Exit 2 signals to deploy-android.yml that files were bumped and need committing.
 exit 2

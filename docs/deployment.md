@@ -97,9 +97,9 @@ convenience for Android.
 GitHub Actions reads its own repository secrets and never invokes `op`, so moving an item
 between 1Password vaults cannot affect a deploy run.
 The self-bootstrap hook in `ship-android.sh` is inert on a runner for two independent
-reasons: `scripts/.env.signing-op` is gitignored so it never exists there, and `deploy.yml`
+reasons: `scripts/.env.signing-op` is gitignored so it never exists there, and the deploy workflows
 materializes both the Play cache and `.env.signing.android` in earlier steps.
-Note that `deploy.yml` does **not** export `PLAY_SA_JSON_B64` into `ship-android.sh` — that
+Note that `deploy-android.yml` does **not** export `PLAY_SA_JSON_B64` into `ship-android.sh` — that
 variable is scoped to the *Fetch Play credentials* step, and Actions `env:` is per-step — so
 the `PLAY_SA_JSON_B64` check in that guard is for a local shell, not for CI.
 
@@ -469,7 +469,7 @@ What the flag turns on, and the launch notice it changes, is in [`sentry-setup.m
 | Google Play `production` | Everyone | Standard opt-in | `production` |
 | **Firebase App Distribution** (`ship-qa.sh`) | Registered QA devices only | **Enforced:** full telemetry, and the launch notice offers only "I agree" | `testing` |
 
-Paths A and E, and the GitHub Deploy workflow that calls them, refuse the flag: `ship-ios.sh` and `ship-android.sh` run `check-sentry-env.sh`, which fails when it is set in the shell, `.env` or `.env.local`.
+Paths A and E, and the GitHub deploy workflows that call them, refuse the flag: `ship-ios.sh` and `ship-android.sh` run `check-sentry-env.sh`, which fails when it is set in the shell, `.env` or `.env.local`.
 Fastlane (Path B) and manual Xcode (Path D) run no such check, so clear the flag from `.env` and `.env.local` before using either.
 
 ### Why Firebase, not a Play track or a TestFlight group
@@ -704,20 +704,23 @@ requires manual cleanup. Manual signing with a stored cert avoids this entirely.
 
 ---
 
-## GitHub Actions — manual deploy workflow
+## GitHub Actions — manual deploy workflows
 
-`.github/workflows/deploy.yml` adds a `workflow_dispatch` trigger so you can
-ship iOS and/or Android from the GitHub Actions UI without a local machine.
+`.github/workflows/deploy-ios.yml` and `.github/workflows/deploy-android.yml` let you
+ship from the GitHub Actions UI without a local machine, one platform per run.
+Both share the `threadbase-store-deploy` concurrency group, so their uploads and version-bump PRs never overlap.
+GitHub keeps only one run pending per group, so a third dispatch cancels the one already waiting.
 
-**Trigger:** Actions → Deploy → Run workflow
+**Trigger:** Actions → Deploy iOS or Deploy Android → Run workflow
 
-| Input | Options | Default |
-|---|---|---|
-| `platform` | `ios`, `android`, `all` | `all` |
-| `target` (iOS) | `testflight`, `production` | `testflight` |
-| `android_track` | `internal`, `alpha`, `beta`, `production` | `alpha` |
-| `release_notes` | free text (iOS production only) | — |
-| `deploy_ref` | any branch/ref to build | `main` |
+| Input | Workflow | Options | Default |
+|---|---|---|---|
+| `target` | iOS | `testflight`, `production` | `testflight` |
+| `release_notes` | iOS | free text (production only) | — |
+| `android_track` | Android | `internal`, `alpha`, `beta`, `production` | `alpha` |
+| `production_confirmation` | both | `PRODUCTION` for a store production release | — |
+| `deploy_ref` | both | any branch, tag or SHA to build | `main` |
+| `correlation_id` | both | set by the deploy dashboard | — |
 
 **Requirements:** signing secrets must be configured in the repo (Settings →
 Secrets → Actions): `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_TEAM_ID`,
@@ -772,7 +775,7 @@ the bump so CI does not leave orphan `chore/post-ship-*` branches.
 
 ### CI Deploy — main worktree bump
 
-After a successful upload, `deploy.yml` re-derives version fields onto a
+After a successful upload, each deploy workflow re-derives version fields onto a
 throwaway `origin/main` worktree (iOS also copies a dirty `Podfile.lock` when
 present), pushes `chore/bump-<platform>-version-<N>`, then calls
 `admin-merge-pr.sh`. That keeps `deploy_ref != main` from leaking feature-branch

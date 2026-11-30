@@ -1,60 +1,42 @@
-name: Deploy
+name: Deploy iOS
 
 # Surfaces the dashboard's correlation id in the run title. The GitHub dispatch
 # API returns 204 with no run id, so this is what lets the dashboard find the
 # run it just triggered and link straight to it. Empty for non-dispatch runs.
 run-name: >-
-  Deploy ${{ inputs.deploy_ref || github.ref_name }}${{ inputs.correlation_id && format(' [{0}]', inputs.correlation_id) || '' }}
+  Deploy iOS ${{ inputs.deploy_ref || github.ref_name }}${{ inputs.correlation_id && format(' [{0}]', inputs.correlation_id) || '' }}
 
 on:
   workflow_dispatch:
     inputs:
-      platform:
-        description: 'Platform to deploy'
-        required: true
-        default: all
-        type: choice
-        options:
-          - ios
-          - android
-          - all
       target:
-        description: 'iOS target (testflight or production)'
+        description: 'Target'
         required: false
         default: testflight
         type: choice
         options:
           - testflight
           - production
-      android_track:
-        description: 'Android track'
-        required: false
-        default: alpha
-        type: choice
-        options:
-          - alpha
-          - internal
-          - beta
-          - production
       production_confirmation:
-        description: 'Type PRODUCTION to confirm any App Store or Google Play production deployment'
+        description: 'Type PRODUCTION for App Store'
         required: false
         type: string
       release_notes:
-        description: 'Release notes (iOS production only)'
+        description: 'Release notes (production only)'
         required: false
         type: string
       deploy_ref:
-        description: 'Branch, tag, or commit SHA to build (default: main). For an Android-only recovery, use the exact ref/SHA of the original release.'
+        description: 'Ref to build (branch, tag or SHA)'
         required: false
         default: main
         type: string
       correlation_id:
-        description: 'Opaque id echoed into run-name so the deploy dashboard can link to this run. Leave blank when running manually.'
+        description: 'Dashboard id (leave blank)'
         required: false
         type: string
 
 # Serialize store releases to prevent overlapping uploads and version-bump PRs.
+# Deploy iOS and Deploy Android share this group on purpose.
 # A queued release must not cancel an in-progress upload.
 concurrency:
   group: threadbase-store-deploy
@@ -63,7 +45,6 @@ concurrency:
 jobs:
   deploy-ios:
     name: Ship iOS
-    if: ${{ inputs.platform == 'ios' || inputs.platform == 'all' }}
     runs-on: xcode-27
     timeout-minutes: 90
     permissions:
@@ -326,229 +307,4 @@ jobs:
           platform: ios
           version: ${{ env.BUMPED_BUILD_NUMBER }}
           label: iOS build
-          github-token: ${{ github.token }}
-
-  deploy-android:
-    name: Ship Android
-    needs: [deploy-ios]
-    if: ${{ always() && (inputs.platform == 'android' || inputs.platform == 'all') && (needs.deploy-ios.result == 'success' || needs.deploy-ios.result == 'skipped') }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 60
-    permissions:
-      contents: write
-      pull-requests: write
-    steps:
-      - name: Confirm Google Play production deployment
-        if: ${{ inputs.android_track == 'production' }}
-        env:
-          CONFIRMATION: ${{ inputs.production_confirmation }}
-        run: |
-          if [[ "$CONFIRMATION" != 'PRODUCTION' ]]; then
-            echo '::error::Google Play production deployment requires production_confirmation=PRODUCTION'
-            exit 1
-          fi
-
-      - name: Warn when building a non-main ref
-        if: ${{ inputs.deploy_ref != 'main' }}
-        env:
-          DEPLOY_REF: ${{ inputs.deploy_ref }}
-        run: |
-          echo "::warning::Building '${DEPLOY_REF}', not main (deploy_ref override)." \
-               "The ref's code is built and uploaded to the store. Only the" \
-               "version bump lands on main via an auto-merged PR (after a successful" \
-               "upload) — a branch's other changes land on main only when its own PR is" \
-               "merged; a tag is a pinned snapshot with no separate PR."
-
-      - name: Checkout application source
-        uses: actions/checkout@v5
-        with:
-          ref: ${{ inputs.deploy_ref }}
-          persist-credentials: true
-
-      - name: Checkout shipping tooling
-        uses: actions/checkout@v5
-        with:
-          ref: ${{ github.ref }}
-          path: .ship-workflow
-          persist-credentials: false
-
-      - name: Exclude shipping tooling from application git status
-        run: echo '/.ship-workflow/' >> .git/info/exclude
-
-      - uses: actions/setup-node@v5
-        with:
-          node-version: 24
-          cache: npm
-
-      - uses: actions/setup-java@v5
-        with:
-          distribution: temurin
-          java-version: 17
-
-      - uses: android-actions/setup-android@v4
-
-      - name: Fetch Play credentials
-        env:
-          PLAY_SA_JSON_B64: ${{ secrets.PLAY_SA_JSON_B64 }}
-        run: |
-          # Materializes the SA JSON to the cache path ship-android.sh checks,
-          # then exports its path so later steps (version check, upload) authenticate.
-          CREDS_PATH="$(./.ship-workflow/scripts/fetch-play-credentials.sh)"
-          echo "GOOGLE_APPLICATION_CREDENTIALS=${CREDS_PATH}" >> "$GITHUB_ENV"
-
-      - name: Bootstrap Android signing
-        env:
-          ANDROID_KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
-          ANDROID_STORE_PASSWORD: ${{ secrets.ANDROID_STORE_PASSWORD }}
-          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-        run: ./.ship-workflow/scripts/bootstrap-android-signing.sh
-
-      - name: Write Firebase config
-        env:
-          GOOGLE_SERVICES_JSON_B64: ${{ secrets.GOOGLE_SERVICES_JSON_B64 }}
-        run: |
-          # Gitignored because the repo is public. Without it the google-services
-          # plugin is skipped and the build ships with no Android push tokens.
-          if [[ -z "$GOOGLE_SERVICES_JSON_B64" ]]; then
-            echo "::error::GOOGLE_SERVICES_JSON_B64 is not set; the build would ship without Android push."
-            exit 1
-          fi
-          echo "$GOOGLE_SERVICES_JSON_B64" | base64 -d > android/app/google-services.json
-          jq -e 'any(.client[]; .client_info.android_client_info.package_name == "com.ronenmars.threadbase")' android/app/google-services.json > /dev/null
-
-      - name: Set git identity
-        run: |
-          git config --global user.name  "github-actions[bot]"
-          git config --global user.email "github-actions[bot]@users.noreply.github.com"
-
-      - name: Sync app.json version from main (picks up any iOS bump)
-        # When platform=all, iOS may have landed a version bump on main (via
-        # auto-merged PR) after this job checked out. Pull the latest app.json
-        # from origin/main so check-version-code.sh sees the updated expo.version
-        # before resolving. Best-effort: if the iOS bump PR hasn't merged yet,
-        # check-version-code.sh still resolves versionCode against Play directly.
-        if: ${{ inputs.platform == 'all' }}
-        run: |
-          git fetch origin main
-          git checkout origin/main -- app.json
-
-      - name: Validate and bump versionCode + versionName (working tree only)
-        run: |
-          # check-version-code.sh compares app.json versionCode + versionName
-          # against the latest Play build, picks max/max+1, updates app.json +
-          # build.gradle in the working tree, and exits 2 (does not commit).
-          # Exit 0 = already correct, exit 2 = bumped, anything else = real error.
-          ./.ship-workflow/scripts/check-version-code.sh && true || {
-            code=$?
-            [[ $code -eq 2 ]] || exit $code
-          }
-          # Record both resolved values so the post-ship step can re-derive the
-          # bump onto main's own files without carrying any other working-tree edits.
-          echo "BUMPED_VERSION_CODE=$(jq -r '.expo.android.versionCode' app.json)" >> "$GITHUB_ENV"
-          echo "BUMPED_VERSION_NAME=$(jq -r '.expo.version' app.json)" >> "$GITHUB_ENV"
-
-      - name: Ship Android
-        env:
-          ANDROID_TRACK: ${{ inputs.android_track }}
-          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
-          SENTRY_ORG: ${{ secrets.SENTRY_ORG }}
-          SENTRY_PROJECT: ${{ secrets.SENTRY_PROJECT }}
-          # Same as the iOS job: the Android build bundles the same JS, so without
-          # the runtime DSN the SDK never initialises and the APK reports nothing.
-          EXPO_PUBLIC_SENTRY_DSN: ${{ vars.EXPO_PUBLIC_SENTRY_DSN }}
-          # Support and feedback inboxes. Baked into the bundle like the DSN, so an
-          # unset value silently falls back to the in-source default rather than failing.
-          EXPO_PUBLIC_SUPPORT_EMAIL: ${{ vars.EXPO_PUBLIC_SUPPORT_EMAIL }}
-          EXPO_PUBLIC_FEEDBACK_EMAIL: ${{ vars.EXPO_PUBLIC_FEEDBACK_EMAIL }}
-        run: |
-          ./.ship-workflow/scripts/ship-android.sh \
-            --track "$ANDROID_TRACK" \
-            --skip-git-sync \
-            --skip-version-check \
-            --skip-preflight
-
-      - name: Open versionCode + versionName bump PR to main (after successful upload)
-        # Only runs if Ship Android succeeded — so main advances only when a build
-        # actually consumed a versionCode on Play. Re-derives just the version
-        # fields onto main's own files in a throwaway worktree, so a branch
-        # validation build does NOT leak the branch's code to main.
-        # Direct pushes to main are blocked by the ruleset (required status
-        # checks), so the bump lands via an admin squash-merge with the PAT
-        # (admin repo role bypasses the ruleset). --auto is unreliable because
-        # bot/PAT pushes do not always create the required Lint/Type check
-        # contexts, so we merge with --admin immediately and fail the job if
-        # the merge is refused (empty/mis-scoped GH_PAT, etc.).
-        if: success()
-        env:
-          BUMPED_VERSION_CODE: ${{ env.BUMPED_VERSION_CODE }}
-          BUMPED_VERSION_NAME: ${{ env.BUMPED_VERSION_NAME }}
-          # Push, create the PR, and admin-merge all with the PAT. Creating the PR
-          # with GITHUB_TOKEN makes github-actions[bot] the author, which GitHub
-          # gates behind manual workflow approval.
-          GH_PUSH_TOKEN: ${{ secrets.GH_PAT }}
-          GH_TOKEN: ${{ secrets.GH_PAT }}
-        run: |
-          set -euo pipefail
-          if [[ -z "${GH_PUSH_TOKEN:-}" ]]; then
-            echo "::error::secrets.GH_PAT is empty — cannot admin-merge the version bump onto main"
-            exit 1
-          fi
-          git config user.name  "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
-          git remote set-url origin "https://x-access-token:${GH_PUSH_TOKEN}@github.com/${{ github.repository }}.git"
-          git fetch origin main
-          MAIN_VC=$(git show origin/main:app.json | jq -r '.expo.android.versionCode')
-          MAIN_VN=$(git show origin/main:app.json | jq -r '.expo.version')
-          echo "::group::Android bump: resolved vs main"
-          echo "  shipped versionName: $BUMPED_VERSION_NAME (main: $MAIN_VN)"
-          echo "  shipped versionCode: $BUMPED_VERSION_CODE (main: $MAIN_VC)"
-          echo "::endgroup::"
-          {
-            echo "## Android version bump"
-            echo ""
-            echo "| Field | Shipped | main |"
-            echo "|-------|---------|------|"
-            echo "| versionName | \`$BUMPED_VERSION_NAME\` | \`$MAIN_VN\` |"
-            echo "| versionCode | \`$BUMPED_VERSION_CODE\` | \`$MAIN_VC\` |"
-          } >> "$GITHUB_STEP_SUMMARY"
-          if [[ "$BUMPED_VERSION_CODE" == "$MAIN_VC" && "$BUMPED_VERSION_NAME" == "$MAIN_VN" ]]; then
-            echo "main already at versionCode $MAIN_VC, versionName $MAIN_VN — nothing to do"
-            echo "" >> "$GITHUB_STEP_SUMMARY"
-            echo "main already up to date — no bump PR opened." >> "$GITHUB_STEP_SUMMARY"
-            exit 0
-          fi
-          BRANCH="chore/bump-android-version-${BUMPED_VERSION_CODE}"
-          TITLE="chore(android): bump version code to ${BUMPED_VERSION_CODE} [skip-ci]"
-          echo "  bump branch: $BRANCH"
-          echo "  bump title:  $TITLE"
-          git worktree add /tmp/bump-main origin/main
-          ( cd /tmp/bump-main
-            jq ".expo.version = \"${BUMPED_VERSION_NAME}\" | .expo.android.versionCode = ${BUMPED_VERSION_CODE}" \
-              app.json > app.json.tmp && mv app.json.tmp app.json
-            GRADLE_VC=$(grep -oE 'versionCode [0-9]+' android/app/build.gradle | grep -oE '[0-9]+')
-            sed "s/versionCode ${GRADLE_VC}/versionCode ${BUMPED_VERSION_CODE}/" android/app/build.gradle > android/app/build.gradle.tmp
-            mv android/app/build.gradle.tmp android/app/build.gradle
-            GRADLE_VN=$(grep -oE 'versionName "[^"]+"' android/app/build.gradle | grep -oE '"[^"]+"' | tr -d '"')
-            if [[ -n "$GRADLE_VN" && "$GRADLE_VN" != "$BUMPED_VERSION_NAME" ]]; then
-              sed "s/versionName \"${GRADLE_VN}\"/versionName \"${BUMPED_VERSION_NAME}\"/" android/app/build.gradle > android/app/build.gradle.tmp
-              mv android/app/build.gradle.tmp android/app/build.gradle
-            fi
-            git add app.json android/app/build.gradle
-            git commit -m "$TITLE"
-            git push --force origin "HEAD:refs/heads/${BRANCH}"
-          )
-          git worktree remove /tmp/bump-main --force
-          # Admin-merge helper comes from the workflow-selected tooling ref.
-          ./.ship-workflow/scripts/admin-merge-pr.sh "$BRANCH" "$TITLE" \
-            "Automated version bump after successful Play upload (versionCode ${BUMPED_VERSION_CODE})."
-          echo "✓ version bump merged to main (versionCode ${BUMPED_VERSION_CODE})"
-
-      - name: Tag + GitHub Release (Android)
-        if: success()
-        uses: ./.ship-workflow/.github/actions/tag-release
-        with:
-          platform: android
-          version: ${{ env.BUMPED_VERSION_CODE }}
-          label: Android versionCode
           github-token: ${{ github.token }}

@@ -31,11 +31,11 @@ A build with the flag cannot start without a DSN, a Sentry auth token, an organi
 It cannot reach a store build:
 
 - `scripts/check-sentry-env.sh` runs at the start of every ship, and in production it fails the build if the flag is set in the shell environment or in `.env`, `.env.local`, `.env.production` or `.env.production.local`.
-- The Deploy workflow (`.github/workflows/deploy.yml`) never sets it, and the repository holds no `.env` file for it to read.
+- The deploy workflows (`.github/workflows/deploy-ios.yml`, `deploy-android.yml`) never set it, and the repository holds no `.env` file for it to read.
 
 ## How a user can verify a store build
 
-Production releases to the App Store and Google Play are made only by the Deploy workflow, from this public repository.
+Production releases to the App Store and Google Play are made only by the Deploy iOS and Deploy Android workflows, from this public repository.
 That makes each store build traceable to the exact source it was built from:
 
 1. **Find your build number.**

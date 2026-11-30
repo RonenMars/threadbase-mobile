@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # admin-merge-pr.sh — open a PR (if needed) and admin squash-merge it onto main.
 #
-# Shared by local land-version-bump.sh and .github/workflows/deploy.yml so both
+# Shared by local land-version-bump.sh and .github/workflows/deploy-*.yml so both
 # paths land version bumps the same way: gh pr create + gh pr merge --admin.
 #
 # Usage:
@@ -10,7 +10,7 @@
 # Auth:
 #   GH_TOKEN         — used for `gh pr create` (and merge if no merge token set)
 #   GH_MERGE_TOKEN   — optional; if set, used for `gh pr merge` (CI: GH_PAT)
-#   GH_PUSH_TOKEN    — alias for GH_MERGE_TOKEN (matches deploy.yml env name)
+#   GH_PUSH_TOKEN    — alias for GH_MERGE_TOKEN (matches deploy-*.yml env name)
 #
 # Fails loudly if gh is missing or merge is refused.
 
@@ -57,7 +57,7 @@ PR_URL=$(gh pr view "$BRANCH" --json url --jq '.url' 2>/dev/null || echo 'unknow
 echo "  PR:     $PR_URL"
 echo "  author: $PR_AUTHOR"
 if [[ "$PR_AUTHOR" == "github-actions[bot]" ]]; then
-  echo "::warning::Bump PR authored by github-actions[bot] — its workflow run will sit awaiting manual approval. Expected a PAT-authored PR; check GH_TOKEN in deploy.yml."
+  echo "::warning::Bump PR authored by github-actions[bot] — its workflow run will sit awaiting manual approval. Expected a PAT-authored PR; check GH_TOKEN in deploy-*.yml."
 fi
 echo "::endgroup::"
 
@@ -71,7 +71,7 @@ if [[ -n "${GITHUB_STEP_SUMMARY:-}" ]]; then
     echo "| $PR_URL | \`$PR_AUTHOR\` |"
     if [[ "$PR_AUTHOR" == "github-actions[bot]" ]]; then
       echo ""
-      echo "> ⚠️ Authored by \`github-actions[bot]\` — its workflow run will await manual approval. Check \`GH_TOKEN\` in deploy.yml."
+      echo "> ⚠️ Authored by \`github-actions[bot]\` — its workflow run will await manual approval. Check \`GH_TOKEN\` in deploy-*.yml."
     fi
   } >> "$GITHUB_STEP_SUMMARY"
 fi

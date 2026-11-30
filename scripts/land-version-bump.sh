@@ -3,7 +3,7 @@
 # bump (and optional leftover pipeline files) from the dirty working tree, push
 # a branch, and admin-squash-merge it onto main via scripts/admin-merge-pr.sh.
 #
-# In GitHub Actions this script is a no-op: deploy.yml owns the bump (re-derived
+# In GitHub Actions this script is a no-op: deploy-*.yml owns the bump (re-derived
 # onto a fresh origin/main worktree so deploy_ref != main does not leak branch
 # code) and calls admin-merge-pr.sh itself. Running both produced orphan
 # chore/post-ship-* branches that never got a PR.
@@ -39,7 +39,7 @@ done
 # do not leave orphan chore/post-ship-* branches with no PR.
 if [[ "${GITHUB_ACTIONS:-}" == "true" || "${CI:-}" == "true" ]]; then
   echo
-  echo "▸ land-version-bump: skipping (CI) — deploy.yml owns the version bump PR + merge"
+  echo "▸ land-version-bump: skipping (CI) — deploy-*.yml owns the version bump PR + merge"
   exit 0
 fi
 
