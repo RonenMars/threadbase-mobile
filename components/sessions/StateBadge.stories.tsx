@@ -25,10 +25,6 @@ export const Working: Story = {
   args: { tier: 'working' },
 }
 
-export const Resumable: Story = {
-  args: { tier: 'resumable' },
-}
-
 export const CantResume: Story = {
   args: { tier: 'cantResume' },
 }
