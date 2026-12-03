@@ -66,7 +66,9 @@ describe('ServerEditModal — yielding the window to the identity card', () => {
     await act(async () => mockCardDone?.())
 
     await waitFor(() => expect(mockCardVisible).toHaveBeenLastCalledWith(false))
-    expect(screen.getByTestId('server-edit-url-input')).toBeTruthy()
+    // Held back while the card's modal finishes leaving, then it returns.
+    expect(screen.queryByTestId('server-edit-url-input')).toBeNull()
+    expect(await screen.findByTestId('server-edit-url-input')).toBeTruthy()
   })
 
   it('closes the form without adding anything when the code does not match', async () => {

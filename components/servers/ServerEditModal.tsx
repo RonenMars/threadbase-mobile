@@ -32,6 +32,7 @@ import { type Theme, font, radius, spacing } from '@/constants/theme'
 import type { ExchangeResult } from '@/services/pair-exchange'
 import { textDirectionStyle, useAppDirection, useDirectionStyle } from '@/lib/rtl'
 import { webModalWidth } from '@/lib/webModal'
+import { useModalWatchdog } from '@/lib/modalWatchdog'
 
 interface Props {
   visible: boolean
@@ -39,6 +40,9 @@ interface Props {
   serverId: string | null
   onClose: () => void
 }
+
+// Longer than the slide/fade a child modal plays while it dismisses.
+const CHILD_DISMISS_MS = 500
 
 export function ServerEditModal({ visible, serverId, onClose }: Props) {
   const { t } = useTranslation(['common', 'servers', 'pair'])
@@ -64,6 +68,26 @@ export function ServerEditModal({ visible, serverId, onClose }: Props) {
   const directionStyle = useDirectionStyle()
   const { direction } = useAppDirection()
   const copyStyle = textDirectionStyle(direction)
+
+  // The form yields the window to whichever child modal is up, and must not
+  // come back until that child has finished dismissing: re-presenting while the
+  // child's modal is still leaving makes iOS drop one of the two and leave an
+  // invisible modal over the app. The delay can only run late, never early.
+  const childOpen = confirmTarget !== null || scannerOpen || cameraFingerprint !== null
+  const [childLeaving, setChildLeaving] = useState(false)
+  const [prevChildOpen, setPrevChildOpen] = useState(childOpen)
+  if (childOpen !== prevChildOpen) {
+    setPrevChildOpen(childOpen)
+    if (childOpen) setChildLeaving(true)
+  }
+  useEffect(() => {
+    if (childOpen || !childLeaving) return
+    const id = setTimeout(() => setChildLeaving(false), CHILD_DISMISS_MS)
+    return () => clearTimeout(id)
+  }, [childOpen, childLeaving])
+  const formVisible = visible && !childOpen && !childLeaving
+  // eslint-disable-next-line i18next/no-literal-string -- diagnostic tag, not copy
+  const formWatchdog = useModalWatchdog('ServerEditModal', formVisible)
 
   // Pre-fill fields when opening. Read the server fresh from the store rather than
   // depending on the `server` reference — background polling replaces that object on
@@ -242,10 +266,12 @@ export function ServerEditModal({ visible, serverId, onClose }: Props) {
         form is still up, and iOS then leaves an invisible modal over the app.
       */}
       <Modal
-        visible={visible && confirmTarget === null && !scannerOpen && cameraFingerprint === null}
+        visible={formVisible}
         transparent
         animationType="fade"
         onRequestClose={handleDismiss}
+        onShow={formWatchdog.onShow}
+        onDismiss={formWatchdog.onDismiss}
       >
         <TouchableWithoutFeedback onPress={handleDismiss}>
           <View style={styles.overlay} />
