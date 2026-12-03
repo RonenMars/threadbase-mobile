@@ -335,8 +335,14 @@ export function ServerEditModal({ visible, serverId, onClose }: Props) {
         onConfirm={() => {
           const pending = pendingAdd.current
           pendingAdd.current = null
-          setConfirmTarget(null)
-          if (pending) void commitSave(pending.url, pending.apiKey, pending.label)
+          if (!pending) {
+            setConfirmTarget(null)
+            return
+          }
+          // Keep the gate up until the add settles. Clearing it here would
+          // re-present the form's modal while the gate's is still dismissing,
+          // and iOS then leaves an invisible modal over the app.
+          void commitSave(pending.url, pending.apiKey, pending.label).finally(() => setConfirmTarget(null))
         }}
         onCancel={() => {
           pendingAdd.current = null
