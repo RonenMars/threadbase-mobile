@@ -26,7 +26,7 @@ Standard terms stay standard: commit, pull request, workflow run, deployment, br
 | Wave Dependency | a prerequisite, often in the other repo | `dependsOn` |
 | Wave Checkpoint | a point where state is published or the user decides | the lifecycle table in [github-tracking.md](github-tracking.md) |
 | Wave History | earlier runs and earlier revisions' results | run directories, the issue's history block |
-| Wave Dashboard | the shared Project, `Threadbase — ThreadWaves` | `tb-qa.mjs bootstrap` |
+| Wave Dashboard | the shared Project, `ThreadWave` | `tb-qa.mjs bootstrap` |
 | Upcoming Waves | the user-facing preview | label `threadwave:preview` |
 
 A validation result belongs to one Wave Revision.
@@ -59,6 +59,7 @@ Open a separate finding or run issue only when the user asks for one: write the 
 
 `publish` sets `threadwave`, the repo label (`threadwave:mobile` or `threadwave:streamer`), and where they apply `threadwave:cross-repo`, `threadwave:dependency` and `threadwave:preview`.
 `tb-qa` stays on every record, because the tool finds records by it.
+Cards that `tb-qa.mjs sync` adds are ordinary issues, not wave records: it sets no QA Stage and adds no label.
 
 Status lives only in the Project's `QA Stage` field, with its plain names: Queued, Building, Blocked, Ready for QA, In QA, Needs Fix, Validated, Landing, Merged, Released, Cancelled.
 

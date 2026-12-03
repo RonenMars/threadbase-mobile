@@ -2,23 +2,28 @@
 // GitHub Projects tracking for integration batches. Reference: github-tracking.md.
 // It never merges, never deploys, and never writes a qa_head or qa_verdict line: land-pr.sh
 // reading those lines stays the only merge gate.
-import { appendFileSync, readFileSync, realpathSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, readFileSync, realpathSync } from "node:fs";
+import { homedir } from "node:os";
+import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import {
-  QaError, REPOS, SCOPES, STAGES, assertPublishable, buildIdentity, getSection, hash, logLines, logVerdict,
+  QaError, REPOS, SCOPES, STAGES, assertPublishable, findSensitive, buildIdentity, getSection, hash, logLines, logVerdict,
   mergeBody, ownPrs, parseChecklist, parseMarker, parseState, parseVerdicts, validateSpec, verifyBuild, withState,
   REPO_INFO, unnumberedTitle, waveId, waveRunId, waveTitle,
 } from "./qa-body.mjs";
 import { createClient } from "./qa-github.mjs";
 
-export const PROJECT_TITLE = "Threadbase — ThreadWaves";
+export const PROJECT_TITLE = "ThreadWave";
 // A board with an old title is still the board: creating a second one would split the record.
-export const LEGACY_PROJECT_TITLES = ["Threadbase — Integration & QA"];
+export const LEGACY_PROJECT_TITLES = ["Threadbase — ThreadWaves", "Threadbase — Integration & QA"];
 const ACTIVE_QA = ["Ready for QA", "In QA", "Validated", "Landing"];
 const HOLD_STAGES = ["Needs Fix", "Blocked", "Cancelled"];
 // In STAGES order. Applies to new options only: bootstrap never recolors a board.
 const STAGE_COLORS = ["GRAY", "BLUE", "RED", "PURPLE", "YELLOW", "RED", "GREEN", "ORANGE", "PINK", "GREEN", "GRAY"];
+
+// Every active public repo the Repos field can name; REPOS (mobile, streamer) is only what tb-qa links and labels.
+const BOARD_REPOS = ["threadbase", "homebrew-threadbase", ...["agent-types", "ci-dashboard", "core", "electron", "intellij", "marketing", "menubar", "mobile", "multi-agent-orchestration", "relay", "scanner", "streamer", "ui", "vscode", "website"].map((r) => `threadbase-${r}`)];
 
 const option = (name, color) => ({ name, color, description: "" });
 export const FIELDS = [
@@ -26,21 +31,37 @@ export const FIELDS = [
   { name: "Integration Run", dataType: "TEXT" },
   { name: "Build", dataType: "TEXT" },
   { name: "QA Scope", dataType: "SINGLE_SELECT", options: SCOPES.map((s) => option(s, "GRAY")) },
+  ...[
+    ["Roadmap", "SINGLE_SELECT", ["Now", "Next", "Later"]],
+    ["Feature Stage", "SINGLE_SELECT", ["Idea", "Planned", "In Progress", "QA", "Pre-release", "Released", "Cancelled"]],
+    ["Priority", "SINGLE_SELECT", ["P0", "P1", "P2", "P3"]],
+    ["Repos", "MULTI_SELECT", BOARD_REPOS],
+    ["Work Type", "MULTI_SELECT", ["bug", "enhancement", "documentation", "tech-debt", "question"]],
+    ["Tags", "MULTI_SELECT", ["ux", "provider", "security", "performance", "observability", "native", "platform", "e2e", "ci", "needs-triage", "ready-for-human", "ready-for-agent"]],
+  ].map(([name, dataType, names]) => ({ name, dataType, options: names.map((n) => option(n, "GRAY")) })),
 ];
 
 const owned = (owner, repo) => `repo:${owner}/${repo}`;
 const openIn = (owner, repo) => `${owned(owner, repo)} -qa-stage:Merged,Released,Cancelled`;
-// `legacy` and `legacyFilter` are what an older board gave the same view.
+const ACTIVE = "-qa-stage:Queued,Merged,Released,Cancelled";
+// The board also holds backlog cards. Live records written before the threadwave label carry only tb-qa; a comma means either.
+const WAVES = "label:threadwave,tb-qa";
+// `legacy` and `legacyFilters` are what an older board gave the same view; --rename replaces only those filters.
 export const views = (owner) => [
-  { name: "Wave Pipeline", legacy: "Integration Pipeline", layout: "board", filter: "", columnBy: "QA Stage" },
-  { name: "Active Waves", layout: "table", filter: "-qa-stage:Queued,Merged,Released,Cancelled" },
-  { name: "Mobile Waves", legacy: "Mobile QA", layout: "table", filter: openIn(owner, "threadbase-mobile") },
-  { name: "Streamer Waves", legacy: "Streamer QA", layout: "table", filter: openIn(owner, "threadbase-streamer") },
+  { name: "Wave Pipeline", legacy: "Integration Pipeline", layout: "board", filter: WAVES, legacyFilters: [""], columnBy: "QA Stage" },
+  { name: "Active Waves", layout: "table", filter: `${WAVES} ${ACTIVE}`, legacyFilters: [ACTIVE] },
+  { name: "Mobile Waves", legacy: "Mobile QA", layout: "table", filter: `${WAVES} ${openIn(owner, "threadbase-mobile")}`, legacyFilters: [openIn(owner, "threadbase-mobile")] },
+  { name: "Streamer Waves", legacy: "Streamer QA", layout: "table", filter: `${WAVES} ${openIn(owner, "threadbase-streamer")}`, legacyFilters: [openIn(owner, "threadbase-streamer")] },
   { name: "Ready for Validation", legacy: "Ready for Testing", layout: "table", filter: 'qa-stage:"Ready for QA","In QA"' },
   { name: "Blocked Waves", legacy: "Blocked", layout: "table", filter: "qa-stage:Blocked" },
-  { name: "Upcoming Waves", legacy: "Release Preview", layout: "table", filter: 'label:"threadwave:preview" -qa-stage:Released,Cancelled', legacyFilter: "label:user-facing -qa-stage:Released,Cancelled" },
+  { name: "Upcoming Waves", legacy: "Release Preview", layout: "table", filter: 'label:"threadwave:preview" -qa-stage:Released,Cancelled', legacyFilters: ["label:user-facing -qa-stage:Released,Cancelled"] },
   { name: "Wave History", legacy: "History", layout: "table", filter: "qa-stage:Merged,Released,Cancelled" },
+  { name: "Roadmap", layout: "board", filter: "-no:roadmap", columnBy: "Roadmap", fields: ["Title", "Repos", "Feature Stage", "Priority"] },
+  { name: "Features", layout: "board", filter: "-no:feature-stage", columnBy: "Feature Stage", fields: ["Title", "Repos", "Roadmap", "Priority"] },
+  { name: "Backlog", layout: "table", filter: "is:open no:roadmap -label:threadwave -label:tb-qa", fields: ["Title", "Repos", "Priority", "Work Type", "Tags"] },
+  { name: "Release", layout: "table", filter: "feature-stage:Pre-release,Released", fields: ["Title", "Repos", "Feature Stage", "Roadmap"] },
 ];
+// What a wave table shows; a view with its own `fields` shows those, and the wave board shows GitHub's default.
 const VIEW_FIELDS = ["Title", "Repository", "QA Stage", "QA Scope", "Integration Run", "Build"];
 
 // tb-qa is how records are found; the threadwave labels are for people and filters.
@@ -69,8 +90,33 @@ function waveLabels(spec) {
   ];
 }
 
-const DESCRIPTION = "AI-orchestrated integration, cross-repository coordination, quality validation, and release readiness across the Threadbase ecosystem.";
-const README = `## ThreadWaves
+const DESCRIPTION = "Roadmap, features and backlog, plus AI-orchestrated integration, cross-repository coordination, quality validation, and release readiness across the Threadbase ecosystem.";
+const README = `## ThreadWave
+
+Sequential integration. Coordinated validation.
+
+See what's next for Threadbase.
+Follow the roadmap and the features in flight, and the ThreadWaves that carry new features, improvements, and fixes through integration and validation before release.
+
+- **Roadmap:** planned work in Now, Next and Later.
+- **Features:** each feature by its Feature Stage, from Idea to Released.
+- **Backlog:** open issues not on the roadmap yet.
+- **Release:** features in Pre-release or Released.
+- **Coming in the next wave:** stages Queued, Building and Blocked.
+- **Currently being validated:** stages Ready for QA through Merged. Validated and merged changes are not released yet.
+- **Recently shipped:** stage Released only.
+
+Each wave card is an issue; its body holds the Wave Validation checklist and the Wave Build under test.
+The QA Stage field is a wave's status.
+No card, checkbox or stage authorizes a merge or a deployment.`;
+
+// The texts earlier bootstraps wrote, newest first. --rename replaces a text only while it is still exactly one of these.
+const EARLIER_DESCRIPTIONS = [
+  "AI-orchestrated integration, cross-repository coordination, quality validation, and release readiness across the Threadbase ecosystem.",
+  "Threadbase integration batches and manual QA",
+];
+const EARLIER_READMES = [
+  `## ThreadWaves
 
 Sequential integration. Coordinated validation.
 
@@ -83,14 +129,12 @@ Follow upcoming ThreadWaves as new features, improvements, and fixes progress th
 
 Each card is an issue; its body holds the Wave Validation checklist and the Wave Build under test.
 The QA Stage field is the status.
-No card, checkbox or stage authorizes a merge or a deployment.`;
-
-// The text older bootstraps wrote. --rename replaces it only while it is still exactly this.
-const OLD_DESCRIPTION = "Threadbase integration batches and manual QA";
-const OLD_README = `Integration batches and manual QA for Threadbase Mobile and Streamer.
+No card, checkbox or stage authorizes a merge or a deployment.`,
+  `Integration batches and manual QA for Threadbase Mobile and Streamer.
 Each card is an issue; its body holds the checklist and the build under test.
 QA Stage is the status. Ready for QA, Validated, Merged and Released mean different things, and nothing before Released is available to users.
-No card, checkbox or stage authorizes a merge.`;
+No card, checkbox or stage authorizes a merge.`,
+];
 
 // ---------- project ----------
 
@@ -115,27 +159,44 @@ function loadProject(gh) {
   return { ...project, field };
 }
 
-function setStageAndFields(gh, project, itemId, values) {
+export function setStageAndFields(gh, project, itemId, values) {
   for (const [name, value] of Object.entries(values)) {
     const field = project.field(name);
-    if (field.dataType === "SINGLE_SELECT") {
-      const opt = field.options.find((o) => o.name === value);
-      if (!opt) throw new QaError(`field "${name}" has no option "${value}"; run: tb-qa.mjs bootstrap`, 1);
-      gh.setField(project.id, itemId, field.id, { singleSelectOptionId: opt.id });
-    } else gh.setField(project.id, itemId, field.id, { text: value });
+    const optionId = (v) => {
+      const opt = field.options.find((o) => o.name === v);
+      if (!opt) throw new QaError(`field "${name}" has no option "${v}"; run: tb-qa.mjs bootstrap`, 1);
+      return opt.id;
+    };
+    if (field.dataType === "SINGLE_SELECT") gh.setField(project.id, itemId, field.id, { singleSelectOptionId: optionId(value) });
+    else if (field.dataType === "MULTI_SELECT") gh.setField(project.id, itemId, field.id, { multiSelectOptionIds: value.map(optionId) });
+    else gh.setField(project.id, itemId, field.id, { text: value });
   }
+}
+
+const RESERVED_FIELD_NAMES = ["repo", "type"];
+
+/** What stops bootstrap before its first write: a name GitHub refuses, or a field that exists with another type. */
+export function fieldProblems(wanted, live) {
+  return wanted.flatMap((want) => {
+    if (RESERVED_FIELD_NAMES.includes(want.name.toLowerCase())) return [`field "${want.name}" is a name GitHub reserves; choose another`];
+    const have = live.find((f) => f.name === want.name);
+    return have && have.dataType !== want.dataType ? [`field "${want.name}" exists as ${have.dataType}, expected ${want.dataType}; rename it in the UI`] : [];
+  });
 }
 
 export function bootstrap(gh, { dryRun = false, rename = false } = {}) {
   const report = { created: [], existing: [], manual: [], warnings: [] };
   let found = findProject(gh);
+  let project = found && gh.getProject(found.id);
+  const problems = fieldProblems(FIELDS, project?.fields ?? []);
+  if (problems.length) throw new QaError(`nothing was changed: ${problems.join("; ")}`, 5);
   if (!found) {
     report.created.push(`project "${PROJECT_TITLE}"`);
     if (dryRun) return { ...report, url: null, note: "dry run: the project does not exist yet, so nothing else was inspected" };
     found = gh.createProject(PROJECT_TITLE);
+    project = gh.getProject(found.id);
   } else report.existing.push("project");
 
-  let project = gh.getProject(found.id);
   const act = (what, fn) => {
     report.created.push(what);
     if (!dryRun) fn();
@@ -143,19 +204,21 @@ export function bootstrap(gh, { dryRun = false, rename = false } = {}) {
   if (!project.shortDescription && !project.readme) {
     act("description and readme", () => gh.updateProject(project.id, { shortDescription: DESCRIPTION, readme: README }));
   }
-  if (LEGACY_PROJECT_TITLES.includes(project.title)) {
-    if (!rename) {
-      report.warnings.push(`the project is still titled "${project.title}" and is used as is; bootstrap --rename changes its title, description and README on GitHub`);
-    } else {
-      const untouched = (now, old) => !now || hash(now) === hash(old);
-      act(`rename project "${project.title}" to "${PROJECT_TITLE}"`, () =>
-        gh.updateProject(project.id, {
-          title: PROJECT_TITLE,
-          ...(untouched(project.shortDescription, OLD_DESCRIPTION) ? { shortDescription: DESCRIPTION } : {}),
-          ...(untouched(project.readme, OLD_README) ? { readme: README } : {}),
-        }),
-      );
-    }
+  const earlier = (now, texts) => !!now && texts.some((old) => hash(now) === hash(old));
+  const oldTitle = LEGACY_PROJECT_TITLES.includes(project.title);
+  const oldTexts = {
+    ...(earlier(project.shortDescription, EARLIER_DESCRIPTIONS) ? { shortDescription: DESCRIPTION } : {}),
+    ...(earlier(project.readme, EARLIER_READMES) ? { readme: README } : {}),
+  };
+  const textNames = Object.keys(oldTexts).map((k) => (k === "readme" ? "README" : "description")).join(" and ");
+  if (!rename && oldTitle) {
+    report.warnings.push(`the project is still titled "${project.title}" and is used as is; bootstrap --rename changes its title, description and README on GitHub`);
+  } else if (!rename && textNames) {
+    report.warnings.push(`the project ${textNames} is an earlier text and is kept; bootstrap --rename replaces it on GitHub`);
+  } else if (rename && (oldTitle || textNames)) {
+    act(oldTitle ? `rename project "${project.title}" to "${PROJECT_TITLE}"` : `update the project ${textNames}`, () =>
+      gh.updateProject(project.id, { ...(oldTitle ? { title: PROJECT_TITLE } : {}), ...oldTexts }),
+    );
   }
   for (const repo of REPOS) {
     if (project.repositories.includes(`${gh.owner}/${repo}`)) report.existing.push(`link ${repo}`);
@@ -170,11 +233,10 @@ export function bootstrap(gh, { dryRun = false, rename = false } = {}) {
       act(`field ${want.name}`, () => gh.createField(project.id, want));
       continue;
     }
-    if (have.dataType !== want.dataType) throw new QaError(`field "${want.name}" exists as ${have.dataType}, expected ${want.dataType}; rename it in the UI`, 5);
     const missing = (want.options ?? []).filter((o) => !have.options.some((h) => h.name === o.name));
     if (missing.length) {
       const keep = have.options.map(({ id, name, color, description }) => ({ id, name, color, description: description ?? "" }));
-      act(`options ${missing.map((o) => o.name).join(", ")} on ${want.name}`, () => gh.updateFieldOptions(have.id, [...keep, ...missing]));
+      act(`options ${missing.map((o) => o.name).join(", ")} on ${want.name}`, () => gh.updateFieldOptions(have.id, [...keep, ...missing], have.dataType));
     } else report.existing.push(`field ${want.name}`);
   }
 
@@ -198,7 +260,7 @@ export function bootstrap(gh, { dryRun = false, rename = false } = {}) {
         } else report.manual.push(`View "${have.name}": bootstrap --rename renames it to "${want.name}".`);
       }
       if (have.filter !== want.filter) {
-        if (rename && have.filter === want.legacyFilter) {
+        if (rename && want.legacyFilters?.includes(have.filter)) {
           input.filter = want.filter;
           changes.push(`filter of view "${want.name}"`);
         } else report.warnings.push(`view "${have.name}" has a different filter than the default \`${want.filter || "(none)"}\`; left as is`);
@@ -221,7 +283,8 @@ export function bootstrap(gh, { dryRun = false, rename = false } = {}) {
         name: want.name,
         layout: want.layout,
         ...(want.filter ? { filter: want.filter } : {}),
-        ...(want.columnBy ? { vertical_group_by: [dbId(want.columnBy)] } : { visible_fields: VIEW_FIELDS.map(dbId).filter(Boolean) }),
+        ...(want.columnBy ? { vertical_group_by: [dbId(want.columnBy)] } : {}),
+        ...(want.fields || !want.columnBy ? { visible_fields: (want.fields ?? VIEW_FIELDS).map(dbId).filter(Boolean) } : {}),
       });
     } catch (e) {
       report.created.pop();
@@ -635,9 +698,18 @@ export function pull(gh, spec, { logPath, project: useProject = true } = {}) {
   };
 }
 
+// The board also holds backlog cards; a wave record is labelled tb-qa or threadwave*, or is an owner's issue with the marker.
+const isWaveRecord = (gh, i) =>
+  i.labels.some((l) => l === "tb-qa" || l.startsWith("threadwave")) || (i.author === gh.owner && Boolean(parseMarker(i.body)));
+
 export function report(gh, { run, project: useProject = true } = {}) {
   let items;
-  if (useProject) items = gh.listItems(loadProject(gh).id);
+  if (useProject) {
+    items = gh
+      .listItems(loadProject(gh).id)
+      .items.filter((i) => isWaveRecord(gh, i))
+      .map(({ repo, number, title, url, stage, run: r, build, scope }) => ({ repo, number, title, url, stage, run: r, build, scope }));
+  }
   else {
     items = REPOS.flatMap((repo) =>
       gh.listQaIssues(repo).map((i) => {
@@ -653,6 +725,198 @@ export function report(gh, { run, project: useProject = true } = {}) {
   return { run: run ?? "all", total: items.length, byStage };
 }
 
+// ---------- sync ----------
+
+const ref = (i) => `${i.repo}#${i.number}`;
+
+/** Every open issue of the BOARD_REPOS; fails before writing anything if a repository is gone or a read comes back short. */
+function readOpenIssues(gh, warnings) {
+  const metas = BOARD_REPOS.map((repo) => {
+    const meta = gh.getRepo(repo);
+    if (!meta) throw new QaError(`repository ${gh.owner}/${repo} is missing; nothing written`, 1);
+    if (meta.archived) throw new QaError(`repository ${gh.owner}/${repo} is archived; nothing written`, 1);
+    return meta;
+  });
+  for (const r of gh.listRepos()) {
+    if (/threadbase/i.test(r.name) && !r.archived && !BOARD_REPOS.includes(r.name)) warnings.push(`${r.name} has "threadbase" in its name but is not on sync's list; its issues are not read`);
+  }
+  return BOARD_REPOS.map((repo, k) => {
+    const expected = metas[k].openIssues;
+    const open = gh.listOpenIssues(repo);
+    if (open.length !== expected) throw new QaError(`${repo}: read ${open.length} open issues and pull requests, GitHub counts ${expected}; nothing written. Rerun.`, 1);
+    return [repo, open];
+  });
+}
+
+/** Why an issue waits for --approve: rule names only, never the matched value. */
+const holdRules = (gh, i) => [
+  ...findSensitive(`${i.title}\n${i.body}`),
+  ...(i.labels.includes("security") ? ["security label"] : []),
+  ...(i.author !== gh.owner ? ["author is not the owner"] : []),
+];
+
+/** The fields sync sets on a card it adds: the issue's repository, and its labels where an option has the same name. */
+function cardFields(project, i, unmapped) {
+  const [priorities, workTypes, tags] = ["Priority", "Work Type", "Tags"].map((name) => project.field(name).options.map((o) => o.name));
+  const fields = { Repos: [i.repo] };
+  const priority = priorities.find((p) => i.labels.includes(p));
+  if (priority) fields.Priority = priority;
+  const workType = i.labels.filter((l) => workTypes.includes(l));
+  if (workType.length) fields["Work Type"] = workType;
+  const tag = i.labels.filter((l) => tags.includes(l));
+  if (tag.length) fields.Tags = tag;
+  // The label stays on the issue; it is only listed.
+  for (const l of i.labels) if (![...priorities, ...workTypes, ...tags].includes(l)) (unmapped[l] ??= []).push(ref(i));
+  return fields;
+}
+
+export const SYNC_JOURNAL = join(homedir(), ".local/state/tb-qa/sync-journal.log");
+
+/** The cards earlier syncs made, by repo#number: when the last add started, its card id, whether its fields were set. */
+function readJournal(path) {
+  const cards = new Map();
+  if (!existsSync(path)) return cards;
+  for (const line of readFileSync(path, "utf8").split("\n")) {
+    const [kind, key, value] = line.split(" ");
+    if (kind === "adding:") cards.set(key, { at: value });
+    else if (kind === "added:") cards.set(key, { ...cards.get(key), itemId: value });
+    else if (kind === "fields:") cards.set(key, { ...cards.get(key), fields: true });
+  }
+  return cards;
+}
+
+function insideRepo(path) {
+  for (let dir = dirname(resolve(path)); ; dir = dirname(dir)) {
+    if (existsSync(join(dir, ".git"))) return true;
+    if (dir === dirname(dir)) return false;
+  }
+}
+
+const sleepFor = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+
+/** Writes a second apart; `stopped` turns a rate limit into a clean stop that says how many were done. */
+function pacer(sleep) {
+  let writes = 0;
+  return {
+    step(fn) {
+      if (writes) sleep(1000);
+      const out = fn();
+      writes += 1;
+      return out;
+    },
+    stopped(e) {
+      if (!/rate limit/i.test(e.message)) return e;
+      const wait = /retry-after:?\s*(\d+)/i.exec(e.message)?.[1] ?? 60;
+      return new QaError(`stopped by GitHub's rate limit after ${writes} writes; nothing else was written. Rerun the same command in ${wait} seconds to continue.`, 4);
+    },
+  };
+}
+
+/** Archives the cards sync added that are still on the board, matched by card id. Deletes nothing. */
+function rollbackSync(gh, { apply, journal, sleep }) {
+  const project = loadProject(gh);
+  const listed = new Set(gh.listItems(project.id).items.map((i) => i.id));
+  const ours = [...readJournal(journal)].filter(([, j]) => listed.has(j.itemId));
+  const result = { dryRun: !apply, project: project.title, archive: ours.map(([key]) => key) };
+  if (!apply) return result;
+  const pace = pacer(sleep);
+  result.archived = [];
+  try {
+    for (const [key, j] of ours) {
+      pace.step(() => gh.archiveItem(project.id, j.itemId));
+      appendLine(journal, `archived: ${key} ${j.itemId}`);
+      result.archived.push(key);
+    }
+  } catch (e) {
+    throw pace.stopped(e);
+  }
+  return result;
+}
+
+/** Adds open Threadbase issues to the board as cards. A dry run unless `apply`. */
+export function sync(gh, { exclude = [], approve = [], apply = false, rollback = false, journal = SYNC_JOURNAL, sleep = sleepFor, now = new Date().toISOString() } = {}) {
+  if (rollback) return rollbackSync(gh, { apply, journal, sleep });
+  const warnings = [];
+  const project = loadProject(gh);
+  const carded = new Map(gh.listItems(project.id).items.map((item) => [ref(item), item]));
+  const journaled = readJournal(journal);
+  const repair = [];
+  const counts = {};
+  const add = [];
+  const held = [];
+  for (const [repo, open] of readOpenIssues(gh, warnings)) {
+    const c = (counts[repo] = { issues: 0, pulls: 0, waves: 0, carded: 0, excluded: 0, held: 0, add: 0 });
+    for (const i of open) {
+      if (i.pr) c.pulls += 1;
+      else {
+        c.issues += 1;
+        if (isWaveRecord(gh, i)) c.waves += 1;
+        else if (carded.has(ref(i))) {
+          c.carded += 1;
+          // Only a card this tool added and has not finished: a card added by hand, or finished, is never touched.
+          const j = journaled.get(ref(i));
+          if (j?.itemId && !j.fields) repair.push({ ...i, item: carded.get(ref(i)) });
+        } else if (journaled.get(ref(i))?.itemId || Date.parse(now) - Date.parse(journaled.get(ref(i))?.at) < CREATE_SETTLE_MS) {
+          c.carded += 1;
+          // The board lists a new card a few seconds late, like the issue list after a create.
+          warnings.push(
+            Date.parse(now) - Date.parse(journaled.get(ref(i)).at) < CREATE_SETTLE_MS
+              ? `${ref(i)}: added under two minutes ago and not listed yet; not added again. Rerun in two minutes.`
+              : `${ref(i)}: sync added it before and it is no longer on the board; not added again`,
+          );
+        } else if (exclude.includes(ref(i))) c.excluded += 1;
+        else {
+          const rules = holdRules(gh, i);
+          if (rules.length && !approve.includes(ref(i))) {
+            c.held += 1;
+            held.push({ issue: ref(i), rules });
+          } else {
+            c.add += 1;
+            add.push({ ...i, rules });
+          }
+        }
+      }
+    }
+  }
+  const unmapped = {};
+  for (const i of add) i.fields = cardFields(project, i, unmapped);
+  for (const a of approve) if (!add.some((i) => i.rules.length && ref(i) === a)) warnings.push(`--approve ${a} ignored: it is not a held issue`);
+  // An approved issue's title is still held content: it is never printed.
+  const result = {
+    dryRun: !apply, project: project.title, counts,
+    add: add.map((i) => ({ issue: ref(i), ...(i.rules.length ? { approved: true } : { title: i.title }), fields: i.fields })),
+    repair: repair.map(ref), held, unmapped, noPriority: add.filter((i) => !i.fields.Priority).map(ref), warnings,
+  };
+  if (!apply) return result;
+
+  if (insideRepo(journal)) throw new QaError(`the journal ${journal} is inside a git repository; keep it outside every repository`, 2);
+  mkdirSync(dirname(journal), { recursive: true });
+  appendFileSync(journal, "");
+  const pace = pacer(sleep);
+  const paced = { setField: (...args) => pace.step(() => gh.setField(...args)) };
+  Object.assign(result, { added: [], repaired: [] });
+  try {
+    for (const i of repair) {
+      const have = { Repos: i.item.repos, Priority: i.item.priority, "Work Type": i.item.workType, Tags: i.item.tags };
+      const empty = Object.fromEntries(Object.entries(cardFields(project, i, {})).filter(([name]) => !have[name].length));
+      setStageAndFields(paced, project, i.item.id, empty);
+      appendLine(journal, `fields: ${ref(i)} ${i.item.id}`);
+      if (Object.keys(empty).length) result.repaired.push({ issue: ref(i), fields: Object.keys(empty) });
+    }
+    for (const i of add) {
+      appendLine(journal, `adding: ${ref(i)} ${now}`);
+      const itemId = pace.step(() => gh.addItem(project.id, i.nodeId));
+      appendLine(journal, `added: ${ref(i)} ${itemId}`);
+      setStageAndFields(paced, project, itemId, i.fields);
+      appendLine(journal, `fields: ${ref(i)} ${itemId}`);
+      result.added.push(ref(i));
+    }
+  } catch (e) {
+    throw pace.stopped(e);
+  }
+  return result;
+}
+
 // ---------- CLI ----------
 
 const USAGE = `usage: node tb-qa.mjs <command>
@@ -662,6 +926,8 @@ const USAGE = `usage: node tb-qa.mjs <command>
   pull    --spec <batch.json> --log <run-log.md> [--no-project]
   deps    --spec <batch.json> [--log <run-log.md>] [--gate qa|merge|release] [--apply]
   report  [--run <id>] [--no-project]
+  sync    [--exclude <repo#N>]... [--approve <repo#N>]... [--journal <path>] [--apply]
+          --rollback [--journal <path>] [--apply]
   check   <file>...
 exit: 0 ok, 1 error, 2 usage or spec, 3 gate or guard closed, 4 permission, 5 conflict, 6 sensitive content`;
 
@@ -681,6 +947,10 @@ export function main(argv, gh = createClient()) {
       rename: { type: "boolean" },
       "keep-remote": { type: "string", multiple: true },
       overwrite: { type: "string", multiple: true },
+      exclude: { type: "string", multiple: true },
+      approve: { type: "string", multiple: true },
+      journal: { type: "string" },
+      rollback: { type: "boolean" },
     },
   });
   const [command, ...files] = positionals;
@@ -697,6 +967,7 @@ export function main(argv, gh = createClient()) {
   if (command === "pull") return pull(gh, spec(), common);
   if (command === "deps") return dependencies(gh, spec(), { ...common, gate: v.gate, apply: v.apply });
   if (command === "report") return report(gh, { run: v.run, ...common });
+  if (command === "sync") return sync(gh, { exclude: v.exclude, approve: v.approve, apply: v.apply, rollback: v.rollback, journal: v.journal ?? SYNC_JOURNAL });
   if (command === "check" && files.length) {
     assertPublishable(Object.fromEntries(files.map((f) => [f, readFileSync(f, "utf8")])));
     return { clean: files };

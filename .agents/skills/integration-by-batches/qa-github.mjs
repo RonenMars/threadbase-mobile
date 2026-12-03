@@ -78,11 +78,22 @@ export function createClient({ owner = "RonenMars", exec = ghExec } = {}) {
   });
 
   const FIELD_PARTS = `__typename ... on ProjectV2FieldCommon { id databaseId name dataType }
-    ... on ProjectV2SingleSelectField { options { id name color description } }`;
+    ... on ProjectV2SingleSelectField { options { id name color description } }
+    ... on ProjectV2MultiSelectField { multiSelectOptions { id name color description } }`;
+  // Both select types are read under `options`; the input key differs by type.
+  const optionsKey = (dataType) => (dataType === "MULTI_SELECT" ? "multiSelectOptions" : "singleSelectOptions");
 
   return {
     owner,
     login: () => rest("GET", "user").login,
+
+    // ----- repositories -----
+    getRepo(repo) {
+      const r = maybe(repoPath(repo));
+      // open_issues_count includes open pull requests, which the issues list also returns.
+      return r && { name: r.name, archived: r.archived, openIssues: r.open_issues_count };
+    },
+    listRepos: () => pages(`users/${owner}/repos?type=owner`).map((r) => ({ name: r.name, archived: r.archived })),
 
     // ----- issues -----
     getIssue: (repo, n) => toIssue(repo, rest("GET", `${repoPath(repo)}/issues/${n}`)),
@@ -91,6 +102,7 @@ export function createClient({ owner = "RonenMars", exec = ghExec } = {}) {
       pages(`${repoPath(repo)}/issues?labels=tb-qa&state=all&creator=${owner}`)
         .filter((i) => !i.pull_request)
         .map((i) => toIssue(repo, i)),
+    listOpenIssues: (repo) => pages(`${repoPath(repo)}/issues?state=open`).map((i) => ({ ...toIssue(repo, i), pr: Boolean(i.pull_request) })),
     createIssue: (repo, { title, body, labels }) => toIssue(repo, rest("POST", `${repoPath(repo)}/issues`, { title, body, labels })),
     updateIssue: (repo, n, patch) => toIssue(repo, rest("PATCH", `${repoPath(repo)}/issues/${n}`, patch)),
     addLabels: (repo, n, labels) => rest("POST", `${repoPath(repo)}/issues/${n}/labels`, { labels }),
@@ -161,7 +173,7 @@ export function createClient({ owner = "RonenMars", exec = ghExec } = {}) {
       ).node;
       return {
         ...p,
-        fields: p.fields.nodes,
+        fields: p.fields.nodes.map(({ multiSelectOptions, ...f }) => (multiSelectOptions ? { ...f, options: multiSelectOptions } : f)),
         repositories: p.repositories.nodes.map((r) => r.nameWithOwner),
         views: p.views.nodes.map((v) => ({ id: v.id, name: v.name, layout: v.layout, filter: v.filter ?? "", columnBy: v.verticalGroupByFields.nodes.map((f) => f.name) })),
       };
@@ -175,13 +187,13 @@ export function createClient({ owner = "RonenMars", exec = ghExec } = {}) {
     },
     createField(projectId, { name, dataType, options }) {
       gql(`mutation($input:CreateProjectV2FieldInput!){ createProjectV2Field(input:$input){ projectV2Field{ ... on ProjectV2FieldCommon { id } } } }`, {
-        input: { projectId, name, dataType, ...(options ? { singleSelectOptions: options } : {}) },
+        input: { projectId, name, dataType, ...(options ? { [optionsKey(dataType)]: options } : {}) },
       });
     },
     /** `options` must include the existing ones with their ids, or items lose their values. */
-    updateFieldOptions(fieldId, options) {
+    updateFieldOptions(fieldId, options, dataType) {
       gql(`mutation($input:UpdateProjectV2FieldInput!){ updateProjectV2Field(input:$input){ projectV2Field{ ... on ProjectV2FieldCommon { id } } } }`, {
-        input: { fieldId, singleSelectOptions: options },
+        input: { fieldId, [optionsKey(dataType)]: options },
       });
     },
     updateView(viewId, input) {
@@ -195,6 +207,8 @@ export function createClient({ owner = "RonenMars", exec = ghExec } = {}) {
     addItem: (projectId, contentId) =>
       gql(`mutation($projectId:ID!,$contentId:ID!){ addProjectV2ItemById(input:{projectId:$projectId,contentId:$contentId}){ item{ id } } }`, { projectId, contentId })
         .addProjectV2ItemById.item.id,
+    archiveItem: (projectId, itemId) =>
+      gql(`mutation($projectId:ID!,$itemId:ID!){ archiveProjectV2Item(input:{projectId:$projectId,itemId:$itemId}){ item{ id } } }`, { projectId, itemId }),
     getItem(projectId, issueNodeId) {
       const nodes = gql(
         `query($id:ID!){ node(id:$id){ ... on Issue { projectItems(first:50,includeArchived:true){ nodes{ id project{ id }
@@ -212,24 +226,37 @@ export function createClient({ owner = "RonenMars", exec = ghExec } = {}) {
       gql(`mutation($input:UpdateProjectV2ItemFieldValueInput!){ updateProjectV2ItemFieldValue(input:$input){ projectV2Item{ id } } }`, { input: { projectId, itemId, fieldId, value } });
     },
     listItems(projectId) {
-      const text = (name) => `fieldValueByName(name:"${name}"){ ... on ProjectV2ItemFieldTextValue { text } ... on ProjectV2ItemFieldSingleSelectValue { name } }`;
+      const text = (name) => `fieldValueByName(name:"${name}"){ ... on ProjectV2ItemFieldTextValue { text } ... on ProjectV2ItemFieldSingleSelectValue { name } ... on ProjectV2ItemFieldMultiSelectValue { options { name } } }`;
       const items = [];
+      const skipped = {};
       let after = null;
       do {
+        // ponytail: an issue's first 100 labels only; no issue here comes near that.
         const page = gql(
           `query($id:ID!,$after:String){ node(id:$id){ ... on ProjectV2 { items(first:100,after:$after){ pageInfo{ hasNextPage endCursor }
-            nodes{ content{ ... on Issue { number title url state repository{ name } } }
-              stage: ${text("QA Stage")} run: ${text("Integration Run")} build: ${text("Build")} scope: ${text("QA Scope")} } } } } }`,
+            nodes{ id type content{ ... on Issue { number title url state body author{ login } labels(first:100){ nodes{ name } } repository{ name } } }
+              stage: ${text("QA Stage")} run: ${text("Integration Run")} build: ${text("Build")} scope: ${text("QA Scope")}
+              priority: ${text("Priority")} repos: ${text("Repos")} workType: ${text("Work Type")} tags: ${text("Tags")} } } } } }`,
           { id: projectId, after },
         ).node.items;
         for (const n of page.nodes) {
-          if (!n.content?.number) continue;
+          // Pull requests, drafts and cards hidden from this token are not issues: counted, never read.
+          if (n.type !== "ISSUE") {
+            skipped[n.type] = (skipped[n.type] ?? 0) + 1;
+            continue;
+          }
+          const c = n.content;
           const v = (f) => f?.name ?? f?.text ?? "";
-          items.push({ repo: n.content.repository.name, number: n.content.number, title: n.content.title, url: n.content.url, stage: v(n.stage), run: v(n.run), build: v(n.build), scope: v(n.scope) });
+          const names = (f) => f?.options?.map((o) => o.name) ?? [];
+          items.push({
+            id: n.id, type: n.type, repo: c.repository.name, number: c.number, title: c.title, url: c.url, body: c.body ?? "", author: c.author?.login,
+            labels: c.labels.nodes.map((l) => l.name), stage: v(n.stage), run: v(n.run), build: v(n.build), scope: v(n.scope),
+            priority: v(n.priority), repos: names(n.repos), workType: names(n.workType), tags: names(n.tags),
+          });
         }
         after = page.pageInfo.hasNextPage ? page.pageInfo.endCursor : null;
       } while (after);
-      return items;
+      return { items, skipped };
     },
   };
 }
