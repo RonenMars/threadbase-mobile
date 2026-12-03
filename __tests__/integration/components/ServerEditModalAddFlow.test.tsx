@@ -97,6 +97,23 @@ describe('ServerEditModal – window ownership while the add is in flight', () =
   })
 })
 
+describe('ServerEditModal – a failed add returns to the form', () => {
+  // The gate is clearing here, so the form must not re-present in the same
+  // render: iOS drops one of two overlapping presentations.
+  it('keeps the form hidden as the gate clears, then shows it with the error', async () => {
+    mockFetch.mockResolvedValueOnce({ ok: false, status: 401, json: jest.fn().mockResolvedValue({}) })
+
+    const screen = await render(<ServerEditModal visible serverId={null} onClose={jest.fn()} />)
+    await fillAndSave(screen, '192.168.1.1:7070', 'wrong-key')
+
+    await waitFor(() => expect(screen.queryByTestId('pair-confirm-add-btn')).toBeNull())
+    expect(screen.queryByTestId('server-edit-url-input')).toBeNull()
+
+    expect(await screen.findByText(en.error.authKeyRejectedOnConnect)).toBeTruthy()
+    expect(screen.getByTestId('server-edit-url-input')).toBeTruthy()
+  })
+})
+
 describe('ServerEditModal – API key visibility toggle', () => {
   it('toggles the API key field between hidden and shown', async () => {
     const screen = await render(<ServerEditModal visible serverId={null} onClose={jest.fn()} />)
