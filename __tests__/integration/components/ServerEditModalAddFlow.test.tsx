@@ -81,6 +81,22 @@ describe('ServerEditModal – add mode error handling', () => {
   })
 })
 
+describe('ServerEditModal – window ownership while the add is in flight', () => {
+  // Confirming used to clear the gate at once, which re-presented the form's
+  // modal while the gate's was still dismissing. iOS drops one of the two and
+  // leaves an invisible modal that swallows every tap once the add succeeds.
+  it('keeps the confirm gate up and the form hidden until the add settles', async () => {
+    mockFetch.mockReturnValue(new Promise(() => {}))
+
+    const screen = await render(<ServerEditModal visible serverId={null} onClose={jest.fn()} />)
+    await fillAndSave(screen, '192.168.1.1:7070', 'some-key')
+    await act(async () => {})
+
+    expect(screen.queryByTestId('server-edit-url-input')).toBeNull()
+    expect(screen.getByTestId('pair-confirm-add-btn')).toBeTruthy()
+  })
+})
+
 describe('ServerEditModal – API key visibility toggle', () => {
   it('toggles the API key field between hidden and shown', async () => {
     const screen = await render(<ServerEditModal visible serverId={null} onClose={jest.fn()} />)
