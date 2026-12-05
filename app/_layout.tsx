@@ -457,7 +457,7 @@ export function ThemedStack({ router }: { router: ReturnType<typeof useRouter> }
   const theme = useTheme()
   const isGlass = useIsGlass()
   const { isRTL } = useAppDirection()
-  const { t } = useTranslation(['common', 'browse', 'settings', 'sessions', 'servers', 'feedback'])
+  const { t } = useTranslation(['common', 'browse', 'settings', 'sessions', 'servers', 'feedback', 'terminal'])
   // expo-router 57.0.4 paints the native screen container with the
   // react-navigation theme's `colors.background`. Its default is opaque light
   // grey; feed it the palette's canvas. The canvas is flat on every theme —
@@ -510,6 +510,10 @@ export function ThemedStack({ router }: { router: ReturnType<typeof useRouter> }
       <Stack.Screen name="pair" options={{ headerShown: false }} />
       <Stack.Screen name="session" options={{ headerShown: false }} />
       <Stack.Screen name="conversation/[id]" options={{ headerShown: false }} />
+      <Stack.Screen
+        name="live/[id]"
+        options={{ title: t('terminal:liveControl.title'), headerShown: true }}
+      />
       <Stack.Screen
         name="browse"
         options={{
