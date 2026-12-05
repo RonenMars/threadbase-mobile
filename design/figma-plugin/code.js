@@ -1464,7 +1464,7 @@ async function buildQuickAccess() {
       for (const ic of ['GearSix', 'PencilSimple']) tools.appendChild(iconBox(ic, ic, 16, 'text/secondary', 28));
       const chips = AL('HORIZONTAL', 'chips', { layoutWrap: 'WRAP', itemSpacing: 7, counterAxisSpacing: 7 }); pad(chips, 'sm', 'sm'); fill(c, chips);
       for (const k of ['Pinned', 'Directory', 'Default', 'Default']) chips.appendChild(inst('QuickAccessChip', 'Kind=' + k));
-      const more = await button('more', '+ 4 more', 'body/xs', 'text/secondary', { stroke: ['border'], radius: 20, minHeight: 0, ph: 11, pv: 6 });
+      const more = await button('more', '+ 4 more', 'body/xs', 'text/secondary', { stroke: ['border'], radius: 20, minHeight: null, ph: 11, pv: 6 });
       chips.appendChild(more);
     }
     strips.push(c);
