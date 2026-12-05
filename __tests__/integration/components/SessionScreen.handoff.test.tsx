@@ -176,7 +176,7 @@ describe('SessionScreen — hand off to terminal', () => {
   it('names the server and omits the interrupt warning while waiting for input', async () => {
     await openMenu()
     await fireEvent.press(screen.getByTestId('session-handoff'))
-    expect(screen.getByText('Threadbase stops this session and resumes it in tmux on My Mac.')).toBeTruthy()
+    expect(screen.getByText('Threadbase stops this session and resumes it in a terminal on My Mac.')).toBeTruthy()
     expect(screen.queryByTestId('session-handoff-interrupt')).toBeNull()
   })
 
@@ -209,12 +209,58 @@ describe('SessionScreen — hand off to terminal', () => {
     expect(mockReplace).toHaveBeenCalledWith('/')
   })
 
+  it('keeps the dialog open with a spinner instead of the buttons while the hand-off is in flight', async () => {
+    mockHandoff.mockReturnValue(new Promise(() => {}))
+    await confirmHandoff()
+    expect(screen.getByTestId('session-handoff-dialog')).toBeTruthy()
+    expect(screen.queryByTestId('session-handoff-confirm')).toBeNull()
+    expect(screen.queryByTestId('session-handoff-cancel')).toBeNull()
+    expect(alertSpy).not.toHaveBeenCalled()
+  })
+
+  it('says the session is open in a terminal window when the server has no tmux', async () => {
+    mockHandoff.mockResolvedValue({ status: 'handed_off', terminalOpened: true })
+    await confirmHandoff()
+    await waitFor(() =>
+      expect(alertSpy).toHaveBeenCalledWith('Moved to a terminal', "It's open in a terminal window on the computer.", [
+        expect.objectContaining({ text: 'Close' }),
+      ]),
+    )
+    expect(alertSpy.mock.calls[0][1]).not.toContain('Attach')
+  })
+
   it('offers only the plain hand-off when the server has no terminal app to open', async () => {
     mockServerInfo = { handoff: { openTerminal: false, terminalName: 'Ghostty' } }
     await openMenu()
     await fireEvent.press(screen.getByTestId('session-handoff'))
     expect(screen.getByText('Hand off')).toBeTruthy()
     expect(screen.queryByTestId('session-handoff-confirm-open')).toBeNull()
+  })
+
+  describe('on a server without tmux', () => {
+    beforeEach(() => {
+      mockServerInfo = { handoff: { openTerminal: true, terminalName: 'Windows Terminal', tmux: false } }
+    })
+
+    it('offers a single hand-off that opens the terminal', async () => {
+      mockHandoff.mockResolvedValue({ status: 'handed_off', terminalOpened: true })
+      await openMenu()
+      await fireEvent.press(screen.getByTestId('session-handoff'))
+      expect(screen.queryByTestId('session-handoff-confirm')).toBeNull()
+      await fireEvent.press(screen.getByText('Hand off to Windows Terminal'))
+      expect(mockHandoff).toHaveBeenCalledWith({ openTerminal: true })
+      await waitFor(() =>
+        expect(alertSpy).toHaveBeenCalledWith('Moved to a terminal', "It's open in a terminal window on the computer.", expect.any(Array)),
+      )
+    })
+
+    it('keeps both buttons when the server says it has tmux', async () => {
+      mockServerInfo = { handoff: { openTerminal: true, terminalName: 'Ghostty', tmux: true } }
+      await openMenu()
+      await fireEvent.press(screen.getByTestId('session-handoff'))
+      expect(screen.getByTestId('session-handoff-confirm')).toBeTruthy()
+      expect(screen.getByText('Hand off & open Ghostty')).toBeTruthy()
+    })
   })
 
   describe('with a terminal app configured on the server', () => {
@@ -268,11 +314,14 @@ describe('SessionScreen — hand off to terminal', () => {
   })
 
   it.each([
-    ['HANDOFF_LAUNCH_FAILED', "Stopped here, but tmux didn't start — resume it from the app."],
+    ['HANDOFF_LAUNCH_FAILED', "Stopped here, but it didn't restart on the computer — resume it from the app."],
+    ['TMUX_UNAVAILABLE', "tmux can't run on this computer, so the session wasn't moved."],
+    ['TERMINAL_UNAVAILABLE', "No tmux, and the terminal app isn't installed, so the session wasn't moved."],
     ['HANDOFF_KILL_TIMEOUT', "The session didn't stop, so it wasn't moved."],
     ['NOTHING_TO_RESUME', "Send a message first — there's nothing to resume yet."],
-    ['NO_PID', "Couldn't hand off the session. Try again."],
-    [undefined, "Couldn't hand off the session. Try again."],
+    ['NO_PID', "Couldn't hand off the session."],
+    ['HANDOFF_UNSAFE_ARGS', "Couldn't hand off the session."],
+    [undefined, "Couldn't hand off the session."],
   ])('maps error code %s to its copy', async (code, message) => {
     mockHandoff.mockRejectedValue(new NetworkError('refused', code, undefined, 409))
     await confirmHandoff()

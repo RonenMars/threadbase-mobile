@@ -646,8 +646,10 @@ export interface ServerInfo {
   /**
    * Additive: POST /api/sessions/:id/handoff moves a live session into tmux on
    * the host. Present only when the host has run `tb-streamer handoff setup`.
+   * `tmux` is false when the host has no tmux and resumes the agent straight in
+   * `terminalName`, which then always opens; absent on older servers, read as tmux.
    */
-  handoff?: { openTerminal: boolean; terminalName?: string }
+  handoff?: { openTerminal: boolean; terminalName?: string; tmux?: boolean }
   /** Additive: this server's route on the Threadbase relay. Absent when its relay is off. */
   relayUrl?: string
 }

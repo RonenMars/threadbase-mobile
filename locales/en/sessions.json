@@ -251,17 +251,22 @@
   "handoff": {
     "action": "Hand off to Terminal",
     "title": "Hand off to Terminal?",
-    "body": "Threadbase stops this session and resumes it in tmux on {{server}}.",
+    "body": "Threadbase stops this session and resumes it in a terminal on {{server}}.",
     "interruptWarning": "The current turn will be interrupted.",
     "confirm": "Hand off",
     "confirmOpen": "Hand off & open {{terminal}}",
+    "confirmTerminal": "Hand off to {{terminal}}",
     "success": "Moved to tmux",
+    "successTerminal": "Moved to a terminal",
     "attach": "Attach with {{command}}",
     "terminalNotOpened": "Couldn't open {{terminal}}.",
-    "failed": "Couldn't hand off the session. Try again.",
-    "launchFailed": "Stopped here, but tmux didn't start — resume it from the app.",
+    "failed": "Couldn't hand off the session.",
+    "launchFailed": "Stopped here, but it didn't restart on the computer — resume it from the app.",
     "killTimeout": "The session didn't stop, so it wasn't moved.",
-    "nothingToResume": "Send a message first — there's nothing to resume yet."
+    "nothingToResume": "Send a message first — there's nothing to resume yet.",
+    "openInTerminal": "It's open in a terminal window on the computer.",
+    "tmuxUnavailable": "tmux can't run on this computer, so the session wasn't moved.",
+    "terminalUnavailable": "No tmux, and the terminal app isn't installed, so the session wasn't moved."
   },
   "deleteDialog": {
     "title": "Delete this session?",

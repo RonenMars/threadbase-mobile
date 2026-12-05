@@ -14,16 +14,29 @@ interface Props {
   running: boolean
   /** App the server can open on the tmux session; adds a second confirm button. */
   terminalName?: string
+  /** No tmux on the host: the terminal always opens, so only the open button makes sense. */
+  terminalOnly?: boolean
+  /** The hand-off request is in flight: spinner, no buttons, can't be dismissed. */
+  busy?: boolean
   onConfirm: () => void
   onConfirmOpen: () => void
   onDismiss: () => void
 }
 
-export function HandoffDialog({ visible, server, running, terminalName, onConfirm, onConfirmOpen, onDismiss }: Props) {
+export function HandoffDialog({ visible, server, running, terminalName, terminalOnly, busy = false, onConfirm, onConfirmOpen, onDismiss }: Props) {
   const { t } = useTranslation(['sessions', 'common'])
   const theme = useTheme()
   const styles = makeStyles(theme)
   const { direction } = useAppDirection()
+  const singleTerminal = terminalOnly === true && terminalName !== undefined
+  const confirmActions = singleTerminal
+    ? [{ label: t('handoff.confirmTerminal', { terminal: terminalName }), onPress: onConfirmOpen, testID: 'session-handoff-confirm-open' }]
+    : [
+        { label: t('handoff.confirm'), onPress: onConfirm, testID: 'session-handoff-confirm' },
+        ...(terminalName
+          ? [{ label: t('handoff.confirmOpen', { terminal: terminalName }), onPress: onConfirmOpen, testID: 'session-handoff-confirm-open' }]
+          : []),
+      ]
 
   return (
     <CriticalDialog
@@ -32,15 +45,14 @@ export function HandoffDialog({ visible, server, running, terminalName, onConfir
       title={t('handoff.title')}
       message={t('handoff.body', { server })}
       onRequestClose={onDismiss}
+      busy={busy}
+      dismissable={!busy}
       testID="session-handoff-dialog"
       actions={[
         { label: t('common:button.cancel'), variant: 'secondary', onPress: onDismiss, testID: 'session-handoff-cancel' },
-        { label: t('handoff.confirm'), onPress: onConfirm, testID: 'session-handoff-confirm' },
-        ...(terminalName
-          ? [{ label: t('handoff.confirmOpen', { terminal: terminalName }), onPress: onConfirmOpen, testID: 'session-handoff-confirm-open' }]
-          : []),
+        ...confirmActions,
       ]}
-      stacked={terminalName !== undefined}
+      stacked={terminalName !== undefined && !singleTerminal}
     >
       {running ? (
         <Text style={[styles.interrupt, blockTextDirectionStyle(direction)]} testID="session-handoff-interrupt">

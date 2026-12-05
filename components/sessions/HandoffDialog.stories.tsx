@@ -12,6 +12,7 @@ const meta: Meta<typeof HandoffDialog> = {
     server: 'MacBook Pro',
     running: false,
     onConfirm: fn(),
+    onConfirmOpen: fn(),
     onDismiss: fn(),
   },
 }
@@ -21,3 +22,6 @@ type Story = StoryObj<typeof HandoffDialog>
 
 export const Waiting: Story = {}
 export const Running: Story = { args: { running: true } }
+export const WithTerminal: Story = { args: { terminalName: 'Ghostty' } }
+export const Busy: Story = { args: { terminalName: 'Ghostty', busy: true } }
+export const TerminalOnly: Story = { args: { server: 'Windows PC', terminalName: 'Windows Terminal', terminalOnly: true } }

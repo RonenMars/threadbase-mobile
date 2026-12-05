@@ -264,17 +264,22 @@
   "handoff": {
     "action": "העברה לטרמינל",
     "title": "להעביר לטרמינל?",
-    "body": "Threadbase יעצור את הסשן הזה וימשיך אותו ב-tmux על {{server}}.",
+    "body": "Threadbase יעצור את הסשן הזה וימשיך אותו בטרמינל על {{server}}.",
     "interruptWarning": "התור הנוכחי ייקטע.",
     "confirm": "העבר",
     "confirmOpen": "העבר ופתח את {{terminal}}",
+    "confirmTerminal": "העבר אל {{terminal}}",
     "success": "הועבר ל-tmux",
+    "successTerminal": "הועבר לטרמינל",
     "attach": "להתחברות: {{command}}",
     "terminalNotOpened": "לא ניתן לפתוח את {{terminal}}.",
-    "failed": "לא ניתן להעביר את הסשן. נסה שוב.",
-    "launchFailed": "הסשן נעצר כאן, אבל tmux לא עלה. אפשר להמשיך אותו מהאפליקציה.",
+    "failed": "לא ניתן להעביר את הסשן.",
+    "launchFailed": "הסשן נעצר כאן, אבל לא עלה מחדש במחשב. אפשר להמשיך אותו מהאפליקציה.",
     "killTimeout": "הסשן לא נעצר, ולכן לא הועבר.",
-    "nothingToResume": "שלח הודעה קודם. עדיין אין מה להמשיך."
+    "nothingToResume": "שלח הודעה קודם. עדיין אין מה להמשיך.",
+    "openInTerminal": "הסשן פתוח בחלון טרמינל במחשב.",
+    "tmuxUnavailable": "tmux לא יכול לרוץ במחשב הזה, ולכן הסשן לא הועבר.",
+    "terminalUnavailable": "אין tmux, ואפליקציית הטרמינל לא מותקנת, ולכן הסשן לא הועבר."
   },
   "deleteDialog": {
     "title": "למחוק את הסשן?",

@@ -573,9 +573,10 @@ export async function stopSessionWhenIdle(
 
 export interface HandoffResult {
   status: 'handed_off'
-  tmuxSession: string
-  window: string
-  attachCommand: string
+  /** Absent when the server has no tmux and resumed the agent straight in a terminal app. */
+  tmuxSession?: string
+  window?: string
+  attachCommand?: string
   /** Present only when openTerminal was requested. */
   terminalOpened?: boolean
 }

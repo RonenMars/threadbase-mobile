@@ -146,6 +146,10 @@ function getHandoffFailedMessage(code: string | undefined, t: TFunction<'session
       return t('handoff.killTimeout')
     case 'NOTHING_TO_RESUME':
       return t('handoff.nothingToResume')
+    case 'TMUX_UNAVAILABLE':
+      return t('handoff.tmuxUnavailable')
+    case 'TERMINAL_UNAVAILABLE':
+      return t('handoff.terminalUnavailable')
     default:
       return t('handoff.failed')
   }
@@ -643,7 +647,9 @@ export default function SessionDetailScreen() {
   const handoffInfo = useServersStore((s) => s.servers?.[serverId]?.serverInfo?.handoff)
   const handoffSupported = handoffInfo != null
   const handoffTerminal = handoffInfo?.openTerminal ? handoffInfo.terminalName : undefined
+  const handoffTerminalOnly = handoffInfo?.tmux === false
   const [handoffVisible, setHandoffVisible] = useState(false)
+  const [handoffBusy, setHandoffBusy] = useState(false)
 
   const { sendKeys, sendInput, sendRawKey, stopSession, adoptSession, setModel, setEffort, handoff } = useSessionActions(
     serverId,
@@ -1105,18 +1111,25 @@ export default function SessionDetailScreen() {
   // mutateAsync, not mutate's callbacks: the session stopping redirects this
   // screen away, which can unmount it before the response lands.
   const confirmHandoff = async (openTerminal: boolean) => {
-    setHandoffVisible(false)
+    setHandoffBusy(true)
     try {
       const result = await handoff.mutateAsync({ openTerminal })
-      const attach = tSessions('handoff.attach', { command: result.attachCommand })
+      setHandoffBusy(false)
+      setHandoffVisible(false)
+      const title = result.attachCommand ? tSessions('handoff.success') : tSessions('handoff.successTerminal')
+      const attach = result.attachCommand
+        ? tSessions('handoff.attach', { command: result.attachCommand })
+        : tSessions('handoff.openInTerminal')
       // A native alert, not a toast: toasts render only on the home screen, and
       // the stop has already sent this screen to history.
-      Alert.alert(tSessions('handoff.success'), openTerminal && result.terminalOpened === false
+      Alert.alert(title, openTerminal && result.terminalOpened === false
         ? `${attach}\n${tSessions('handoff.terminalNotOpened', { terminal: handoffTerminal })}`
         : attach, [
         { text: t('common:button.close'), onPress: navigateHome },
       ])
     } catch (err) {
+      setHandoffBusy(false)
+      setHandoffVisible(false)
       // A 404 means the session is already gone, as with the end-session actions.
       if (err instanceof NotFoundError) return
       Alert.alert(tSessions('handoff.action'), getHandoffFailedMessage(err instanceof NetworkError ? err.code : undefined, tSessions))
@@ -1562,6 +1575,8 @@ export default function SessionDetailScreen() {
         server={serverName}
         running={session?.status === 'running'}
         terminalName={handoffTerminal}
+        terminalOnly={handoffTerminalOnly}
+        busy={handoffBusy}
         onConfirm={() => void confirmHandoff(false)}
         onConfirmOpen={() => void confirmHandoff(true)}
         onDismiss={() => setHandoffVisible(false)}
