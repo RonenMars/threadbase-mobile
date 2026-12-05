@@ -159,5 +159,53 @@
     "moreLines_one": "+{{count}} line",
     "moreLines_other": "+{{count}} lines",
     "hideLines": "hide"
+  },
+  "liveControl": {
+    "title": "Connect live",
+    "menu": "Connect live",
+    "intro": "This is the agent running in your desktop terminal. Connect to type into it, exactly as if you typed at the desk. It keeps running when you leave.",
+    "desktopWarning": "Anyone at the desk can still type at the same time.",
+    "viewing": "Viewing",
+    "connected": "Connected: you can type",
+    "connect": "Connect",
+    "disconnect": "Disconnect",
+    "viewOnly": "View only. To let this device type, run this on the computer:",
+    "screenTruncated": "Older lines are not shown.",
+    "textPlaceholder": "Text to type (Enter is separate)",
+    "type": "Type",
+    "typeLabel": "Type this text into the agent without submitting it",
+    "enterLabel": "Press Enter",
+    "enterHint": "Hold to send Enter. It submits the agent's input, or confirms the prompt that is focused.",
+    "interruptTitle": "Send Ctrl-C?",
+    "interruptBody": "The agent gets Ctrl-C as if pressed at the desk. Most agents stop the current turn.",
+    "unsupported": "This server doesn't support Connect live yet. Update Threadbase Streamer.",
+    "loadFailed": "Couldn't load Connect live.",
+    "key": {
+      "enter": "Enter",
+      "holdEnter": "Hold for Enter",
+      "backspace": "Backspace",
+      "interrupt": "Ctrl-C"
+    },
+    "problem": {
+      "screenChanged": "The screen changed before that was sent. Look at it again, then retry.",
+      "revisionChanged": "Something else was typed first. Look at the screen, then retry.",
+      "outcomeUnknown": "It isn't known whether that reached the agent. Check the screen before sending anything again.",
+      "leaseLost": "The connection ended. Connect again to keep typing.",
+      "heldElsewhere": "Another device is connected to this agent.",
+      "bindingStale": "The agent's terminal changed: it exited, switched conversation or moved. Connect again if it is still there.",
+      "notGranted": "This device isn't allowed to type into this agent.",
+      "paneBusy": "The tmux pane is in copy mode or another mode. Leave it on the computer first.",
+      "rateLimited": "Too many keys at once. Wait a moment.",
+      "unavailable": "Connect live isn't available on this server right now.",
+      "failed": "That didn't go through."
+    },
+    "unavailable": {
+      "needsGrant": "Allow this device on the computer first, by running:",
+      "notInTmux": "Connect live works only for an agent started inside tmux, in the foreground of its pane.",
+      "providerUnsupported": "Connect live supports Claude Code and Codex for now.",
+      "agentChanged": "This agent changed, or can no longer be identified exactly.",
+      "hostNotReady": "Connect live isn't set up on the computer: tmux is missing or too old, or setup hasn't been run.",
+      "other": "Connect live isn't available for this session."
+    }
   }
 }
