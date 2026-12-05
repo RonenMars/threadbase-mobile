@@ -35,6 +35,8 @@ export interface ComposerState {
   handleInputChange: (text: string) => void
   /** `text` overrides the composer's own text (used to send a prompt suggestion as-is). */
   handleSend: (text?: string) => void
+  /** True from the send tap until the server answers; the composer text is locked meanwhile. */
+  sending: boolean
   slashBoardVisible: boolean
   setSlashBoardVisible: (v: boolean) => void
   pendingArgCommand: SlashCommand | null
@@ -77,6 +79,7 @@ export function useComposerState({ serverId, sessionId, onSend }: UseComposerSta
   const [pendingArgCommand, setPendingArgCommand] = useState<SlashCommand | null>(null)
   const [micGranted, setMicGranted] = useState(false)
   const sendingRef = useRef(false)
+  const [sending, setSending] = useState(false)
   const uploadAbortRef = useRef<AbortController | null>(null)
   const autoNameTriedRef = useRef(false)
 
@@ -149,6 +152,7 @@ export function useComposerState({ serverId, sessionId, onSend }: UseComposerSta
       return false
     }
     sendingRef.current = true
+    setSending(true)
     // Every send path lands here. The transcript is already in the payload, so any
     // later recognition result would only refill the composer being cleared.
     if (voice.listening) voice.cancel()
@@ -160,6 +164,7 @@ export function useComposerState({ serverId, sessionId, onSend }: UseComposerSta
       return false
     } finally {
       sendingRef.current = false
+      setSending(false)
     }
   }
 
@@ -325,6 +330,7 @@ export function useComposerState({ serverId, sessionId, onSend }: UseComposerSta
     inputText,
     handleInputChange,
     handleSend,
+    sending,
     slashBoardVisible,
     setSlashBoardVisible,
     pendingArgCommand,
