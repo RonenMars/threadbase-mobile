@@ -28,3 +28,15 @@ it('draws terminal markdown in the theme text colour', async () => {
   const { getByText } = await render(<TerminalMarkdown blocks={parseMarkdown('plain')} />)
   expect(StyleSheet.flatten(getByText('plain').props.style).color).toBe(THEMES.light.text.primary)
 })
+
+it('tints diff lines with the theme success and danger colours', async () => {
+  mockTheme.current = THEMES.light
+  const { getByText } = await render(<CodeBlock code={'+added\n-removed'} language="diff" />)
+  const bg = (text: string) => {
+    let node = getByText(text).parent
+    while (node && !StyleSheet.flatten(node.props.style)?.backgroundColor) node = node.parent
+    return node ? StyleSheet.flatten(node.props.style).backgroundColor : undefined
+  }
+  expect(bg('+added')).toBe(`${THEMES.light.text.success}2e`)
+  expect(bg('-removed')).toBe(`${THEMES.light.text.danger}2e`)
+})
