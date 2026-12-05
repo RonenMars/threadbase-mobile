@@ -235,7 +235,7 @@ agreements.
 | Camera | Scanning a QR code to pair with a streamer, and attaching photos to your sessions. |
 | Photo library | Attaching photos from your library to your sessions, and attaching a screenshot to feedback. |
 | Microphone | Dictating prompts by voice. |
-| Speech recognition | Converting your speech to text on-device. |
+| Speech recognition | Converting your speech to text, on-device by default. If you turn on online speech recognition in Settings, your audio may be sent to Apple or Google. |
 | Face ID / biometrics | Optionally locking access to your conversations. |
 | Notifications | Delivering session notifications and iOS Live Activities, if you enable them. Section 2 describes what those messages carry. |
 

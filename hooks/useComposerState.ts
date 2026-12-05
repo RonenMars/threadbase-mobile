@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Alert, AppState, Keyboard, Linking } from 'react-native'
 import { useTranslation } from 'react-i18next'
 import { onlineManager } from '@tanstack/react-query'
+import { router } from 'expo-router'
 import { ExpoSpeechRecognitionModule } from 'expo-speech-recognition'
 import { useVoiceInput } from '@/hooks/useVoiceInput'
 import { useRenameSession } from '@/hooks/useSessionName'
@@ -84,7 +85,18 @@ export function useComposerState({ serverId, sessionId, onSend }: UseComposerSta
   const { autoNameFromMessage } = useSettingsStore()
   const renameSession = useRenameSession(serverId)
 
+  const alertDictationUnavailable = () => {
+    const message = useSettingsStore.getState().allowOnlineSpeechRecognition
+      ? t('composer.dictationFailedMessage')
+      : t('composer.onDeviceDictationUnavailableMessage')
+    Alert.alert(t('composer.dictationUnavailableTitle'), message, [
+      { text: t('button.cancel'), style: 'cancel' },
+      { text: t('button.openSettings'), onPress: () => router.push('/settings') },
+    ])
+  }
+
   const voice = useVoiceInput({
+    onFailure: alertDictationUnavailable,
     // Drafted like typed text, so a remount mid-dictation doesn't lose it.
     onTranscript: (text) => {
       setInputText(text)
@@ -302,6 +314,8 @@ export function useComposerState({ serverId, sessionId, onSend }: UseComposerSta
           { text: t('button.cancel'), style: 'cancel' },
           { text: t('button.openSettings'), onPress: () => Linking.openSettings() },
         ])
+      } else if (err instanceof Error && err.message === 'ON_DEVICE_UNAVAILABLE') {
+        alertDictationUnavailable()
       }
     }
   }

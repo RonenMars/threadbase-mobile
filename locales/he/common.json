@@ -99,7 +99,10 @@
     "chooseFromGallery": "בחירה מהגלריה",
     "chooseFiles": "בחירת קבצים",
     "micAccessNeededTitle": "נדרשת גישה למיקרופון",
-    "micAccessNeededMessage": "אפשר גישה למיקרופון בהגדרות כדי להכתיב."
+    "micAccessNeededMessage": "אפשר גישה למיקרופון בהגדרות כדי להכתיב.",
+    "dictationUnavailableTitle": "ההכתבה אינה זמינה",
+    "onDeviceDictationUnavailableMessage": "המכשיר הזה לא יכול לזהות את שפת הדיבור שלך על המכשיר עצמו. ודא שההכתבה בשפה הזו מוגדרת בהגדרות המכשיר, או אפשר זיהוי דיבור מקוון בהגדרות Threadbase.",
+    "dictationFailedMessage": "ההכתבה לא פעלה. בדוק את החיבור, וודא שההכתבה בשפת הדיבור שלך מוגדרת בהגדרות המכשיר."
   },
   "question": {
     "answerSent": "התשובה נשלחה — ממתינים שהסוכן ימשיך.",

@@ -1,0 +1,19 @@
+diff --git a/node_modules/expo-speech-recognition/ios/ExpoSpeechRecognizer.swift b/node_modules/expo-speech-recognition/ios/ExpoSpeechRecognizer.swift
+index b278425..6a01aec 100644
+--- a/node_modules/expo-speech-recognition/ios/ExpoSpeechRecognizer.swift
++++ b/node_modules/expo-speech-recognition/ios/ExpoSpeechRecognizer.swift
+@@ -221,6 +221,14 @@ actor ExpoSpeechRecognizer: ObservableObject {
+       return
+     }
+ 
++    // prepareRequest drops requiresOnDeviceRecognition for a locale without on-device
++    // support, which would send the audio to Apple. Fail instead.
++    guard !options.requiresOnDeviceRecognition || recognizer.supportsOnDeviceRecognition else {
++      errorHandler(RecognizerError.nilRecognizer)
++      reset(andEmitEnd: true)
++      return
++    }
++
+     do {
+       let request = Self.prepareRequest(
+         options: options,

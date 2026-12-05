@@ -79,6 +79,9 @@ interface SettingsStore {
   /** Browse yellow note for `version_unverified`. Default off. */
   showProviderVersionWarning: boolean
   locale: SupportedLocale
+  /** Dictation language; null follows the display language. */
+  speechLanguage: SupportedLocale | null
+  allowOnlineSpeechRecognition: boolean
   biometricLock: boolean
   /** Standing Anonymous Diagnostics consent (Sentry). Default OFF. See
    * services/sentry.ts and docs/specs/anonymous-diagnostics-consent-v0.1.md. */
@@ -119,6 +122,8 @@ interface SettingsStore {
   setTerminalRenderMarkdown: (v: boolean) => void
   setShowProviderVersionWarning: (v: boolean) => void
   setLocale: (locale: SupportedLocale) => void
+  setSpeechLanguage: (speechLanguage: SupportedLocale | null) => void
+  setAllowOnlineSpeechRecognition: (v: boolean) => void
   setBiometricLock: (v: boolean) => void
   setAnonymousDiagnosticsEnabled: (v: boolean) => void
   setCrashReportingNoticeDismissed: (v: boolean) => void
@@ -163,6 +168,8 @@ interface PersistedSettings {
   terminalRenderMarkdown: boolean
   showProviderVersionWarning: boolean
   locale: SupportedLocale
+  speechLanguage: SupportedLocale | null
+  allowOnlineSpeechRecognition: boolean
   biometricLock: boolean
   anonymousDiagnosticsEnabled: boolean
   crashReportingNoticeDismissed: boolean
@@ -215,6 +222,8 @@ export const useSettingsStore = create<SettingsStore>((set) => ({
   terminalRenderMarkdown: true,
   showProviderVersionWarning: false,
   locale: DEFAULT_LOCALE,
+  speechLanguage: null,
+  allowOnlineSpeechRecognition: false,
   biometricLock: false,
   anonymousDiagnosticsEnabled: false,
   crashReportingNoticeDismissed: false,
@@ -251,6 +260,9 @@ export const useSettingsStore = create<SettingsStore>((set) => ({
   setShowProviderVersionWarning: (showProviderVersionWarning) =>
     set({ showProviderVersionWarning }),
   setLocale: (locale) => set({ locale }),
+  setSpeechLanguage: (speechLanguage) => set({ speechLanguage }),
+  setAllowOnlineSpeechRecognition: (allowOnlineSpeechRecognition) =>
+    set({ allowOnlineSpeechRecognition }),
   setBiometricLock: (biometricLock) => set({ biometricLock }),
   setAnonymousDiagnosticsEnabled: (anonymousDiagnosticsEnabled) => set({ anonymousDiagnosticsEnabled }),
   setCrashReportingNoticeDismissed: (crashReportingNoticeDismissed) =>
@@ -297,6 +309,10 @@ export const useSettingsStore = create<SettingsStore>((set) => ({
         locale: SUPPORTED_LOCALES.some(({ code }) => code === parsed.locale)
           ? parsed.locale
           : DEFAULT_LOCALE,
+        speechLanguage: SUPPORTED_LOCALES.some(({ code }) => code === parsed.speechLanguage)
+          ? parsed.speechLanguage
+          : null,
+        allowOnlineSpeechRecognition: parsed.allowOnlineSpeechRecognition ?? false,
         biometricLock: parsed.biometricLock ?? state.biometricLock,
         anonymousDiagnosticsEnabled: parsed.anonymousDiagnosticsEnabled ?? state.anonymousDiagnosticsEnabled,
         crashReportingNoticeDismissed:
@@ -356,6 +372,8 @@ export function persistSettingsNow(): Promise<void> {
     terminalRenderMarkdown: state.terminalRenderMarkdown,
     showProviderVersionWarning: state.showProviderVersionWarning,
     locale: state.locale,
+    speechLanguage: state.speechLanguage,
+    allowOnlineSpeechRecognition: state.allowOnlineSpeechRecognition,
     biometricLock: state.biometricLock,
     anonymousDiagnosticsEnabled: state.anonymousDiagnosticsEnabled,
     crashReportingNoticeDismissed: state.crashReportingNoticeDismissed,

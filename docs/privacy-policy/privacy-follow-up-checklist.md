@@ -55,6 +55,11 @@
 
 ## Speech recognition
 
+As of 2026-11-30 the app requires on-device recognition unless the user turns on "Online speech recognition" in Settings, which may send audio to Apple or Google.
+On iOS this needs `patches/expo-speech-recognition`, because the library otherwise drops the on-device requirement for a language that lacks it.
+On Android it needs API 33 or later with an on-device recognizer; otherwise the app does not start dictation.
+The deployed privacy page must describe the opt-in before a release that includes it.
+
 - [ ] Verify on-device behavior on iOS and Android. _(Requires on-device testing — human-only.)_
 - [ ] Adjust wording if cloud processing is possible. _(Depends on speech recognition test results — human-only.)_
 

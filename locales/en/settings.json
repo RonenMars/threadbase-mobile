@@ -47,6 +47,10 @@
     "actionManage": "Manage"
   },
   "appearance": {
+    "speechLanguage": "Speech language",
+    "speechLanguageNote": "Dictation follows the display language unless you pick a different one here. Applies to all sessions.",
+    "onlineSpeech": "Online speech recognition",
+    "onlineSpeechNote": "Off: your speech is turned into text on this device. On: your audio may be sent to Apple or Google to be turned into text.",
     "theme": "Theme",
     "dark": "Dark",
     "light": "Light",

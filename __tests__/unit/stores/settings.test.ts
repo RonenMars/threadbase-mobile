@@ -30,7 +30,36 @@ beforeEach(() => {
     skipLeaveNotice: false,
     showProviderVersionWarning: false,
     locale: 'he',
+    speechLanguage: null,
+    allowOnlineSpeechRecognition: false,
   })
+})
+
+describe('SettingsStore – speech recognition', () => {
+  it('persists the speech language and online choice, and restores them on hydrate', async () => {
+    useSettingsStore.getState().setSpeechLanguage('ru')
+    useSettingsStore.getState().setAllowOnlineSpeechRecognition(true)
+    await persistSettingsNow()
+    const stored = (AsyncStorage.setItem as jest.Mock).mock.calls.at(-1)![1]
+
+    useSettingsStore.setState({ speechLanguage: null, allowOnlineSpeechRecognition: false })
+    ;(AsyncStorage.getItem as jest.Mock).mockResolvedValueOnce(stored)
+    await useSettingsStore.getState().hydrate()
+
+    expect(useSettingsStore.getState().speechLanguage).toBe('ru')
+    expect(useSettingsStore.getState().allowOnlineSpeechRecognition).toBe(true)
+  })
+
+  it.each([JSON.stringify({}), JSON.stringify({ speechLanguage: 'xx' })])(
+    'follows the display language and stays on-device for stored settings %s',
+    async (stored) => {
+      ;(AsyncStorage.getItem as jest.Mock).mockResolvedValueOnce(stored)
+      await useSettingsStore.getState().hydrate()
+
+      expect(useSettingsStore.getState().speechLanguage).toBeNull()
+      expect(useSettingsStore.getState().allowOnlineSpeechRecognition).toBe(false)
+    },
+  )
 })
 
 describe('SettingsStore – locale', () => {

@@ -291,6 +291,10 @@ export default function SettingsScreen() {
     setRowServerChipVariant,
     locale,
     setLocale,
+    speechLanguage,
+    setSpeechLanguage,
+    allowOnlineSpeechRecognition,
+    setAllowOnlineSpeechRecognition,
     sessionView,
     setSessionView,
     biometricLock,
@@ -570,6 +574,39 @@ await refreshServerInfo(serverId)
               ))}
             </View>
           </View>
+          <View style={{ borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: theme.border }}>
+            <View style={[s.row, { borderBottomWidth: 0, paddingBottom: 0 }]}>
+              <Text style={s.rowLabel}>{t('appearance.speechLanguage')}</Text>
+            </View>
+            <View style={s.segmentedTabs}>
+              {SUPPORTED_LOCALES.map(({ code }) => {
+                const selected = (speechLanguage ?? locale) === code
+                return (
+                  <TouchableOpacity
+                    key={code}
+                    testID={`settings-speech-language-${code}`}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected }}
+                    style={[s.segmentTab, selected && s.segmentTabActive]}
+                    // Picking the display language goes back to following it.
+                    onPress={() => setSpeechLanguage(code === locale ? null : code)}
+                  >
+                    <Text style={[s.segmentBtnText, isGlass && s.segmentBtnTextGlass, selected && s.segmentBtnTextActive]}>
+                      {getSupportedLocaleLabel(code, t)}
+                    </Text>
+                  </TouchableOpacity>
+                )
+              })}
+            </View>
+            <Text style={s.rowNote}>{t('appearance.speechLanguageNote')}</Text>
+          </View>
+          <SettingsRow
+            label={t('appearance.onlineSpeech')}
+            value={allowOnlineSpeechRecognition}
+            onValueChange={setAllowOnlineSpeechRecognition}
+            testID="settings-online-speech"
+          />
+          <Text style={s.rowNote}>{t('appearance.onlineSpeechNote')}</Text>
           <View style={{ borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: theme.border }}>
             <View style={[s.row, { borderBottomWidth: 0, paddingBottom: 0 }]}>
               <Text style={s.rowLabel}>{t('appearance.theme')}</Text>

@@ -94,7 +94,10 @@
     "chooseFromGallery": "Choose from Gallery",
     "chooseFiles": "Choose Files",
     "micAccessNeededTitle": "Microphone access needed",
-    "micAccessNeededMessage": "Enable microphone access in Settings to dictate."
+    "micAccessNeededMessage": "Enable microphone access in Settings to dictate.",
+    "dictationUnavailableTitle": "Dictation unavailable",
+    "onDeviceDictationUnavailableMessage": "This device can't recognize your speech language on-device. Check that dictation for it is set up in your device settings, or allow online speech recognition in Threadbase Settings.",
+    "dictationFailedMessage": "Dictation didn't work. Check your connection, and that dictation for your speech language is set up in your device settings."
   },
   "question": {
     "answerSent": "Answer sent — waiting for the agent to move on.",
