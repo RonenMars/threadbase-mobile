@@ -591,6 +591,20 @@ describe('ChatComposer', () => {
       expect(props.onSend).not.toHaveBeenCalled()
     })
 
+    it('locks the input and the send button while a send is pending', async () => {
+      jest.replaceProperty(Platform, 'OS', 'ios')
+      const { props } = await renderComposer({ value: 'hello', sending: true })
+      expect(screen.getByTestId('chat-message-input').props.editable).toBe(false)
+      fireEvent.press(screen.getByTestId('chat-send-button'))
+      expect(props.onSend).not.toHaveBeenCalled()
+    })
+
+    it('leaves the input editable when no send is pending', async () => {
+      jest.replaceProperty(Platform, 'OS', 'ios')
+      await renderComposer({ value: 'hello' })
+      expect(screen.getByTestId('chat-message-input').props.editable).toBe(true)
+    })
+
     it('keeps Enter as a newline on iOS', async () => {
       jest.replaceProperty(Platform, 'OS', 'ios')
       const { props } = await renderComposer({ value: 'hello' })
