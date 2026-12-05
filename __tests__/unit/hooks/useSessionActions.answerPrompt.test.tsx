@@ -2,7 +2,7 @@ import { renderHook, act, waitFor } from '@testing-library/react-native'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import React from 'react'
 import { useSessionActions } from '@/hooks/useSessionActions'
-import { isPromptClosedError, isPromptStaleError, NetworkError } from '@/services/api-client'
+import { isPromptClosedError, isPromptFormNotReadyError, isPromptPartlyAnsweredError, isPromptStaleError, NetworkError } from '@/services/api-client'
 
 const mockPost = jest.fn().mockResolvedValue({})
 jest.mock('@/services/api-client', () => {
@@ -79,4 +79,36 @@ describe('answerPrompt', () => {
     },
     15000,
   )
+
+  // form_not_ready wrote nothing, but a blind replay is still the wrong move: the
+  // form needs a moment, and the user decides when to try again.
+  // partly_answered wrote some keys: a second send would type into a half-answered form.
+  it.each(['form_not_ready', 'partly_answered'])(
+    'never retries %s, and classifies it as neither closed nor stale',
+    async (code) => {
+      mockPost.mockRejectedValue(new NetworkError('Server returned 409', code))
+      const result = await fire()
+      expect(mockPost).toHaveBeenCalledTimes(1)
+      const error = result.current.answerPrompt.error
+      expect(isPromptClosedError(error)).toBe(false)
+      expect(isPromptStaleError(error)).toBe(false)
+      expect(isPromptFormNotReadyError(error)).toBe(code === 'form_not_ready')
+      expect(isPromptPartlyAnsweredError(error)).toBe(code === 'partly_answered')
+    },
+    15000,
+  )
+
+  it('posts a whole form in one request: every response, the revision, one key', async () => {
+    const { result } = await renderHook(() => useSessionActions('srv1', 'sess1'), { wrapper })
+    const responses = [
+      { questionId: 'q-1', optionIds: ['o-a'] },
+      { questionId: 'q-2', optionIds: ['o-x', 'o-y'] },
+    ]
+    await act(async () => { result.current.answerPrompt.mutate({ promptId: 'prompt-1', revision: 4, responses, idempotencyKey: 'form-key' }) })
+    await waitFor(() => expect(result.current.answerPrompt.isSuccess).toBe(true))
+    expect(mockPost).toHaveBeenCalledTimes(1)
+    expect(mockPost).toHaveBeenCalledWith('/api/sessions/sess1/prompt/answer', {
+      promptId: 'prompt-1', revision: 4, responses, idempotencyKey: 'form-key',
+    })
+  })
 })

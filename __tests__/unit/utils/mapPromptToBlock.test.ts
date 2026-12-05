@@ -84,3 +84,94 @@ describe('mapPromptToBlock', () => {
     expect(block.questions[0].question).toBe('Do you want to proceed?')
   })
 })
+
+const FORM: Prompt = {
+  ...PROMPT,
+  intent: 'question',
+  detail: undefined,
+  questions: [
+    {
+      questionId: 'q-lang',
+      text: 'Which language?',
+      header: 'Language',
+      inputMode: 'single',
+      options: [
+        { optionId: 'o-ts', label: 'TypeScript', description: 'typed' },
+        { optionId: 'o-js', label: 'JavaScript' },
+      ],
+      allowOther: false,
+      secret: 'unknown',
+    },
+    {
+      questionId: 'q-tools',
+      text: 'Which tools?',
+      inputMode: 'multi',
+      options: [
+        { optionId: 'o-lint', label: 'ESLint' },
+        { optionId: 'o-fmt', label: 'Prettier' },
+      ],
+      allowOther: false,
+      secret: 'unknown',
+    },
+  ],
+}
+
+describe('mapPromptToBlock — multi-question form gate', () => {
+  it('keeps a form read-only without the multiQuestion capability', () => {
+    const block = mapPromptToBlock(FORM)
+    expect(block.unsupportedShape).toBe('form')
+    expect(block.form).toBeUndefined()
+    expect(block.questions.every((q) => q.options.length === 0)).toBe(true)
+  })
+
+  it('keeps a form read-only when the capability is explicitly false', () => {
+    expect(mapPromptToBlock(FORM, false).unsupportedShape).toBe('form')
+  })
+
+  it('opens a form as answerable with the capability: options kept, form marked, no unsupportedShape', () => {
+    const block = mapPromptToBlock(FORM, true)
+    expect(block.unsupportedShape).toBeUndefined()
+    expect(block.form).toBe(true)
+    expect(block.promptRevision).toBe(1)
+    expect(block.questions.map((q) => q.questionId)).toEqual(['q-lang', 'q-tools'])
+    expect(block.questions[0].options).toEqual([
+      { label: 'TypeScript', optionId: 'o-ts', description: 'typed' },
+      { label: 'JavaScript', optionId: 'o-js' },
+    ])
+    expect(block.questions[1].multiSelect).toBe(true)
+  })
+
+  it('stays read-only when any option carries a preview', () => {
+    const withPreview: Prompt = {
+      ...FORM,
+      questions: [{ ...FORM.questions[0], options: [{ optionId: 'o-ts', label: 'TypeScript', preview: 'const a = 1' }] }, FORM.questions[1]],
+    }
+    const block = mapPromptToBlock(withPreview, true)
+    expect(block.unsupportedShape).toBe('form')
+    expect(block.form).toBeUndefined()
+  })
+
+  it('stays read-only when any question is free text', () => {
+    const withText: Prompt = { ...FORM, questions: [FORM.questions[0], { ...FORM.questions[1], inputMode: 'text', options: [] }] }
+    const block = mapPromptToBlock(withText, true)
+    expect(block.unsupportedShape).toBe('form')
+    expect(block.form).toBeUndefined()
+  })
+
+  it('stays read-only when a question has an input mode this build does not know', () => {
+    const odd: Prompt = { ...FORM, questions: [FORM.questions[0], { ...FORM.questions[1], inputMode: 'slider' }] }
+    expect(mapPromptToBlock(odd, true).form).toBeUndefined()
+  })
+
+  it('leaves a one-question single-select on the existing card even with the capability', () => {
+    const block = mapPromptToBlock(PROMPT, true)
+    expect(block.form).toBeUndefined()
+    expect(block.unsupportedShape).toBeUndefined()
+  })
+
+  it('opens a one-question multi-select as a form with the capability, and keeps it read-only without', () => {
+    const one: Prompt = { ...FORM, questions: [FORM.questions[1]] }
+    expect(mapPromptToBlock(one, true).form).toBe(true)
+    expect(mapPromptToBlock(one).unsupportedShape).toBe('multi')
+  })
+})
