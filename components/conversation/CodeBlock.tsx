@@ -153,10 +153,10 @@ function makeStyles(theme: Theme) {
       color: theme.text.primary,
     },
     diffAdd: {
-      backgroundColor: 'rgba(46, 160, 67, 0.18)',
+      backgroundColor: `${theme.text.success}2e`,
     },
     diffDel: {
-      backgroundColor: 'rgba(248, 81, 73, 0.18)',
+      backgroundColor: `${theme.text.danger}2e`,
     },
   })
 }
