@@ -5,6 +5,7 @@
     "recentDirs": "Recent directories ({{total}})",
     "displayAll": "Display all",
     "allRecentDirs": "Recent directories",
+    "allPinnedDirs": "Pinned directories",
     "searchRecentDirs": "Search locations",
     "noMatchingDirs": "No matching locations",
     "newFolder": "New Folder",
