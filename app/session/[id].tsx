@@ -1112,12 +1112,13 @@ export default function SessionDetailScreen() {
     setHandoffVisible(false)
     try {
       const result = await handoff.mutateAsync({ openTerminal })
+      const title = result.attachCommand ? tSessions('handoff.success') : tSessions('handoff.successTerminal')
       const attach = result.attachCommand
         ? tSessions('handoff.attach', { command: result.attachCommand })
         : tSessions('handoff.openInTerminal')
       // A native alert, not a toast: toasts render only on the home screen, and
       // the stop has already sent this screen to history.
-      Alert.alert(tSessions('handoff.success'), openTerminal && result.terminalOpened === false
+      Alert.alert(title, openTerminal && result.terminalOpened === false
         ? `${attach}\n${tSessions('handoff.terminalNotOpened', { terminal: handoffTerminal })}`
         : attach, [
         { text: t('common:button.close'), onPress: navigateHome },

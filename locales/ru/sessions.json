@@ -277,11 +277,12 @@
   "handoff": {
     "action": "Передать в терминал",
     "title": "Передать в терминал?",
-    "body": "Threadbase остановит эту сессию и продолжит её в tmux на {{server}}.",
+    "body": "Threadbase остановит эту сессию и продолжит её в терминале на {{server}}.",
     "interruptWarning": "Текущий ход будет прерван.",
     "confirm": "Передать",
     "confirmOpen": "Передать и открыть {{terminal}}",
     "success": "Перенесено в tmux",
+    "successTerminal": "Перенесено в терминал",
     "attach": "Подключиться: {{command}}",
     "terminalNotOpened": "Не удалось открыть {{terminal}}.",
     "failed": "Не удалось передать сессию. Попробуйте снова.",

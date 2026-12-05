@@ -251,11 +251,12 @@
   "handoff": {
     "action": "Hand off to Terminal",
     "title": "Hand off to Terminal?",
-    "body": "Threadbase stops this session and resumes it in tmux on {{server}}.",
+    "body": "Threadbase stops this session and resumes it in a terminal on {{server}}.",
     "interruptWarning": "The current turn will be interrupted.",
     "confirm": "Hand off",
     "confirmOpen": "Hand off & open {{terminal}}",
     "success": "Moved to tmux",
+    "successTerminal": "Moved to a terminal",
     "attach": "Attach with {{command}}",
     "terminalNotOpened": "Couldn't open {{terminal}}.",
     "failed": "Couldn't hand off the session. Try again.",

@@ -176,7 +176,7 @@ describe('SessionScreen — hand off to terminal', () => {
   it('names the server and omits the interrupt warning while waiting for input', async () => {
     await openMenu()
     await fireEvent.press(screen.getByTestId('session-handoff'))
-    expect(screen.getByText('Threadbase stops this session and resumes it in tmux on My Mac.')).toBeTruthy()
+    expect(screen.getByText('Threadbase stops this session and resumes it in a terminal on My Mac.')).toBeTruthy()
     expect(screen.queryByTestId('session-handoff-interrupt')).toBeNull()
   })
 
@@ -213,7 +213,7 @@ describe('SessionScreen — hand off to terminal', () => {
     mockHandoff.mockResolvedValue({ status: 'handed_off', terminalOpened: true })
     await confirmHandoff()
     await waitFor(() =>
-      expect(alertSpy).toHaveBeenCalledWith('Moved to tmux', "It's open in a terminal window on the computer.", [
+      expect(alertSpy).toHaveBeenCalledWith('Moved to a terminal', "It's open in a terminal window on the computer.", [
         expect.objectContaining({ text: 'Close' }),
       ]),
     )

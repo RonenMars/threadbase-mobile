@@ -264,11 +264,12 @@
   "handoff": {
     "action": "העברה לטרמינל",
     "title": "להעביר לטרמינל?",
-    "body": "Threadbase יעצור את הסשן הזה וימשיך אותו ב-tmux על {{server}}.",
+    "body": "Threadbase יעצור את הסשן הזה וימשיך אותו בטרמינל על {{server}}.",
     "interruptWarning": "התור הנוכחי ייקטע.",
     "confirm": "העבר",
     "confirmOpen": "העבר ופתח את {{terminal}}",
     "success": "הועבר ל-tmux",
+    "successTerminal": "הועבר לטרמינל",
     "attach": "להתחברות: {{command}}",
     "terminalNotOpened": "לא ניתן לפתוח את {{terminal}}.",
     "failed": "לא ניתן להעביר את הסשן. נסה שוב.",
