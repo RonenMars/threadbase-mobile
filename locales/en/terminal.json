@@ -8,6 +8,8 @@
     "failed": "Couldn't send your answer. Check your connection and try again.",
     "questionClosed": "That question isn't open anymore.",
     "promptChanged": "That prompt changed — check it and answer again.",
+    "formPartlyAnswered": "This form is partly answered. Finish it in the terminal — the composer stays locked until the next 60-second check sees it done.",
+    "openTerminal": "Open terminal",
     "sendPending": "Waiting for the prompt to close; try again in a moment.",
     "sendEscape": "Send Escape to dismiss it",
     "invalidText": "The terminal can't take that text. Remove tabs or other control characters, or shorten it, and send again.",

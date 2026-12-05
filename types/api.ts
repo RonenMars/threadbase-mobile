@@ -609,7 +609,7 @@ export interface ServerInfo {
    * by this field, because the subscribe snapshot precedes any legacy frame and
    * this probe has its own timing.
    */
-  promptContract?: { schemaVersion: number; atomicAnswer: boolean }
+  promptContract?: { schemaVersion: number; atomicAnswer: boolean; multiQuestion?: boolean }
   /**
    * Additive: whether this server speaks application-layer encryption, and
    * whether it is switched on right now.

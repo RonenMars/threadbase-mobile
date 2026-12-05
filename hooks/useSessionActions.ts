@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { createApiForServer, isAnswerRefusedError, isPermissionAnswerRejectedError, isPromptClosedError, isPromptPendingError, isPromptStaleError, isQuestionClosedError, handoffSession, NetworkError, NotFoundError, stopSession, stopSessionWhenIdle } from '@/services/api-client'
+import { createApiForServer, isAnswerRefusedError, isPermissionAnswerRejectedError, isPromptClosedError, isPromptFormNotReadyError, isPromptPartlyAnsweredError, isPromptPendingError, isPromptStaleError, isQuestionClosedError, handoffSession, NetworkError, NotFoundError, stopSession, stopSessionWhenIdle } from '@/services/api-client'
 import { START_SESSION_TIMEOUT_MS } from '@/hooks/useBrowse'
 import type { QuestionAnswers, Session } from '@/types/api'
 import type { ResumeConversationResponse } from '@/types/projectChat'
@@ -130,7 +130,12 @@ export function useSessionActions(serverId: string, sessionId: string) {
   const answerPrompt = useMutation({
     ...retryOnNetwork,
     retry: (count: number, err: Error) =>
-      err instanceof NetworkError && !isPromptClosedError(err) && !isPromptStaleError(err) && count < 2,
+      err instanceof NetworkError &&
+      !isPromptClosedError(err) &&
+      !isPromptStaleError(err) &&
+      !isPromptFormNotReadyError(err) &&
+      !isPromptPartlyAnsweredError(err) &&
+      count < 2,
     mutationFn: (
       vars: { promptId: string; revision: number; idempotencyKey: string } & (
         | { questionId: string; optionId: string }

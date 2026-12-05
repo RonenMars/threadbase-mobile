@@ -274,6 +274,19 @@ export function isPromptStaleError(err: Error | null): boolean {
   return err instanceof NetworkError && err.code !== undefined && PROMPT_STALE_CODES.includes(err.code)
 }
 
+// A multi-question form answers with two more verdicts, both 409 and neither
+// closed nor stale. form_not_ready wrote nothing and the prompt stays open, so
+// trying again is the user's call. partly_answered wrote some keys and the
+// server has marked the terminal unavailable: a second send would type into a
+// half-answered form, so it is never offered and never retried.
+export function isPromptFormNotReadyError(err: Error | null): boolean {
+  return err instanceof NetworkError && err.code === 'form_not_ready'
+}
+
+export function isPromptPartlyAnsweredError(err: Error | null): boolean {
+  return err instanceof NetworkError && err.code === 'partly_answered'
+}
+
 const REQUEST_TIMEOUT_MS = 15000
 // First attempt fails over to the silent retry sooner — a stalled connection
 // shouldn't burn the full 15 s before the retry even starts.

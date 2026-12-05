@@ -126,7 +126,16 @@
     "typeSomething": "اكتب شيئًا.",
     "chatAboutThis": "تحدّث عن هذا",
     "otherPlaceholder": "اكتب إجابتك",
-    "send": "إرسال"
+    "send": "إرسال",
+    "formNext": "التالي",
+    "formReview": "راجع إجاباتك",
+    "formNotAnswered": "لم تتم الإجابة",
+    "formDotAnswered": "السؤال {{number}}، تمت الإجابة",
+    "formDotUnanswered": "السؤال {{number}}، لم تتم الإجابة",
+    "formEditAnswer": "تغيير الإجابة على {{question}}",
+    "formRetry": "حاول مرة أخرى",
+    "formNotReady": "لم تكن الطرفية جاهزة لهذا النموذج، لذلك لم يُرسل شيء. حاول مرة أخرى.",
+    "formPartlyAnswered": "تمت الإجابة على هذا النموذج جزئيًا. أكمله في الطرفية."
   },
   "errorBanner": {
     "titleSessions": "لم تُحمَّل الجلسات.",

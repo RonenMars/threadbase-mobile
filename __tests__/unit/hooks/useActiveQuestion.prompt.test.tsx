@@ -142,3 +142,37 @@ describe('useActiveQuestionReducer — provider-neutral prompts', () => {
     expect(result.current.question?.source).toBe('structured')
   })
 })
+
+describe('useActiveQuestionReducer — multi-question form capability', () => {
+  const FORM: Prompt = {
+    ...PROMPT,
+    intent: 'question',
+    detail: undefined,
+    questions: [
+      { ...PROMPT.questions[0], questionId: 'q-1' },
+      { ...PROMPT.questions[0], questionId: 'q-2', inputMode: 'multi' },
+    ],
+  }
+
+  it('opens a form read-only when the server does not advertise multiQuestion', async () => {
+    const { result } = await renderHook(() => useActiveQuestionReducer('s1'))
+    await act(() => result.current.onMessage(event(FORM)))
+    expect(result.current.question?.unsupportedShape).toBe('form')
+    expect(result.current.question?.form).toBeUndefined()
+  })
+
+  it('opens a form as answerable when it does', async () => {
+    const { result } = await renderHook(() => useActiveQuestionReducer('s1', true))
+    await act(() => result.current.onMessage(event(FORM)))
+    expect(result.current.question?.form).toBe(true)
+    expect(result.current.question?.unsupportedShape).toBeUndefined()
+  })
+
+  it('keeps the card on the same key across a new revision, so the carousel is not remounted', async () => {
+    const { result } = await renderHook(() => useActiveQuestionReducer('s1', true))
+    await act(() => result.current.onMessage(event(FORM)))
+    await act(() => result.current.onMessage(event({ ...FORM, revision: 2, state: 'updated' }, 2)))
+    expect(result.current.questionKey).toBe('prompt-1')
+    expect(result.current.question?.promptRevision).toBe(2)
+  })
+})

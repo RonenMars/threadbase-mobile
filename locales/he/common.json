@@ -111,7 +111,16 @@
     "typeSomething": "כתבו משהו.",
     "chatAboutThis": "שוחחו על זה",
     "otherPlaceholder": "כתבו את התשובה",
-    "send": "שליחה"
+    "send": "שליחה",
+    "formNext": "הבא",
+    "formReview": "סקירת התשובות",
+    "formNotAnswered": "לא נענתה",
+    "formDotAnswered": "שאלה {{number}}, נענתה",
+    "formDotUnanswered": "שאלה {{number}}, לא נענתה",
+    "formEditAnswer": "שינוי התשובה ל{{question}}",
+    "formRetry": "נסו שוב",
+    "formNotReady": "הטרמינל לא היה מוכן לטופס הזה, ולכן לא נשלח דבר. נסו שוב.",
+    "formPartlyAnswered": "הטופס הזה נענה חלקית. סיימו אותו בטרמינל."
   },
   "errorBanner": {
     "titleSessions": "הסשנים לא נטענו.",

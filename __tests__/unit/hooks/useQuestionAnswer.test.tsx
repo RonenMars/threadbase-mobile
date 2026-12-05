@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { QuestionCard } from '@/components/terminal/QuestionCard'
 import { useQuestionAnswer } from '@/hooks/useQuestionAnswer'
 import { NetworkError } from '@/services/api-client'
+import { useServersStore } from '@/stores/servers'
 import type { PermissionWsMessage, Prompt, QuestionWsMessage } from '@/types/api'
 
 type ClientHandler = (msg: unknown) => void
@@ -580,5 +581,137 @@ describe('useQuestionAnswer – Codex trust quit leaves the session', () => {
     await act(() => __wsTest.emit('permission', trustGate))
     await act(async () => { await result.current.handleAnswerPermission(1) })
     expect(onSessionQuit).not.toHaveBeenCalled()
+  })
+})
+
+const FORM: Prompt = {
+  ...PROMPT,
+  intent: 'question',
+  detail: undefined,
+  revision: 3,
+  questions: [
+    { ...PROMPT.questions[0], questionId: 'q-1', options: [{ optionId: 'o-a', label: 'A' }, { optionId: 'o-b', label: 'B' }] },
+    { ...PROMPT.questions[0], questionId: 'q-2', inputMode: 'multi', options: [{ optionId: 'o-x', label: 'X' }, { optionId: 'o-y', label: 'Y' }] },
+  ],
+}
+const RESPONSES = [
+  { questionId: 'q-1', optionIds: ['o-b'] },
+  { questionId: 'q-2', optionIds: ['o-x', 'o-y'] },
+]
+
+describe('useQuestionAnswer – multi-question form', () => {
+  beforeEach(() => {
+    useServersStore.setState({
+      servers: { 'srv-1': { serverInfo: { promptContract: { schemaVersion: 1, atomicAnswer: true, multiQuestion: true } } } } as never,
+    })
+  })
+  afterEach(() => useServersStore.setState({ servers: {} }))
+
+  async function openForm(over: Parameters<typeof setup>[0] = {}) {
+    const utils = await setup(over)
+    await act(() => __wsTest.emit('prompt_event', promptEvent(FORM)))
+    return utils
+  }
+
+  it('opens the form answerable when the server advertises multiQuestion', async () => {
+    const { result } = await openForm()
+    expect(result.current.activeQuestion?.form).toBe(true)
+  })
+
+  it('opens the same form read-only on a server without the capability', async () => {
+    useServersStore.setState({ servers: { 'srv-1': { serverInfo: { promptContract: { schemaVersion: 1, atomicAnswer: true } } } } as never })
+    const { result } = await openForm()
+    expect(result.current.activeQuestion?.form).toBeUndefined()
+    expect(result.current.activeQuestion?.unsupportedShape).toBe('form')
+  })
+
+  it('keeps the form read-only when the capability is explicitly false', async () => {
+    useServersStore.setState({ servers: { 'srv-1': { serverInfo: { promptContract: { schemaVersion: 1, atomicAnswer: true, multiQuestion: false } } } } as never })
+    const { result } = await openForm()
+    expect(result.current.activeQuestion?.form).toBeUndefined()
+    expect(result.current.activeQuestion?.unsupportedShape).toBe('form')
+  })
+
+  it('answers every question in one request, with ids, the current revision and a key per tap', async () => {
+    const { result, answerPrompt } = await openForm()
+    await act(async () => { await result.current.handleAnswerForm(RESPONSES) })
+    await act(async () => { await result.current.handleAnswerForm(RESPONSES) })
+    expect(answerPrompt.mutateAsync).toHaveBeenCalledTimes(2)
+    const [first, second] = answerPrompt.mutateAsync.mock.calls.map((c) => c[0])
+    expect(first).toMatchObject({ promptId: 'prompt-1', revision: 3, responses: RESPONSES })
+    expect(first.idempotencyKey).toEqual(expect.any(String))
+    expect(second.idempotencyKey).not.toBe(first.idempotencyKey)
+  })
+
+  it('sends the revision that is current at submit time', async () => {
+    const { result, answerPrompt } = await openForm()
+    await act(() => __wsTest.emit('prompt_event', promptEvent({ ...FORM, revision: 4, state: 'updated' })))
+    await act(async () => { await result.current.handleAnswerForm(RESPONSES) })
+    expect(answerPrompt.mutateAsync.mock.calls[0][0].revision).toBe(4)
+  })
+
+  it('ghosts the card once the server took the answer', async () => {
+    const { result } = await openForm()
+    await act(async () => { await result.current.handleAnswerForm(RESPONSES) })
+    expect(result.current.answerPhase).toBe('pending')
+  })
+
+  it('does nothing on a card that is not an answerable form', async () => {
+    const { result, answerPrompt } = await setup()
+    await act(() => __wsTest.emit('prompt_event', promptEvent(PROMPT)))
+    await act(async () => { await result.current.handleAnswerForm(RESPONSES) })
+    expect(answerPrompt.mutateAsync).not.toHaveBeenCalled()
+  })
+
+  it('takes the card down on a closed verdict', async () => {
+    const closed = mutation({ mutateAsync: jest.fn().mockRejectedValue(new NetworkError('409', 'prompt_expired')) })
+    const { result } = await openForm({ answerPrompt: closed })
+    await act(async () => { await result.current.handleAnswerForm(RESPONSES) })
+    expect(result.current.activeQuestion).toBeNull()
+  })
+
+  it('keeps the card on a stale verdict and says the prompt changed', async () => {
+    const { result } = await openForm({ answerPrompt: mutation({ isError: true, error: new NetworkError('409', 'incomplete_answer') }) })
+    expect(result.current.activeQuestion?.form).toBe(true)
+    expect(result.current.answerNoticeMessage).toBe('That prompt changed — check it and answer again.')
+    expect(result.current.answerFormVerdict).toBeNull()
+  })
+
+  it('form_not_ready: a card-level verdict, not a composer error, and no retry by the hook', async () => {
+    const notReady = mutation({ isError: true, error: new NetworkError('409', 'form_not_ready') })
+    const { result } = await openForm({ answerPrompt: notReady })
+    expect(result.current.answerFormVerdict).toBe('form_not_ready')
+    expect(result.current.answerErrorMessage).toBeNull()
+    expect(result.current.answerNoticeMessage).toBeNull()
+    expect(result.current.answerNeedsTerminal).toBe(false)
+    expect(notReady.mutateAsync).not.toHaveBeenCalled()
+  })
+
+  it('partly_answered: says to finish in the terminal and why the composer is locked, and asks for the terminal', async () => {
+    const partly = mutation({ isError: true, error: new NetworkError('409', 'partly_answered') })
+    const { result } = await openForm({ answerPrompt: partly })
+    expect(result.current.answerFormVerdict).toBe('partly_answered')
+    expect(result.current.answerNeedsTerminal).toBe(true)
+    expect(result.current.answerErrorMessage).toBeNull()
+    expect(result.current.answerNoticeMessage).toContain('partly answered')
+    expect(result.current.answerNoticeMessage).toContain('terminal')
+    expect(result.current.answerNoticeMessage).toContain('composer')
+  })
+
+  it('partly_answered survives the card going away', async () => {
+    const partly = mutation({ isError: true, error: new NetworkError('409', 'partly_answered') })
+    const { result } = await openForm({ answerPrompt: partly })
+    await act(() => __wsTest.emit('prompt_event', promptEvent({ ...FORM, state: 'unavailable', terminalReason: 'partly_answered' })))
+    expect(result.current.activeQuestion).toBeNull()
+    expect(result.current.answerNeedsTerminal).toBe(true)
+    expect(result.current.answerNoticeMessage).toContain('partly answered')
+  })
+
+  it('a form posted by handleAnswerForm is never auto-retried by the hook on a verdict', async () => {
+    const partly = mutation({ mutateAsync: jest.fn().mockRejectedValue(new NetworkError('409', 'partly_answered')) })
+    const { result } = await openForm({ answerPrompt: partly })
+    await act(async () => { await result.current.handleAnswerForm(RESPONSES) })
+    expect(partly.mutateAsync).toHaveBeenCalledTimes(1)
+    expect(result.current.activeQuestion?.form).toBe(true)
   })
 })
