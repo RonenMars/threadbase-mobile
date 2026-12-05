@@ -455,6 +455,7 @@ export function LiveConversationView({
     inputText,
     handleInputChange,
     handleSend,
+    sending,
     slashBoardVisible,
     pendingArgCommand,
     setPendingArgCommand,
@@ -717,6 +718,7 @@ export function LiveConversationView({
         // a locked app. A scraped card has no phase but is just as open: the
         // terminal scrape takes over from a server card dropped on a status flip.
         sendDisabled={answerPhase === 'active' || scrapedCardShown}
+        sending={sending}
         onAttach={handleAttach}
         onCancelUpload={cancelUpload}
         attachments={attachments}
