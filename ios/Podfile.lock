@@ -238,7 +238,7 @@ PODS:
     - RNScreens
   - ExpoSecureStore (58.0.3):
     - ExpoModulesCore
-  - ExpoSpeechRecognition (58.0.1):
+  - ExpoSpeechRecognition (58.1.2):
     - ExpoModulesCore
   - ExpoSplashScreen (58.0.15):
     - ExpoModulesCore
@@ -3037,7 +3037,7 @@ SPEC CHECKSUMS:
   ExpoNotifications: e39fb39b0680894f604f03e485f42d16813be20d
   ExpoRouter: 568da1f07a37743f94a575ceaec2ff6cbaf5d688
   ExpoSecureStore: 76bccb307911bd866852e6161dda9b1e8e281b99
-  ExpoSpeechRecognition: b5cca2abcecfa2f784466f2845dbd02ab2f83e45
+  ExpoSpeechRecognition: bb19a48e87dec036f59fd93e66116ae487555c5a
   ExpoSplashScreen: 8faa4bb34aa5deee97b024ac1060167cf2b25305
   ExpoStatusBar: 38eff05a54229c9a388cb56cef29117b8dc77eb1
   ExpoSystemUI: bfbae2409cccd81019ac00a8f57a8724f0534cfd
