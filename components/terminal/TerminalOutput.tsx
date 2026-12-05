@@ -39,6 +39,8 @@ import {
 import { stripAnsi } from '@/utils/stripAnsi'
 import { useSettingsStore } from '@/stores/settings'
 import { CHAT_ABOUT_ANSWER, type Message, type QuestionAnswers } from '@/types/api'
+import type { FormResponse } from '@/utils/questionForm'
+import type { FormVerdict } from '@/components/terminal/QuestionFormCarousel'
 
 // `[\s\S]` not `.`: the ground-truth text of a multi-line prompt holds newlines.
 const USER_PREFIX_RE = /^[❯›>]\s([\s\S]*)$/
@@ -139,6 +141,8 @@ interface Props {
   onAnswerPermission?: (optionIndex: number) => void
   /** Provider-neutral prompt card: answers by the option's position, ids are on the block. */
   onAnswerPrompt?: (optionIndex: number) => void
+  onAnswerForm?: (responses: FormResponse[]) => void
+  formVerdict?: FormVerdict | null
   /** Lifecycle phase of `activeQuestion` — 'pending' renders it as an inert ghost. */
   answerPhase?: QuestionPhase | null
   /** An answer is in flight; locks the rows so a double-tap cannot send twice. */
@@ -184,6 +188,8 @@ export function TerminalOutput({
   onChatAbout,
   onAnswerPermission,
   onAnswerPrompt,
+  onAnswerForm,
+  formVerdict,
   answerPhase = null,
   answerBusy = false,
   onCancelQuestion,
@@ -547,6 +553,8 @@ export function TerminalOutput({
           onCancel={onCancelQuestion}
           onSubmitOther={onChatAbout ? handleSubmitOther : undefined}
           onChatAbout={onChatAbout ? handleChatAbout : undefined}
+          onSubmitForm={onAnswerForm}
+          formVerdict={formVerdict}
         />
       ) : questionBlock && onSendKeys ? (
         <QuestionCard

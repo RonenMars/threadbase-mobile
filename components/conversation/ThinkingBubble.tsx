@@ -13,6 +13,8 @@ import { stripAnsi } from '@/utils/stripAnsi'
 import { stripBoxDrawing } from '@/utils/stripBoxDrawing'
 import { QuestionCard } from '@/components/terminal/QuestionCard'
 import { KnightRiderScanner } from '@/components/sessions/KnightRiderScanner'
+import type { FormResponse } from '@/utils/questionForm'
+import type { FormVerdict } from '@/components/terminal/QuestionFormCarousel'
 
 /** Releases a held present if iOS never reports the previous dismiss finished. */
 export const MODAL_DISMISS_FALLBACK_MS = 1000
@@ -41,6 +43,8 @@ interface Props {
   onAnswerPermission?: (optionIndex: number) => void
   /** Provider-neutral prompt card: answers by the option's position, ids are on the block. */
   onAnswerPrompt?: (optionIndex: number) => void
+  onAnswerForm?: (responses: FormResponse[]) => void
+  formVerdict?: FormVerdict | null
   /** Lifecycle phase of `activeQuestion` — 'pending' renders it as an inert ghost. */
   answerPhase?: QuestionPhase | null
   /** An answer is in flight; locks the rows so a double-tap cannot send twice. */
@@ -60,7 +64,7 @@ interface Props {
   onWorkingLayout?: () => void
 }
 
-export function ThinkingBubble({ lines, mirroredLines = [], fadingOut = false, onFadeOutComplete, onSendKeys, activeQuestion, onAnswer, onChatAbout, onAnswerPermission, onAnswerPrompt, answerPhase = null, answerBusy = false, onCancelQuestion, onScrapedCardChange, subStatus, onSessionQuit, onWorkingLayout }: Props) {
+export function ThinkingBubble({ lines, mirroredLines = [], fadingOut = false, onFadeOutComplete, onSendKeys, activeQuestion, onAnswer, onChatAbout, onAnswerPermission, onAnswerPrompt, onAnswerForm, formVerdict, answerPhase = null, answerBusy = false, onCancelQuestion, onScrapedCardChange, subStatus, onSessionQuit, onWorkingLayout }: Props) {
   const theme = useTheme()
   const { t } = useTranslation('sessions')
   const { t: tc } = useTranslation('common')
@@ -212,6 +216,8 @@ export function ThinkingBubble({ lines, mirroredLines = [], fadingOut = false, o
         large={large}
         onSubmitOther={onChatAbout ? handleSubmitOther : undefined}
         onChatAbout={onChatAbout ? handleChatAbout : undefined}
+        onSubmitForm={onAnswerForm}
+        formVerdict={formVerdict}
       />
     )
     : questionBlock

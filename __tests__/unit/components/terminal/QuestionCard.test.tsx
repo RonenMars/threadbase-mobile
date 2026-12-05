@@ -633,3 +633,51 @@ describe('QuestionCard theming', () => {
     expect(StyleSheet.flatten(getByText('Fallback').props.style).color).toBe(theme.text.accent)
   })
 })
+
+describe('QuestionCard multi-question form', () => {
+  const FORM_BLOCK: QuestionBlock = {
+    source: 'prompt',
+    promptId: 'p1',
+    promptRevision: 2,
+    form: true,
+    questions: [
+      { question: 'Which language?', questionId: 'q1', multiSelect: false, options: [{ label: 'TS', optionId: 'a' }] },
+      { question: 'Which tools?', questionId: 'q2', multiSelect: true, options: [{ label: 'ESLint', optionId: 'x' }] },
+    ],
+  }
+
+  it('draws the carousel and submits every answer once', async () => {
+    const onSubmitForm = jest.fn()
+    const { getByTestId, queryByTestId } = await render(
+      <QuestionCard block={FORM_BLOCK} onSelect={jest.fn()} onSubmitForm={onSubmitForm} />,
+    )
+    expect(getByTestId('question-form')).toBeTruthy()
+    expect(queryByTestId('question-card-unsupported')).toBeNull()
+    await fireEvent.press(getByTestId('question-form-option-q1-a'))
+    await fireEvent.press(getByTestId('question-form-option-q2-x'))
+    await fireEvent.press(getByTestId('question-form-submit'))
+    expect(onSubmitForm).toHaveBeenCalledWith([
+      { questionId: 'q1', optionIds: ['a'] },
+      { questionId: 'q2', optionIds: ['x'] },
+    ])
+  })
+
+  it('locks the carousel once the answer is taken (ghost)', async () => {
+    const { getByTestId } = await render(
+      <QuestionCard block={FORM_BLOCK} onSelect={jest.fn()} onSubmitForm={jest.fn()} ghost />,
+    )
+    expect(getByTestId('question-form-option-q1-a').props.accessibilityState.disabled).toBe(true)
+  })
+
+  it('keeps the read-only note for a form the server cannot drive', async () => {
+    const { getByTestId, queryByTestId } = await render(
+      <QuestionCard
+        block={{ ...FORM_BLOCK, form: undefined, unsupportedShape: 'form' }}
+        onSelect={jest.fn()}
+        onSubmitForm={jest.fn()}
+      />,
+    )
+    expect(queryByTestId('question-form')).toBeNull()
+    expect(getByTestId('question-card-unsupported')).toBeTruthy()
+  })
+})

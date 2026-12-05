@@ -61,6 +61,7 @@ export interface ChatComposerProps {
    *  get past by doing something other than retrying (e.g. sending Escape to
    *  a prompt the server still thinks is open). */
   sendErrorAction?: { label: string; onPress: () => void } | null
+  sendNoticeAction?: { label: string; onPress: () => void } | null
   /** Calm, non-failure notice shown in the same slot as sendError (e.g. a
    *  question that closed itself) — not styled as a failure. */
   sendNotice?: string | null
@@ -143,6 +144,7 @@ export function ChatComposer({
   attachError,
   sendError,
   sendErrorAction = null,
+  sendNoticeAction = null,
   sendNotice = null,
   disabled,
   sendDisabled = false,
@@ -430,6 +432,16 @@ export function ChatComposer({
         <Text style={styles.sendNotice} numberOfLines={2}>
           {sendNotice}
         </Text>
+      ) : null}
+      {sendNotice && sendNoticeAction ? (
+        <TouchableOpacity
+          accessibilityRole="button"
+          testID="send-notice-action"
+          onPress={sendNoticeAction.onPress}
+          disabled={disabled}
+        >
+          <Text style={styles.sendErrorAction}>{sendNoticeAction.label}</Text>
+        </TouchableOpacity>
       ) : null}
       {attachError ? (
         <Text style={styles.sendError} numberOfLines={2}>

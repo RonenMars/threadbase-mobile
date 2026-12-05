@@ -1,10 +1,12 @@
 import { useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
-import { NetworkError, isPermissionAnswerRejectedError, isPermissionGateClosedError, isPromptClosedError, isPromptStaleError, isQuestionClosedError } from '@/services/api-client'
+import { NetworkError, isPermissionAnswerRejectedError, isPermissionGateClosedError, isPromptClosedError, isPromptFormNotReadyError, isPromptPartlyAnsweredError, isPromptStaleError, isQuestionClosedError } from '@/services/api-client'
 import { generateUUID } from '@/services/device-id'
 import { useActiveQuestion } from '@/hooks/useActiveQuestion'
 import type { useSessionActions } from '@/hooks/useSessionActions'
 import type { QuestionAnswers } from '@/types/api'
+import type { FormVerdict } from '@/components/terminal/QuestionFormCarousel'
+import type { FormResponse } from '@/utils/questionForm'
 import { isCodexTrustQuitOption } from '@/utils/parseQuestionBlock'
 import { permissionAnswerKeys } from '@/utils/permissionAnswerKeys'
 
@@ -136,6 +138,27 @@ export function useQuestionAnswer({ serverId, sessionId, respondToQuestion, answ
     }
   }, [activeQuestion, answerPrompt, clearQuestion, markPending, questionKey])
 
+  // One request carries every answer. The key is minted per tap, so a manual
+  // "Try again" after form_not_ready is a new attempt, while the two network
+  // retries inside the mutation replay this one. Never retried here: both
+  // form verdicts are decisions for the user, not for the client.
+  const handleAnswerForm = useCallback(async (responses: FormResponse[]) => {
+    const answered = activeQuestion
+    const answeredKey = questionKey
+    if (!answered?.form || answered.promptId === undefined || answered.promptRevision === undefined) return
+    try {
+      await answerPrompt.mutateAsync({
+        promptId: answered.promptId,
+        revision: answered.promptRevision,
+        responses,
+        idempotencyKey: generateUUID(),
+      })
+      markPending(answeredKey)
+    } catch (err) {
+      if (isPromptClosedError(err instanceof Error ? err : null)) clearQuestion()
+    }
+  }, [activeQuestion, answerPrompt, clearQuestion, markPending, questionKey])
+
   const isQuestionGoneError = isQuestionClosedError(respondToQuestion.error)
   // Same split for the gate route, and the same reason: a gate the server says
   // is closed is not a failure the user must act on, it is the prompt going
@@ -150,11 +173,17 @@ export function useQuestionAnswer({ serverId, sessionId, respondToQuestion, answ
   // again, not a failure and not a close.
   const isPromptClosed = isPromptClosedError(answerPrompt.error)
   const isPromptStale = isPromptStaleError(answerPrompt.error)
+  // Read off the persisted mutation error, not the card: the server marks the
+  // terminal unavailable after partly_answered, and an unavailable prompt event
+  // removes the card, which would take a card-held notice with it.
+  const isFormNotReady = isPromptFormNotReadyError(answerPrompt.error)
+  const isFormPartlyAnswered = isPromptPartlyAnsweredError(answerPrompt.error)
+  const answerFormVerdict: FormVerdict | null = isFormPartlyAnswered ? 'partly_answered' : isFormNotReady ? 'form_not_ready' : null
   const answerFailure = respondToQuestion.isError && !isQuestionGoneError
     ? respondToQuestion.error
     : answerPermission.isError && !isGateClosedError
       ? answerPermission.error
-      : answerPrompt.isError && !isPromptClosed && !isPromptStale
+      : answerPrompt.isError && !isPromptClosed && !isPromptStale && !answerFormVerdict
         ? answerPrompt.error
         : null
   // The free-text refusals carry a reason and no message, like the gate ones.
@@ -177,7 +206,9 @@ export function useQuestionAnswer({ serverId, sessionId, respondToQuestion, answ
       ? t('answer.questionClosed')
       : isPromptStale
         ? t('answer.promptChanged')
-        : null
+        : isFormPartlyAnswered
+          ? t('answer.formPartlyAnswered')
+          : null
 
   return {
     activeQuestion,
@@ -187,6 +218,9 @@ export function useQuestionAnswer({ serverId, sessionId, respondToQuestion, answ
     handleAnswerPermission,
     handleAnswerQuestion,
     handleAnswerPrompt,
+    handleAnswerForm,
+    answerFormVerdict,
+    answerNeedsTerminal: isFormPartlyAnswered,
     answerErrorMessage,
     answerNoticeMessage,
   }

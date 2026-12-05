@@ -365,6 +365,9 @@ export function LiveConversationView({
     handleAnswerPermission,
     handleAnswerQuestion,
     handleAnswerPrompt,
+    handleAnswerForm,
+    answerFormVerdict,
+    answerNeedsTerminal,
     answerErrorMessage,
     answerNoticeMessage,
   } = useQuestionAnswer({
@@ -510,6 +513,13 @@ export function LiveConversationView({
   const sendEscapeAction =
     sendInput.isError && isPromptPendingError(sendInput.error) && answerPhase !== 'pending'
       ? { label: tTerminal('answer.sendEscape'), onPress: () => sendKeys.mutate('\x1b') }
+      : null
+
+  // The server marks the terminal unavailable after a partly answered form, so
+  // the only way to finish it is the terminal tab.
+  const sendNoticeAction =
+    answerNeedsTerminal && onPreferRawTerminal
+      ? { label: tTerminal('answer.openTerminal'), onPress: onPreferRawTerminal }
       : null
 
   const jumpToLatest = useCallback(() => {
@@ -670,6 +680,8 @@ export function LiveConversationView({
             onChatAbout={chatAbout.onChatAbout}
             onAnswerPermission={handleAnswerPermission}
             onAnswerPrompt={handleAnswerPrompt}
+            onAnswerForm={handleAnswerForm}
+            formVerdict={answerFormVerdict}
             answerPhase={answerPhase}
             answerBusy={answerBusy}
             onCancelQuestion={cancelQuestion}
@@ -728,6 +740,7 @@ export function LiveConversationView({
         sendError={sendErrorMessage}
         sendErrorAction={sendEscapeAction}
         sendNotice={sendNoticeMessage}
+        sendNoticeAction={sendNoticeAction}
         disabled={disabled}
         voice={voice}
         micGranted={micGranted}
