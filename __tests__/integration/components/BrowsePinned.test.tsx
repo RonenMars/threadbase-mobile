@@ -1,9 +1,11 @@
 import React from 'react'
 import { render, fireEvent } from '@testing-library/react-native'
+import { Dimensions, StyleSheet } from 'react-native'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { ThemeProvider } from '@/contexts/ThemeContext'
 import BrowseScreen from '@/app/browse'
 import type { PinnedDirEntry } from '@/lib/pinnedDirs'
+import { useViewPrefsStore } from '@/stores/viewPrefs'
 
 const mockParams: { current: { server: string; path?: string } } = { current: { server: 'srv_alpha' } }
 const mockPush = jest.fn()
@@ -76,6 +78,7 @@ beforeEach(() => {
   jest.clearAllMocks()
   mockParams.current = { server: 'srv_alpha' }
   mockPinned.current = { supported: true, dirs: [] }
+  useViewPrefsStore.setState({ pinnedOpen: true })
 })
 
 describe('BrowseScreen — pinned folders', () => {
@@ -130,5 +133,58 @@ describe('BrowseScreen — pinned folders', () => {
     fireEvent.press(getByTestId('unpin-dir-/root/proj'))
     expect(mockUnpin).toHaveBeenCalledWith('/root/proj', expect.anything())
     expect(mockPush).not.toHaveBeenCalled()
+  })
+
+  describe('with more pins than the preview shows', () => {
+    const MANY: PinnedDirEntry[] = Array.from({ length: 5 }, (_, i) => ({
+      path: `/root/p${i}`,
+      name: `p${i}`,
+      relativePath: `p${i}`,
+    }))
+
+    it('previews three pins and offers Display all for the rest', async () => {
+      mockPinned.current = { supported: true, dirs: MANY }
+      const { getByTestId, queryByTestId } = await renderScreen()
+      expect(getByTestId('pinned-dir-/root/p2')).toBeTruthy()
+      expect(queryByTestId('pinned-dir-/root/p3')).toBeNull()
+      expect(getByTestId('pinned-dirs-display-all')).toBeTruthy()
+    })
+
+    it('hides Display all when there are three or fewer pins', async () => {
+      mockPinned.current = { supported: true, dirs: MANY.slice(0, 3) }
+      const { queryByTestId } = await renderScreen()
+      expect(queryByTestId('pinned-dirs-display-all')).toBeNull()
+    })
+
+    it('lists every pin in the Display all modal and starts a session from one', async () => {
+      mockPinned.current = { supported: true, dirs: MANY }
+      const raf = jest.spyOn(global, 'requestAnimationFrame').mockImplementation((cb) => {
+        cb(0)
+        return 0
+      })
+      const { getByTestId, getByText } = await renderScreen()
+      await fireEvent.press(getByTestId('pinned-dirs-display-all'))
+      expect(getByText('Pinned directories')).toBeTruthy()
+      expect(getByTestId('recent-dir-row-/root/p4')).toBeTruthy()
+      await fireEvent.press(getByTestId('recent-dir-row-/root/p4'))
+      expect(mockPush).toHaveBeenCalledWith(expect.stringContaining(`path=${encodeURIComponent('/root/p4')}`))
+      raf.mockRestore()
+    })
+
+    it('unpins a hidden pin from the modal without starting a session', async () => {
+      mockPinned.current = { supported: true, dirs: MANY }
+      const { getByTestId } = await renderScreen()
+      await fireEvent.press(getByTestId('pinned-dirs-display-all'))
+      await fireEvent.press(getByTestId('unpin-dir-row-/root/p4'))
+      expect(mockUnpin).toHaveBeenCalledWith('/root/p4', expect.anything())
+      expect(mockPush).not.toHaveBeenCalled()
+    })
+  })
+
+  it('caps the expanded pinned list at a quarter of the screen height', async () => {
+    mockPinned.current = { supported: true, dirs: [PROJ] }
+    const { getByTestId } = await renderScreen()
+    const { height } = Dimensions.get('window')
+    expect(StyleSheet.flatten(getByTestId('pinned-dirs-list').props.style).maxHeight).toBe(Math.round(height * 0.25))
   })
 })
