@@ -502,6 +502,18 @@ npx jest --ci --runInBand --watchman=false --testPathPattern "<suite>"
 
 The warning also suggests clearing watchman's state for the path (`watchman watch-del <worktree> ; watchman watch-project <worktree>`); that route is untried here, and `--watchman=false` needs no daemon interaction, which makes it the safer default in a throwaway worktree.
 
+### `react-native-css-shim-coverage` fails three tests on a clean `main`
+
+Symptom: `__tests__/unit/react-native-css-shim-coverage.test.js` reports three failures listing `react-native` exports the shim lacks (`EventEmitter`, `NativeComponentRegistry`, …), on a checkout with no changes.
+
+Cause: `npm ci --ignore-scripts` also skips `postinstall`, which runs `patch-package` and applies `patches/react-native-css+*.patch`. The test checks the patched shim, so an unpatched install fails it. CI runs the scripts and is unaffected.
+
+Fix: after installing a worktree this way, run the patch yourself.
+
+```bash
+npm ci --ignore-scripts && npx patch-package
+```
+
 ### `npx jest` finishes a passing run and then never exits
 
 **When:** The suite reports `PASS` and a full `Tests:` summary, and then the process just sits there at **0% CPU** — the same tell as the watchman crawl above, which is what makes this one easy to misdiagnose. Left running it looks like a hang, and `--watchman=false` does not help because watchman was never involved. Jest says so itself, below the summary where it is easy to scroll past:
