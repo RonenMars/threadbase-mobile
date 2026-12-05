@@ -5,6 +5,8 @@ import type { Theme } from '@/constants/theme'
 import { useThemedStyles } from '@/hooks/useThemedStyles'
 
 const { width: SCREEN_W, height: SCREEN_H } = Dimensions.get('window')
+// Fixed on purpose: a dimming scrim is black in every theme, the same as the
+// other modal scrims; only the card above it follows the theme.
 const BACKDROP = 'rgba(0,0,0,0.72)'
 const MONO = 'Menlo'
 

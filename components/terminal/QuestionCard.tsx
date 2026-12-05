@@ -228,7 +228,7 @@ export const QuestionCard = memo(function QuestionCard({ block, onSelect, onSubm
             accessibilityState={{ disabled: locked, checked: isChecked }}
             accessibilityLabel={option.label}
           >
-            <BoxIcon size={18} color={isChecked ? '#58a6ff' : '#484f58'} weight={isChecked ? 'fill' : 'regular'} />
+            <BoxIcon size={18} color={isChecked ? theme.text.accent : theme.text.secondary} weight={isChecked ? 'fill' : 'regular'} />
             <View style={styles.optionBody}>
               <Text style={[styles.optionText, large && styles.optionTextLarge, isChecked && styles.optionTextSelected]}>
                 {option.label}
@@ -460,13 +460,13 @@ function makeStyles(theme: Theme, rtl: RtlStyleKit) {
     paddingVertical: 10,
     marginTop: 4,
     borderRadius: 8,
-    backgroundColor: '#1f6feb',
+    backgroundColor: theme.text.accent,
   },
   submitButtonDisabled: {
     opacity: 0.4,
   },
   submitText: {
-    color: '#ffffff',
+    color: theme.text.onAccent,
     fontSize: 13,
     fontWeight: '600',
     ...rtl.copy,
