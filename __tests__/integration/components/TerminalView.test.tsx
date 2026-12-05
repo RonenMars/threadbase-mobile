@@ -103,6 +103,7 @@ jest.mock('@/hooks/useConversations', () => ({
 }))
 
 const mockAnswerPermissionMutate = jest.fn()
+const mockAnswerPromptMutateAsync = jest.fn()
 const mockAnswerPermissionState: { isError: boolean; error: Error | null } = { isError: false, error: null }
 // Settled state of the send mutation, read during render for the inline
 // composer error — mutable so a test can stand in for "the last send failed".
@@ -129,7 +130,7 @@ jest.mock('@/hooks/useSessionActions', () => ({
       isError: mockAnswerPermissionState.isError,
       error: mockAnswerPermissionState.error,
     },
-    answerPrompt: { mutate: jest.fn(), mutateAsync: jest.fn(), isError: false, error: null },
+    answerPrompt: { mutate: jest.fn(), mutateAsync: mockAnswerPromptMutateAsync, isError: false, error: null },
   }),
 }))
 
@@ -192,6 +193,8 @@ jest.mock('@/components/shared/SlashCommandArgModal', () => ({
 import { TerminalView } from '@/components/terminal/TerminalView'
 // eslint-disable-next-line import/first
 import { NetworkError } from '@/services/api-client'
+// eslint-disable-next-line import/first
+import { useServersStore } from '@/stores/servers'
 
 async function renderView(props?: { resumedConversationId?: string; conversationId?: string }) {
   return await render(
@@ -528,4 +531,93 @@ describe('TerminalView', () => {
       expect(screen.queryByText(SEND_ESCAPE)).toBeNull()
     })
   })
+
+  describe('multi-question form', () => {
+    const FORM_EVENT = {
+      type: 'prompt_event',
+      sessionId: 'sess1',
+      sequence: 1,
+      prompt: {
+        schemaVersion: 1,
+        sessionId: 'sess1',
+        promptId: 'p-form',
+        revision: 2,
+        state: 'open',
+        intent: 'question',
+        title: 'Questions',
+        message: 'Questions',
+        questions: [
+          {
+            questionId: 'q-1',
+            text: 'Which approach?',
+            header: 'Approach',
+            inputMode: 'single',
+            options: [
+              { optionId: 'o-a', label: 'Alpha' },
+              { optionId: 'o-b', label: 'Beta' },
+            ],
+            allowOther: false,
+            secret: 'unknown',
+          },
+          {
+            questionId: 'q-2',
+            text: 'Which checks?',
+            header: 'Checks',
+            inputMode: 'multi',
+            options: [
+              { optionId: 'o-x', label: 'Lint' },
+              { optionId: 'o-y', label: 'Types' },
+            ],
+            allowOther: false,
+            secret: 'unknown',
+          },
+        ],
+      },
+    }
+
+    beforeEach(() => {
+      mockAnswerPromptMutateAsync.mockReset()
+      mockAnswerPromptMutateAsync.mockResolvedValue(undefined)
+      useServersStore.setState({
+        servers: { srv1: { serverInfo: { promptContract: { schemaVersion: 1, atomicAnswer: true, multiQuestion: true } } } } as never,
+      })
+    })
+    afterEach(() => useServersStore.setState({ servers: {} }))
+
+    it('walks the pages, reviews and sends every answer in one request', async () => {
+      await renderView()
+      await act(async () => dispatchWs('prompt_event', FORM_EVENT))
+      expect(screen.getByTestId('question-form')).toBeTruthy()
+
+      await act(async () => fireEvent.press(screen.getByTestId('question-form-option-q-1-o-b')))
+      await act(async () => fireEvent.press(screen.getByTestId('question-form-next')))
+      await act(async () => fireEvent.press(screen.getByTestId('question-form-option-q-2-o-x')))
+      await act(async () => fireEvent.press(screen.getByTestId('question-form-option-q-2-o-y')))
+      await act(async () => fireEvent.press(screen.getByTestId('question-form-next')))
+
+      await act(async () => fireEvent.press(screen.getByTestId('question-form-submit')))
+
+      expect(mockAnswerPromptMutateAsync).toHaveBeenCalledTimes(1)
+      expect(mockAnswerPromptMutateAsync.mock.calls[0][0]).toMatchObject({
+        promptId: 'p-form',
+        revision: 2,
+        responses: [
+          { questionId: 'q-1', optionIds: ['o-b'] },
+          { questionId: 'q-2', optionIds: ['o-x', 'o-y'] },
+        ],
+      })
+      expect(screen.getByTestId('question-card-ghost')).toBeTruthy()
+    })
+
+    it('keeps the answers across a repeat of the same revision', async () => {
+      await renderView()
+      await act(async () => dispatchWs('prompt_event', FORM_EVENT))
+      await act(async () => fireEvent.press(screen.getByTestId('question-form-option-q-1-o-a')))
+      await act(async () => dispatchWs('prompt_event', { ...FORM_EVENT, sequence: 2 }))
+      await act(async () => fireEvent.press(screen.getByTestId('question-form-dot-1')))
+      await act(async () => fireEvent.press(screen.getByTestId('question-form-dot-0')))
+      expect(screen.getByTestId('question-form-option-q-1-o-a').props.accessibilityState).toMatchObject({ checked: true })
+    })
+  })
+
 })
