@@ -9,7 +9,7 @@ import {
 } from 'react-native'
 import { PaneModal } from '@/components/ui/PaneModal'
 import { useTranslation } from 'react-i18next'
-import { ClockCounterClockwise, CaretRight, MagnifyingGlass, X } from 'phosphor-react-native'
+import { ClockCounterClockwise, CaretRight, MagnifyingGlass, PushPin, PushPinSlash, X } from 'phosphor-react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { font, radius, spacing, type Theme } from '@/constants/theme'
 import { useTheme } from '@/contexts/ThemeContext'
@@ -22,19 +22,24 @@ export interface RecentDir {
   lastUsedAt: string
 }
 
+export type ListedDir = Pick<RecentDir, 'path' | 'name'>
+
 interface Props {
   visible: boolean
-  dirs: RecentDir[]
+  dirs: ListedDir[]
   onClose: () => void
-  onSelect: (dir: RecentDir) => void
+  onSelect: (dir: ListedDir) => void
   disabled?: boolean
   /** Adds "Resume" to each row. */
-  onResume?: (dir: RecentDir) => void
+  onResume?: (dir: ListedDir) => void
   /** A sheet opened from a row. iOS presents one over this list only from inside it. */
   children?: React.ReactNode
+  title?: string
+  /** Presence turns the list into the pinned list: a pin icon and a per-row unpin button. */
+  onUnpin?: (dir: ListedDir) => void
 }
 
-export function RecentDirsModal({ visible, dirs, onClose, onSelect, disabled, onResume, children }: Props) {
+export function RecentDirsModal({ visible, dirs, onClose, onSelect, disabled, onResume, children, title, onUnpin }: Props) {
   const theme = useTheme()
   const directionStyle = useDirectionStyle()
   const { direction } = useAppDirection()
@@ -66,7 +71,7 @@ export function RecentDirsModal({ visible, dirs, onClose, onSelect, disabled, on
     >
       <SafeAreaView style={[styles.root, directionStyle]} edges={['bottom']} testID="recent-dirs-modal">
         <View style={styles.header}>
-          <Text style={[styles.title, searchDirection]}>{t('nav.allRecentDirs')}</Text>
+          <Text style={[styles.title, searchDirection]}>{title ?? t('nav.allRecentDirs')}</Text>
           <TouchableOpacity
             onPress={onClose}
             accessibilityRole="button"
@@ -109,7 +114,11 @@ export function RecentDirsModal({ visible, dirs, onClose, onSelect, disabled, on
                 disabled={disabled}
                 testID={`recent-dir-row-${item.path}`}
               >
-                <ClockCounterClockwise size={18} color={theme.text.secondary} />
+                {onUnpin ? (
+                  <PushPin size={18} color={theme.text.secondary} weight="fill" />
+                ) : (
+                  <ClockCounterClockwise size={18} color={theme.text.secondary} />
+                )}
                 <View style={styles.textWrap}>
                   <Text style={[styles.name, ltrContentStyle]} numberOfLines={1}>
                     {item.name}
@@ -118,9 +127,21 @@ export function RecentDirsModal({ visible, dirs, onClose, onSelect, disabled, on
                     {item.path}
                   </Text>
                 </View>
-                {onResume ? null : <CaretRight size={16} color={theme.text.secondary} />}
+                {onResume || onUnpin ? null : <CaretRight size={16} color={theme.text.secondary} />}
               </TouchableOpacity>
               {onResume ? <ResumeDirButton dir={item} onPress={onResume} disabled={disabled} /> : null}
+              {onUnpin ? (
+                <TouchableOpacity
+                  onPress={() => onUnpin(item)}
+                  disabled={disabled}
+                  hitSlop={8}
+                  accessibilityRole="button"
+                  accessibilityLabel={t('nav.unpinDirectory', { name: item.name })}
+                  testID={`unpin-dir-row-${item.path}`}
+                >
+                  <PushPinSlash size={18} color={theme.text.secondary} />
+                </TouchableOpacity>
+              ) : null}
             </View>
           )}
         />
@@ -131,8 +152,8 @@ export function RecentDirsModal({ visible, dirs, onClose, onSelect, disabled, on
 }
 
 interface ResumeDirButtonProps {
-  dir: RecentDir
-  onPress: (dir: RecentDir) => void
+  dir: ListedDir
+  onPress: (dir: ListedDir) => void
   disabled?: boolean
 }
 
