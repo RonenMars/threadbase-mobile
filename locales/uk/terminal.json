@@ -63,7 +63,9 @@
     "empty": "Немає файлів за запитом «{{query}}»",
     "emptyFolder": "Ця тека порожня.",
     "folderLabel": "Тека {{name}}",
-    "fileLabel": "Файл {{name}}"
+    "fileLabel": "Файл {{name}}",
+    "peerTag": "пір",
+    "peerLabel": "Сусідня сесія {{name}}, проєкт {{project}}"
   },
   "skills": {
     "title": "Навички",

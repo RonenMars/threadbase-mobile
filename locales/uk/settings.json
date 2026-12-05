@@ -49,7 +49,9 @@
   "appearance": {
     "theme": "Тема",
     "dark": "Темна",
-    "light": "Світла"
+    "light": "Світла",
+    "savedChatsBubble": "Бульбашка збережених чатів",
+    "savedChatsBubbleNote": "Плаваюча бульбашка з вашими збереженими чатами. Якщо її сховати, самі чати залишаться."
   },
   "notifications": {
     "whenAddingServer": "Під час додавання нового сервера",
