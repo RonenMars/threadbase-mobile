@@ -888,7 +888,7 @@ async function buildConversationListItem() {
 }
 
 // ---------- batch 3: components/conversation ----------
-const DARK = { bg: '#0d1117', card: '#21262d', border: '#30363d', text: '#e6edf3', secondary: '#858d97', running: '#3fb950', failed: '#f85149', header: '#1c2128', hunk: '#7d8590', icon: '#8b949e', added: '#0d4429', removed: '#4b1113' };
+const DARK = { header: '#1c2128' };
 function corners(n, tl, tr, br, bl) { n.topLeftRadius = tl; n.topRightRadius = tr; n.bottomRightRadius = br; n.bottomLeftRadius = bl; }
 function lh(px) { return { lineHeight: { unit: 'PIXELS', value: px } }; }
 function colComp(name, width, props) {
@@ -1020,28 +1020,28 @@ async function buildToolCard() {
 
 async function buildDiffViewer() {
   if (findComp('DiffViewer')) return;
-  const sec = newSection('DiffViewer', 'components/conversation/DiffViewer.tsx — always the dark palette (hard-coded), whatever the theme. Container #0d1117, radius 10, 1px #30363d. Header #1c2128, gap 4, padding 8: FileCode 14 #8b949e, filename mono 13, +N 13/600 green, −N 13/600 red, "Copy patch" 11. Hunk mono 11 #7d8590 on #1c2128. Lines mono 11: added #0d4429, removed #4b1113, 12-wide prefix. Over 100 lines collapses to "Show all N lines" (13 accent).');
+  const sec = newSection('DiffViewer', 'components/conversation/DiffViewer.tsx — theme tokens. Container bg/primary, radius 10, 1px border. Header bg/card, gap 4, padding 8: FileCode 14 text/secondary, filename mono 13 text/primary, +N 13/600 status/running, −N 13/600 status/failed, "Copy patch" 11 text/secondary. Hunk mono 11 status/idle on bg/card. Lines mono 11: added status/running 20%, removed status/failed 20%, 12-wide prefix. Over 100 lines collapses to "Show all N lines" (13 accent).');
   const comps = [];
   for (const state of ['Expanded', 'Collapsed']) {
-    const c = colComp('State=' + state, 378, { strokeWeight: 1, cornerRadius: 10, clipsContent: true }); c.fills = hex(DARK.bg); c.strokes = hex(DARK.border);
-    const head = AL('HORIZONTAL', 'header', { counterAxisAlignItems: 'CENTER', itemSpacing: 4, paddingTop: 8, paddingBottom: 8, paddingLeft: 8, paddingRight: 8 }); head.fills = hex(DARK.header); fill(c, head);
-    head.appendChild(icon('FileCode', 14, hex(DARK.icon)));
-    const fn = await T('src/jobs/reconcile.ts', 'mono/sm', hex(DARK.text), { name: 'filename', textTruncation: 'ENDING', maxLines: 1 }); head.appendChild(fn); fn.layoutGrow = 1;
-    head.appendChild(await T(state === 'Collapsed' ? '+180' : '+2', 'label/sm', hex(DARK.running), { name: 'added' }));
-    head.appendChild(await T(state === 'Collapsed' ? '−60' : '−1', 'label/sm', hex(DARK.failed), { name: 'removed' }));
+    const c = colComp('State=' + state, 378, { strokeWeight: 1, cornerRadius: 10, clipsContent: true }); c.fills = P('bg/primary'); c.strokes = P('border');
+    const head = AL('HORIZONTAL', 'header', { counterAxisAlignItems: 'CENTER', itemSpacing: 4, paddingTop: 8, paddingBottom: 8, paddingLeft: 8, paddingRight: 8 }); head.fills = P('bg/card'); fill(c, head);
+    head.appendChild(icon('FileCode', 14, 'text/secondary'));
+    const fn = await T('src/jobs/reconcile.ts', 'mono/sm', 'text/primary', { name: 'filename', textTruncation: 'ENDING', maxLines: 1 }); head.appendChild(fn); fn.layoutGrow = 1;
+    head.appendChild(await T(state === 'Collapsed' ? '+180' : '+2', 'label/sm', 'status/running', { name: 'added' }));
+    head.appendChild(await T(state === 'Collapsed' ? '−60' : '−1', 'label/sm', 'status/failed', { name: 'removed' }));
     const cp = AL('HORIZONTAL', 'copy patch', { counterAxisAlignItems: 'CENTER', primaryAxisAlignItems: 'CENTER', minHeight: 44, paddingLeft: 8, paddingRight: 8 });
-    cp.appendChild(await T('Copy patch', 'body/xs', hex(DARK.secondary), { name: 'label' })); head.appendChild(cp);
+    cp.appendChild(await T('Copy patch', 'body/xs', 'text/secondary', { name: 'label' })); head.appendChild(cp);
     if (state === 'Collapsed') {
       const more = AL('HORIZONTAL', 'show all', { primaryAxisAlignItems: 'CENTER' }); pad(more, 'md', 'md'); fill(c, more);
       more.appendChild(await T('Show all 240 lines', 'body/sm', 'text/accent', { name: 'label' }));
     } else {
-      const hunk = AL('HORIZONTAL', 'hunk', { paddingTop: 2, paddingBottom: 2, paddingLeft: 8, paddingRight: 8 }); hunk.fills = hex(DARK.header); fill(c, hunk);
-      hunk.appendChild(await T('@@ -10,6 +10,8 @@', 'mono/xs', hex(DARK.hunk), { name: 'hunk' }));
-      const lines = [[' ', 'export async function reconcile(run: Run) {', null], ['-', '  const key = run.id', DARK.removed], ['+', '  const key = `${run.accountId}:${run.statementDate}`', DARK.added], ['+', '  if (await seen(key)) return', DARK.added], [' ', '  await post(run.rows)', null]];
+      const hunk = AL('HORIZONTAL', 'hunk', { paddingTop: 2, paddingBottom: 2, paddingLeft: 8, paddingRight: 8 }); hunk.fills = P('bg/card'); fill(c, hunk);
+      hunk.appendChild(await T('@@ -10,6 +10,8 @@', 'mono/xs', 'status/idle', { name: 'hunk' }));
+      const lines = [[' ', 'export async function reconcile(run: Run) {', null], ['-', '  const key = run.id', 'status/failed'], ['+', '  const key = `${run.accountId}:${run.statementDate}`', 'status/running'], ['+', '  if (await seen(key)) return', 'status/running'], [' ', '  await post(run.rows)', null]];
       for (const [pre, text, bg] of lines) {
-        const r = AL('HORIZONTAL', 'line', { paddingLeft: 4, paddingRight: 4 }); if (bg) r.fills = hex(bg); fill(c, r);
-        const p = await T(pre, 'mono/xs', hex(DARK.secondary), { name: 'prefix' }); p.textAutoResize = 'HEIGHT'; p.resize(12, p.height); r.appendChild(p);
-        r.appendChild(await T(text, 'mono/xs', hex(DARK.text), { name: 'content' }));
+        const r = AL('HORIZONTAL', 'line', { paddingLeft: 4, paddingRight: 4 }); if (bg) PA(r, 'fills', bg, 0.2); fill(c, r);
+        const p = await T(pre, 'mono/xs', 'text/secondary', { name: 'prefix' }); p.textAutoResize = 'HEIGHT'; p.resize(12, p.height); r.appendChild(p);
+        r.appendChild(await T(text, 'mono/xs', 'text/primary', { name: 'content' }));
       }
     }
     comps.push(c);
@@ -1374,10 +1374,10 @@ async function buildInfoModal() {
   single(c, sec, 'components/shared/InfoModal.tsx. <InfoModal title fields headerAction />. The first field is shown in its copied state.');
 }
 
-const Q = { bg: '#0d1117', top: '#21262d', x: '#8b949e', head: '#58a6ff', text: '#e6edf3', radio: '#484f58', desc: '#6e7681', warn: '#d29922' };
+const Q = { bg: 'bg/primary', top: 'bg/card', x: 'text/secondary', head: 'text/accent', text: 'text/primary', radio: 'text/secondary', desc: 'status/idle', warn: 'text/warning' };
 async function buildQuestionCard() {
   if (findComp('QuestionCard')) return;
-  const sec = newSection('QuestionCard', 'components/terminal/QuestionCard.tsx — hard-coded GitHub-dark literals, not theme tokens. #0d1117, 1px #21262d top, padding 8×12. Header 11/600 uppercase #58a6ff; detail mono 12/16 #8b949e; question 13/600 #e6edf3. Option: padding 8, radius 8, gap 10, 16px radio (1.5px #484f58; selected #58a6ff + 8px dot, row rgba(31,111,235,0.12)); label 13/18 #8b949e (selected #e6edf3/500); description 12/16 #6e7681. Cancel 13 #8b949e. Ghost = 55% with a note.');
+  const sec = newSection('QuestionCard', 'components/terminal/QuestionCard.tsx — theme tokens. bg/primary, 1px bg/card top, padding 8×12. Header 11/600 uppercase text/accent; detail mono 12/16 text/secondary; question 13/600 text/primary. Option: padding 8, radius 8, gap 10, 16px radio (1.5px text/secondary; selected text/accent + 8px dot, row text/accent 12%); label 13/18 text/secondary (selected text/primary/500); description 12/16 status/idle. Cancel 13 text/secondary. Ghost = 55% with a note.');
   const comps = [];
   const kinds = [
     ['Structured', 'Fallback', null, 'Add fallback to ConversationCache?', [['both (Recommended)', 'indicator and discriminator'], ['indicator only'], ['discriminator only'], ['Nothing.']], -1, false],
@@ -1386,35 +1386,35 @@ async function buildQuestionCard() {
     ['Ghost', 'Fallback', null, 'Add fallback to ConversationCache?', [['both (Recommended)', 'indicator and discriminator'], ['indicator only']], 0, false],
   ];
   for (const [kind, header, detail, question, options, sel, cancel] of kinds) {
-    const c = colComp('Kind=' + kind, 402, { strokeTopWeight: 1, strokeBottomWeight: 0, strokeLeftWeight: 0, strokeRightWeight: 0 }); pad(c, 'sm', 'md'); c.fills = hex(Q.bg); c.strokes = hex(Q.top);
-    const h = upper(await T(header, 'label/xs', hex(Q.head), { name: 'header' }), 0.5); fill(c, h); h.paddingBottom = 4;
+    const c = colComp('Kind=' + kind, 402, { strokeTopWeight: 1, strokeBottomWeight: 0, strokeLeftWeight: 0, strokeRightWeight: 0 }); pad(c, 'sm', 'md'); c.fills = P(Q.bg); c.strokes = P(Q.top);
+    const h = upper(await T(header, 'label/xs', Q.head, { name: 'header' }), 0.5); fill(c, h); h.paddingBottom = 4;
     const gap = n => { const s = spacer(); s.resize(1, n); fill(c, s); };
     gap(4);
-    if (detail) { wrapText(c, styled(await T(detail, 'mono/xs', hex(Q.x), Object.assign({ name: 'detail' }, lh(16))), null, 12)); gap(8); }
-    wrapText(c, await T(question, 'label/sm', hex(Q.text), Object.assign({ name: 'question' }, lh(18)))); gap(8);
+    if (detail) { wrapText(c, styled(await T(detail, 'mono/xs', Q.x, Object.assign({ name: 'detail' }, lh(16))), null, 12)); gap(8); }
+    wrapText(c, await T(question, 'label/sm', Q.text, Object.assign({ name: 'question' }, lh(18)))); gap(8);
     for (let i = 0; i < options.length; i++) {
       const [label, desc] = options[i]; const on = i === sel;
       const r = AL('HORIZONTAL', 'option', { itemSpacing: 10, cornerRadius: 8, paddingTop: 8, paddingBottom: 8, paddingLeft: 8, paddingRight: 8 }); fill(c, r);
-      if (on) r.fills = [{ type: 'SOLID', color: { r: 31 / 255, g: 111 / 255, b: 235 / 255 }, opacity: 0.12 }];
+      if (on) PA(r, 'fills', 'text/accent', 0.12);
       const radio = AL('HORIZONTAL', 'radio', { primaryAxisAlignItems: 'CENTER', counterAxisAlignItems: 'CENTER', strokeWeight: 1.5, cornerRadius: 8 });
-      radio.primaryAxisSizingMode = 'FIXED'; radio.counterAxisSizingMode = 'FIXED'; radio.resize(16, 16); radio.strokes = hex(on ? Q.head : Q.radio);
-      if (on) radio.appendChild(dot(8, hex(Q.head)));
+      radio.primaryAxisSizingMode = 'FIXED'; radio.counterAxisSizingMode = 'FIXED'; radio.resize(16, 16); radio.strokes = P(on ? Q.head : Q.radio);
+      if (on) radio.appendChild(dot(8, Q.head));
       r.appendChild(radio);
       const col = AL('VERTICAL', 'text', { itemSpacing: 2 }); r.appendChild(col); col.layoutGrow = 1;
-      const lt = await T(label, 'body/sm', hex(on ? Q.text : Q.x), Object.assign({ name: 'label' }, lh(18))); if (on) lt.fontName = { family: 'Inter', style: 'Medium' };
+      const lt = await T(label, 'body/sm', on ? Q.text : Q.x, Object.assign({ name: 'label' }, lh(18))); if (on) lt.fontName = { family: 'Inter', style: 'Medium' };
       wrapText(col, lt);
-      if (desc) wrapText(col, styled(await T(desc, 'body/xs', hex(Q.desc), Object.assign({ name: 'description' }, lh(16))), null, 12));
+      if (desc) wrapText(col, styled(await T(desc, 'body/xs', Q.desc, Object.assign({ name: 'description' }, lh(16))), null, 12));
       gap(4);
     }
-    if (kind === 'Ghost') { wrapText(c, styled(await T('Answer sent — waiting for the agent to move on.', 'body/xs', hex(Q.x), { name: 'ghost note' }), null, 12)); c.opacity = 0.55; }
+    if (kind === 'Ghost') { wrapText(c, styled(await T('Answer sent — waiting for the agent to move on.', 'body/xs', Q.x, { name: 'ghost note' }), null, 12)); c.opacity = 0.55; }
     if (cancel) {
       const cb = AL('HORIZONTAL', 'cancel', { primaryAxisAlignItems: 'CENTER', paddingTop: 8, paddingBottom: 8 }); fill(c, cb);
-      cb.appendChild(await T('Cancel', 'body/sm', hex(Q.x), { name: 'label' }));
-      const x = icon('X', 16, hex(Q.x)); c.appendChild(x); x.layoutPositioning = 'ABSOLUTE'; x.x = 402 - 12 - 20; x.y = 12;
+      cb.appendChild(await T('Cancel', 'body/sm', Q.x, { name: 'label' }));
+      const x = icon('X', 16, Q.x); c.appendChild(x); x.layoutPositioning = 'ABSOLUTE'; x.x = 402 - 12 - 20; x.y = 12;
     }
     comps.push(c);
   }
-  simpleSet(comps, sec, 'QuestionCard', 900, 'components/terminal/QuestionCard.tsx. <QuestionCard question onAnswer onCancel ghost />. Unsupported prompts add a #d29922 note: "This prompt needs an answer this app can\'t send yet — answer it in the terminal."');
+  simpleSet(comps, sec, 'QuestionCard', 900, 'components/terminal/QuestionCard.tsx. <QuestionCard question onAnswer onCancel ghost />. Unsupported prompts add a text/warning note: "This prompt needs an answer this app can\'t send yet — answer it in the terminal."');
 }
 
 async function quickChip(name, kind) {
@@ -1528,12 +1528,12 @@ async function buildShelf() {
 
 async function buildSmallBanners() {
   if (findComp('FirstShowBanner')) return;
-  const sec = newSection('Small banners', 'tour/FirstShowBanner (hard-coded blues: rgba(59,130,246,0.10) fill, 0.25 border, radius 8, text 12.5/18 #94aac7, "Got it" Menlo 11.5/600 #3b82f6), diagnostics/AnonymousDiagnosticsConsentBanner (a Card: Info 16 accent, title 13/600, description 11/16, "Learn more" 11/600 accent, switch), SweepBar (4px #79c0ff line with an 80% glow, grows over 2.5 s after 3 s). browse/BrowseSlowBanner is a Banner instance: "That\'s a heavy file tree…" / "Didn\'t think it\'d be this big. Give us just a moment." / Cancel (destructive), warning accent.');
+  const sec = newSection('Small banners', 'tour/FirstShowBanner (text/accent 10% fill, 25% border, radius 8, text 12.5/18 text/secondary, "Got it" Menlo 11.5/600 text/accent), diagnostics/AnonymousDiagnosticsConsentBanner (a Card: Info 16 accent, title 13/600, description 11/16, "Learn more" 11/600 accent, switch), SweepBar (4px #79c0ff line with an 80% glow, grows over 2.5 s after 3 s). browse/BrowseSlowBanner is a Banner instance: "That\'s a heavy file tree…" / "Didn\'t think it\'d be this big. Give us just a moment." / Cancel (destructive), warning accent.');
   const fb = rowComp('FirstShowBanner', 378, { itemSpacing: 10, strokeWeight: 1, cornerRadius: 8, paddingTop: 9, paddingBottom: 9 });
   sp(fb, 'paddingLeft', 'md'); sp(fb, 'paddingRight', 'md');
-  fb.fills = [{ type: 'SOLID', color: { r: 59 / 255, g: 130 / 255, b: 246 / 255 }, opacity: 0.1 }]; fb.strokes = [{ type: 'SOLID', color: { r: 59 / 255, g: 130 / 255, b: 246 / 255 }, opacity: 0.25 }];
-  const ft = styled(await T('Tap a session to open its live terminal.', 'body/xs', hex('#94aac7'), Object.assign({ name: 'text' }, lh(18))), null, 12.5); fb.appendChild(ft); ft.layoutGrow = 1;
-  const got = styled(await T('Got it', 'mono/xs', hex('#3b82f6'), { name: 'dismiss' }), null, 11.5); fb.appendChild(got);
+  PA(fb, 'fills', 'text/accent', 0.1); PA(fb, 'strokes', 'text/accent', 0.25);
+  const ft = styled(await T('Tap a session to open its live terminal.', 'body/xs', 'text/secondary', Object.assign({ name: 'text' }, lh(18))), null, 12.5); fb.appendChild(ft); ft.layoutGrow = 1;
+  const got = styled(await T('Got it', 'mono/xs', 'text/accent', { name: 'dismiss' }), null, 11.5); fb.appendChild(got);
   fb.description = 'components/tour/FirstShowBanner.tsx. <FirstShowBanner text onDismiss />. "Got it" is hard-coded, not in locales.';
   sec.appendChild(fb); fb.x = 40; fb.y = 120;
 
@@ -2681,28 +2681,28 @@ async function buildSlashCommandArgModal() {
 
 async function buildTourOverlay() {
   if (findComp('TourOverlay')) return;
-  const sec = newSection('TourOverlay', 'components/tour/TourOverlay.tsx — hard-coded literals. Four rgba(0,0,0,0.72) strips around the target + 8 (square hole). Tooltip left/right 16, 12 below the hole, flips above when there is no room: #161f2e, 1px #2a3650, radius 12, padding 14. Step Menlo 10/600 +0.5 #8b949e; body 14/21 #e6edf3; "Skip tour" Menlo 11/500 #8b949e; "Got it →" Menlo 12/600 white on #3b82f6, radius 6, 6×12.');
+  const sec = newSection('TourOverlay', 'components/tour/TourOverlay.tsx — theme tokens, except the scrim. Four rgba(0,0,0,0.72) strips around the target + 8 (square hole), black in every theme. Tooltip left/right 16, 12 below the hole, flips above when there is no room: bg/secondary, 1px border, radius 12, padding 14. Step Menlo 10/600 +0.5 text/secondary; body 14/21 text/primary; "Skip tour" Menlo 11/500 text/secondary; "Got it →" Menlo 12/600 text/onAccent on text/accent, radius 6, 6×12.');
   const comps = [];
   for (const place of ['Below', 'Above']) {
-    const c = figma.createComponent(); c.name = 'Placement=' + place; c.resize(402, 520); c.fills = hex('#0d1117'); c.clipsContent = true;
+    const c = figma.createComponent(); c.name = 'Placement=' + place; c.resize(402, 520); c.fills = P('bg/primary'); c.clipsContent = true;
     const ty = place === 'Below' ? 120 : 380;
-    const tgt = bar('target', 370, 56, hex('#21262d'), 10); c.appendChild(tgt); tgt.x = 16; tgt.y = ty;
+    const tgt = bar('target', 370, 56, P('bg/card'), 10); c.appendChild(tgt); tgt.x = 16; tgt.y = ty;
     const hy = ty - 8, hh = 72;
     for (const [n, x, y, w, h] of [['top', 0, 0, 402, hy], ['bottom', 0, hy + hh, 402, 520 - hy - hh], ['left', 0, hy, 8, hh], ['right', 394, hy, 8, hh]]) {
       const r = bar('scrim ' + n, w, h, [{ type: 'SOLID', color: { r: 0, g: 0, b: 0 }, opacity: 0.72 }], 0); c.appendChild(r); r.x = x; r.y = y;
     }
-    const card = AL('VERTICAL', 'tooltip', { cornerRadius: 12, strokeWeight: 1, itemSpacing: 6, paddingTop: 14, paddingBottom: 14, paddingLeft: 14, paddingRight: 14 }); card.fills = hex('#161f2e'); card.strokes = hex('#2a3650'); c.appendChild(card);
+    const card = AL('VERTICAL', 'tooltip', { cornerRadius: 12, strokeWeight: 1, itemSpacing: 6, paddingTop: 14, paddingBottom: 14, paddingLeft: 14, paddingRight: 14 }); card.fills = P('bg/secondary'); card.strokes = P('border'); c.appendChild(card);
     card.counterAxisSizingMode = 'FIXED'; card.resize(370, 40); card.primaryAxisSizingMode = 'AUTO';
-    if (place === 'Below') card.appendChild(await monoBold(upper(await T('Step 2 of 5', 'mono/xs', hex('#8b949e'), { name: 'step', fontSize: 10 }), 0.5)));
-    const body = rawText('Tap here to start a new session on any paired machine.', 14, 'Regular', hex('#e6edf3')); body.name = 'body'; body.lineHeight = { unit: 'PIXELS', value: 21 }; wrapText(card, body);
+    if (place === 'Below') card.appendChild(await monoBold(upper(await T('Step 2 of 5', 'mono/xs', 'text/secondary', { name: 'step', fontSize: 10 }), 0.5)));
+    const body = rawText('Tap here to start a new session on any paired machine.', 14, 'Regular', P('text/primary')); body.name = 'body'; body.lineHeight = { unit: 'PIXELS', value: 21 }; wrapText(card, body);
     const acts = AL('HORIZONTAL', 'actions', { primaryAxisAlignItems: 'SPACE_BETWEEN', counterAxisAlignItems: 'CENTER', paddingTop: 6 }); fill(card, acts);
-    acts.appendChild(await T('Skip tour', 'mono/xs', hex('#8b949e'), { name: 'skip' }));
-    const btn = AL('HORIZONTAL', 'got it', { cornerRadius: 6, paddingTop: 6, paddingBottom: 6, paddingLeft: 12, paddingRight: 12 }); btn.fills = hex('#3b82f6'); acts.appendChild(btn);
-    btn.appendChild(await monoBold(await T('Got it →', 'mono/xs', WHITE, { name: 'label', fontSize: 12 })));
+    acts.appendChild(await T('Skip tour', 'mono/xs', 'text/secondary', { name: 'skip' }));
+    const btn = AL('HORIZONTAL', 'got it', { cornerRadius: 6, paddingTop: 6, paddingBottom: 6, paddingLeft: 12, paddingRight: 12 }); btn.fills = P('text/accent'); acts.appendChild(btn);
+    btn.appendChild(await monoBold(await T('Got it →', 'mono/xs', 'text/onAccent', { name: 'label', fontSize: 12 })));
     card.x = 16; card.y = place === 'Below' ? hy + hh + 12 : hy - 12 - card.height;
     comps.push(c);
   }
-  simpleSet(comps, sec, 'TourOverlay', 900, 'components/tour/TourOverlay.tsx. <TourOverlay step target onNext onSkip />. Fixed dark colors in every theme; "Skip tour" and "Got it →" are not translated yet.');
+  simpleSet(comps, sec, 'TourOverlay', 900, 'components/tour/TourOverlay.tsx. <TourOverlay step target onNext onSkip />. Follows the theme except the black scrim; "Skip tour" and "Got it →" are not translated yet.');
 }
 
 async function buildConversationSearchView() {
@@ -2745,28 +2745,28 @@ async function buildTranscriptRow() {
 const TERM = [['❯ fix the flaky auth test', true], ['● Reading tests/auth.test.ts…'], ['  ⎿  Read 142 lines'], ['● Update(src/auth/session.ts)'], ['  ⎿  Updated with 3 additions and 1 removal'], ['● Bash(npm test -- auth)'], ['  ⎿  PASS tests/auth.test.ts (12 tests)'], ['✻ Done — the race was in token refresh.']];
 async function termPill(parent, label) {
   const p = AL('HORIZONTAL', label, { counterAxisAlignItems: 'CENTER', minHeight: 44, cornerRadius: 20, strokeWeight: 1, paddingTop: 6, paddingBottom: 6, paddingLeft: 14, paddingRight: 14 });
-  p.fills = hex('#1f6feb', 0.18); p.strokes = hex('#58a6ff', 0.25); parent.appendChild(p); p.layoutPositioning = 'ABSOLUTE';
-  p.appendChild(await T(label, 'label/xs-medium', hex('#ffffff', 0.7), { name: 'label', fontSize: 12 }));
+  PA(p, 'fills', 'text/accent', 0.18); PA(p, 'strokes', 'text/accent', 0.25); parent.appendChild(p); p.layoutPositioning = 'ABSOLUTE';
+  p.appendChild(await T(label, 'label/xs-medium', 'text/primary', { name: 'label', fontSize: 12 }));
   return p;
 }
 async function buildTerminalOutput() {
   if (findComp('TerminalOutput')) return;
-  const sec = newSection('TerminalOutput', 'components/terminal/TerminalOutput.tsx — hard-coded literals. #0d1117, radius 12, 1px #21262d, list padding 8×4. Lines 1×8, mono 12/18 #e6edf3; typed lines (❯ › >) #58a6ff 600. Resumed notice: #21262d, 1px #30363d, radius 8, 10×12, 12/16 #8b949e with #58a6ff/500 links. Jump pills "↑ Top" / "↓ Bottom" 12 from the edges: rgba(31,111,235,0.18), 1px rgba(88,166,255,0.25), radius 20, 6×14, min 44, 12/500 white 70%. QuestionCard renders below when a question is active.');
+  const sec = newSection('TerminalOutput', 'components/terminal/TerminalOutput.tsx — theme tokens. bg/primary, radius 12, 1px bg/card, list padding 8×4. Lines 1×8, mono 12/18 text/primary; typed lines (❯ › >) text/accent 600. Resumed notice: bg/card, 1px border, radius 8, 10×12, 12/16 text/secondary with text/accent/500 links. Jump pills "↑ Top" / "↓ Bottom" 12 from the edges: text/accent 18%, 1px text/accent 25%, radius 20, 6×14, min 44, 12/500 text/primary. QuestionCard renders below when a question is active.');
   const comps = [];
   for (const state of ['Stream', 'ScrolledUp', 'Resumed']) {
-    const c = colComp('State=' + state, 402, { cornerRadius: 12, strokeWeight: 1, clipsContent: true }); c.fills = hex('#0d1117'); c.strokes = hex('#21262d');
+    const c = colComp('State=' + state, 402, { cornerRadius: 12, strokeWeight: 1, clipsContent: true }); c.fills = P('bg/primary'); c.strokes = P('bg/card');
     const list = holder(c, 'lines', { paddingTop: 8, paddingBottom: 8, paddingLeft: 4, paddingRight: 4 });
     if (state === 'Resumed') {
-      const n = AL('VERTICAL', 'resumed notice', { itemSpacing: 4, cornerRadius: 8, strokeWeight: 1, paddingTop: 10, paddingBottom: 10, paddingLeft: 12, paddingRight: 12 }); n.fills = hex('#21262d'); n.strokes = hex('#30363d');
+      const n = AL('VERTICAL', 'resumed notice', { itemSpacing: 4, cornerRadius: 8, strokeWeight: 1, paddingTop: 10, paddingBottom: 10, paddingLeft: 12, paddingRight: 12 }); n.fills = P('bg/card'); n.strokes = P('border');
       fill(holder(list, 'notice wrap', { paddingLeft: 4, paddingRight: 4, paddingBottom: 8 }), n);
-      const l1 = rawText('Earlier output isn\'t available for a resumed session.', 12, 'Regular', hex('#8b949e')); l1.lineHeight = { unit: 'PIXELS', value: 16 }; wrapText(n, l1);
+      const l1 = rawText('Earlier output isn\'t available for a resumed session.', 12, 'Regular', P('text/secondary')); l1.lineHeight = { unit: 'PIXELS', value: 16 }; wrapText(n, l1);
       const s = 'View or search in the conversation history →';
-      const l2 = rawText(s, 12, 'Regular', hex('#8b949e')); l2.lineHeight = { unit: 'PIXELS', value: 16 }; wrapText(n, l2);
-      for (const w of ['View', 'search', 'the conversation history →']) { const i = s.indexOf(w); l2.setRangeFills(i, i + w.length, hex('#58a6ff')); l2.setRangeFontName(i, i + w.length, { family: 'Inter', style: 'Medium' }); }
+      const l2 = rawText(s, 12, 'Regular', P('text/secondary')); l2.lineHeight = { unit: 'PIXELS', value: 16 }; wrapText(n, l2);
+      for (const w of ['View', 'search', 'the conversation history →']) { const i = s.indexOf(w); l2.setRangeFills(i, i + w.length, P('text/accent')); l2.setRangeFontName(i, i + w.length, { family: 'Inter', style: 'Medium' }); }
     }
     for (const [text, user] of state === 'ScrolledUp' ? TERM.concat(TERM) : TERM) {
       const r = holder(list, 'line', { paddingTop: 1, paddingBottom: 1, paddingLeft: 8, paddingRight: 8, cornerRadius: 3 });
-      const t = await T(text, 'mono/xs', hex(user ? '#58a6ff' : '#e6edf3'), Object.assign({ name: 'text', fontSize: 12 }, lh(18))); wrapText(r, t);
+      const t = await T(text, 'mono/xs', user ? 'text/accent' : 'text/primary', Object.assign({ name: 'text', fontSize: 12 }, lh(18))); wrapText(r, t);
       if (user) await monoBold(t);
     }
     if (state === 'Resumed') fill(c, inst('QuestionCard', 'Kind=Permission'));
@@ -2776,7 +2776,7 @@ async function buildTerminalOutput() {
     }
     comps.push(c);
   }
-  simpleSet(comps, sec, 'TerminalOutput', 1400, 'components/terminal/TerminalOutput.tsx. <TerminalOutput lines question onAnswer resumed />. Fixed dark colors in every theme; lines are sample output.');
+  simpleSet(comps, sec, 'TerminalOutput', 1400, 'components/terminal/TerminalOutput.tsx. <TerminalOutput lines question onAnswer resumed />. Follows the theme; lines are sample output.');
 }
 
 async function errorButton(parent, label, fills, stroke) {
@@ -3130,12 +3130,12 @@ async function buildLeaveNotice() {
   const sec = newSection('LeaveNotice', 'components/sessions/LeaveNotice.tsx — centered modal card over the shared 72% scrim. Card: bg-card, 1px border, radius lg, padding xl, gap lg, max width 420. Header pill uses LiveDot and working/waiting tone; close X at 20. Copy has title 17/600, two 13/20 messages, skip checkbox row, and five 4px countdown segments.');
   const comps = [];
   for (const [state, waiting, checked] of [['State=Working', false, false], ['State=Waiting', true, false], ['State=WaitingChecked', true, true]]) {
-    const c = comp(state, 'VERTICAL', { counterAxisAlignItems: 'STRETCH', cornerRadius: 12, strokeWeight: 1 });
+    const c = comp(state, 'VERTICAL', { counterAxisAlignItems: 'MIN', cornerRadius: 12, strokeWeight: 1 });
     c.counterAxisSizingMode = 'FIXED'; c.resize(420, 100); c.primaryAxisSizingMode = 'AUTO';
     c.fills = P('bg/card'); c.strokes = P('border'); pad(c, 'xl', 'xl'); sp(c, 'itemSpacing', 'lg');
     const top = AL('HORIZONTAL', 'top', { primaryAxisAlignItems: 'SPACE_BETWEEN', counterAxisAlignItems: 'CENTER' }); fill(c, top);
     const pill = AL('HORIZONTAL', 'status pill', { counterAxisAlignItems: 'CENTER', itemSpacing: 6, cornerRadius: 999 });
-    pill.fills = P(waiting ? 'status/waiting' : 'status/running', 0.12); pad(pill, 'xs', 'sm');
+    PA(pill, 'fills', waiting ? 'status/waiting' : 'status/running', 0.12); pad(pill, 'xs', 'sm');
     pill.appendChild(inst('LiveDot', 'Tone=' + (waiting ? 'Waiting' : 'Running')));
     pill.appendChild(await T(waiting ? 'NEEDS YOU' : 'WORKING', 'label/xs', waiting ? 'status/waiting' : 'status/running', { letterSpacing: { unit: 'PERCENT', value: 9 } }));
     top.appendChild(pill); top.appendChild(icon('X-bold', 20, 'text/secondary'));
@@ -3143,10 +3143,10 @@ async function buildLeaveNotice() {
     wrapText(copy, await T(waiting ? 'Leave while the agent is waiting?' : 'Leave while the agent is working?', 'label/lg', 'text/primary'));
     wrapText(copy, await T('The session will keep running on ' + (waiting ? 'your computer' : 'the server') + '.', 'body/sm', 'text/primary', lh(20)));
     wrapText(copy, await T('Hold anywhere to pause the countdown. Tap × to leave now.', 'body/sm', 'text/primary', lh(20)));
-    const skip = AL('HORIZONTAL', 'skip row', { counterAxisAlignItems: 'CENTER', itemSpacing: 'sm', minHeight: 44 }); fill(c, skip);
+    const skip = AL('HORIZONTAL', 'skip row', { counterAxisAlignItems: 'CENTER', minHeight: 44 }); sp(skip, 'itemSpacing', 'sm'); fill(c, skip);
     skip.appendChild(icon(checked ? 'CheckSquare-fill' : 'Square', 22, checked ? 'text/accent' : 'text/secondary'));
     skip.appendChild(await T('Skip this warning in the future', 'body/sm', 'text/primary'));
-    const segments = AL('HORIZONTAL', 'segments', { itemSpacing: 'xs' }); fill(c, segments);
+    const segments = AL('HORIZONTAL', 'segments', {}); sp(segments, 'itemSpacing', 'xs'); fill(c, segments);
     for (let i = 0; i < 5; i++) {
       const s = AL('HORIZONTAL', 'segment', { cornerRadius: 999, clipsContent: true }); s.counterAxisSizingMode = 'FIXED'; s.resize(68, 4); s.fills = P('border');
       if (i < (checked ? 2 : 4)) { const f = figma.createRectangle(); f.name = 'fill'; f.resize(68, 4); f.fills = P('text/accent'); s.appendChild(f); }
@@ -3162,18 +3162,19 @@ async function buildSessionActionSheet() {
   const sec = newSection('SessionActionSheet', 'components/sessions/SessionActionSheet.tsx — bottom sheet over a 50% scrim. Sheet bg-card, top radius lg, 1px border, 8 top / 24 bottom padding. Grabber 36×4. Header has a two-line title/meta block and a hairline divider. Rows are min 48, 16 horizontal padding, 8 gap, 20px icon, label and optional hint; destructive labels use status.failed.');
   const comps = [];
   for (const kind of ['Kind=Actions', 'Kind=WithEndSection']) {
-    const c = comp(kind, 'VERTICAL', { counterAxisAlignItems: 'STRETCH', cornerRadius: 12, strokeWeight: 1 });
+    const c = comp(kind, 'VERTICAL', { counterAxisAlignItems: 'MIN', cornerRadius: 12, strokeWeight: 1 });
     c.counterAxisSizingMode = 'FIXED'; c.resize(420, 100); c.primaryAxisSizingMode = 'AUTO'; c.fills = P('bg/card'); c.strokes = P('border');
     c.paddingLeft = c.paddingRight = 0; c.paddingTop = 8; c.paddingBottom = 24;
-    const grab = figma.createRectangle(); grab.name = 'grabber'; grab.resize(36, 4); grab.cornerRadius = 2; grab.fills = P('border'); c.appendChild(grab); grab.layoutAlign = 'INHERIT';
+    sp(c, 'itemSpacing', 'sm'); const grabRow = AL('HORIZONTAL', 'grabber row', { primaryAxisAlignItems: 'CENTER' }); fill(c, grabRow);
+    const grab = figma.createRectangle(); grab.name = 'grabber'; grab.resize(36, 4); grab.cornerRadius = 2; grab.fills = P('border'); grabRow.appendChild(grab);
     const head = AL('VERTICAL', 'header', { itemSpacing: 2, strokeBottomWeight: 1 }); head.paddingLeft = head.paddingRight = 16; head.paddingBottom = 12; head.strokes = P('border'); fill(c, head);
     wrapText(head, await T('Claude · Working', 'label/base', 'text/primary'));
     wrapText(head, await T('Agent · status · server', 'body/xs', 'text/secondary'));
-    if (kind === 'Kind=WithEndSection') { c.appendChild(await T('END SESSION', 'label/xs', 'text/secondary', { letterSpacing: { unit: 'PERCENT', value: 6 } })); }
+    if (kind === 'Kind=WithEndSection') { const lbl = AL('HORIZONTAL', 'section label'); lbl.paddingLeft = lbl.paddingRight = 16; lbl.paddingTop = 8; fill(c, lbl); lbl.appendChild(await T('END SESSION', 'label/xs', 'text/secondary', { letterSpacing: { unit: 'PERCENT', value: 6 } })); }
     for (const [label, hint, iconName, destructive] of kind === 'Kind=WithEndSection'
       ? [['Take over session', 'Stop the other device first', 'Eye', false], ['End session', 'Terminate the agent run', 'Warning', true]]
       : [['Resume conversation', 'Continue where you left off', 'ArrowRight', false], ['Share session', null, 'ShareNetwork', false]]) {
-      const row = AL('HORIZONTAL', 'item', { counterAxisAlignItems: 'CENTER', itemSpacing: 'md', minHeight: 48 }); pad(row, 'sm', 'lg'); fill(c, row);
+      const row = AL('HORIZONTAL', 'item', { counterAxisAlignItems: 'CENTER', minHeight: 48 }); sp(row, 'itemSpacing', 'md'); pad(row, 'sm', 'lg'); fill(c, row);
       row.appendChild(icon(iconName, 20, destructive ? 'status/failed' : 'text/secondary'));
       const copy = AL('VERTICAL', 'item copy', { itemSpacing: 1 }); fill(row, copy);
       wrapText(copy, await T(label, 'body/base', destructive ? 'status/failed' : 'text/primary'));
@@ -3197,7 +3198,7 @@ async function buildEndSessionStatus() {
   }
   for (const force of [true, false]) {
     const c = comp('State=StillRunning' + (force ? 'WithForce' : 'NoForce'), 'HORIZONTAL', { counterAxisAlignItems: 'CENTER', cornerRadius: 6, strokeWeight: 1 });
-    pad(c, 'xs', 'sm'); sp(c, 'itemSpacing', 'sm'); c.fills = P('status/waiting', 0.08); c.strokes = P('text/warning');
+    pad(c, 'xs', 'sm'); sp(c, 'itemSpacing', 'sm'); PA(c, 'fills', 'status/waiting', 0.08); c.strokes = P('text/warning');
     c.appendChild(icon('Warning', 16, 'text/warning')); const t = await T('Still running', 'body/xs', 'text/primary'); t.layoutGrow = 1; c.appendChild(t);
     if (force) c.appendChild(await button('force', 'Force', 'label/xs', 'text/onAccent', { fill: ['status/failed'], radius: 6 }));
     comps.push(c);
@@ -3210,15 +3211,15 @@ async function buildEndSessionDialogs() {
   const sec = newSection('EndSessionDialogs', 'components/sessions/EndSessionDialogs.tsx — two CriticalDialog wrappers. Delete adds a success ClockCounterClockwise keeps-history callout and a no-undo note; watchers uses the shared warning dialog with Cancel and When done actions.');
   const comps = [];
   {
-    const c = comp('Dialog=Delete', 'VERTICAL', { counterAxisAlignItems: 'STRETCH' });
-    const d = inst('CriticalDialog', 'Kind=TwoActions'); fill(c, d); setInstanceText(d, 'title', 'Delete this session?'); setInstanceText(d, 'message', 'The session history will remain available on your server.');
-    const keeps = AL('HORIZONTAL', 'keeps history', { counterAxisAlignItems: 'MIN', itemSpacing: 'sm', cornerRadius: 8, strokeWeight: 1 }); pad(keeps, 'md', 'md'); keeps.fills = P('bg/secondary'); keeps.strokes = P('border');
-    keeps.appendChild(icon('ClockCounterClockwise', 18, 'status/success')); const copy = AL('VERTICAL', 'copy', { itemSpacing: 2 }); fill(keeps, copy); wrapText(copy, await T('History is kept', 'body/sm', 'text/primary')); wrapText(copy, await T('You can still find this conversation later.', 'body/sm', 'text/secondary', lh(19))); c.insertChild(1, keeps);
+    const c = comp('Dialog=Delete', 'VERTICAL', { counterAxisAlignItems: 'MIN' });
+    const d = inst('CriticalDialog', 'Kind=TwoActions'); c.counterAxisSizingMode = 'FIXED'; c.resize(d.width, 100); c.primaryAxisSizingMode = 'AUTO'; sp(c, 'itemSpacing', 'sm'); fill(c, d); setInstanceText(d, 'title', 'Delete this session?'); setInstanceText(d, 'message', 'The session history will remain available on your server.');
+    const keeps = AL('HORIZONTAL', 'keeps history', { counterAxisAlignItems: 'MIN', cornerRadius: 8, strokeWeight: 1 }); sp(keeps, 'itemSpacing', 'sm'); pad(keeps, 'md', 'md'); keeps.fills = P('bg/secondary'); keeps.strokes = P('border');
+    keeps.appendChild(icon('ClockCounterClockwise', 18, 'text/success')); const copy = AL('VERTICAL', 'copy', { itemSpacing: 2 }); fill(keeps, copy); wrapText(copy, await T('History is kept', 'body/sm', 'text/primary')); wrapText(copy, await T('You can still find this conversation later.', 'body/sm', 'text/secondary', lh(19))); c.insertChild(1, keeps); keeps.layoutSizingHorizontal = 'FILL';
     c.appendChild(await T('This cannot be undone.', 'body/xs', 'text/secondary')); comps.push(c);
   }
   {
-    const c = comp('Dialog=Watchers', 'VERTICAL', { counterAxisAlignItems: 'STRETCH' });
-    const d = inst('CriticalDialog', 'Kind=ThreeActions'); fill(c, d); setInstanceText(d, 'title', 'Other devices are watching'); setInstanceText(d, 'message', 'Ending here will ask the other devices to stop watching this session.'); comps.push(c);
+    const c = comp('Dialog=Watchers', 'VERTICAL', { counterAxisAlignItems: 'MIN' });
+    const d = inst('CriticalDialog', 'Kind=ThreeActions'); c.counterAxisSizingMode = 'FIXED'; c.resize(d.width, 100); c.primaryAxisSizingMode = 'AUTO'; sp(c, 'itemSpacing', 'sm'); fill(c, d); setInstanceText(d, 'title', 'Other devices are watching'); setInstanceText(d, 'message', 'Ending here will ask the other devices to stop watching this session.'); comps.push(c);
   }
   simpleSet(comps, sec, 'EndSessionDialogs', 1500, 'components/sessions/EndSessionDialogs.tsx. Dialog=Delete|Watchers; wraps the shared CriticalDialog component.');
 }
@@ -3226,8 +3227,8 @@ async function buildEndSessionDialogs() {
 async function buildSlowQueryBanner() {
   if (findComp('SlowQueryBanner')) return;
   const sec = newSection('SlowQueryBanner', 'components/SlowQueryBanner.tsx — no direct JSX; useAlertSync publishes this sessions slow-query AlertSpec to AlertHost. The representative rendered state is a warning StatusRow with no close button and a persistent timeout.');
-  const c = comp('State=SlowSessions', 'VERTICAL', { counterAxisAlignItems: 'STRETCH', cornerRadius: 10, strokeWeight: 1 }); c.counterAxisSizingMode = 'FIXED'; c.resize(420, 100); c.fills = P('bg/primary'); c.strokes = P('status/waiting'); pad(c, 'md', 'md'); sp(c, 'itemSpacing', 'sm');
-  const h = AL('HORIZONTAL', 'header', { counterAxisAlignItems: 'CENTER', itemSpacing: 'sm' }); fill(c, h); h.appendChild(icon('Warning', 16, 'status/waiting')); h.appendChild(await T('Loading is taking longer than usual', 'label/base', 'text/primary'));
+  const c = comp('SlowQueryBanner', 'VERTICAL', { counterAxisAlignItems: 'MIN', cornerRadius: 10, strokeWeight: 1 }); c.counterAxisSizingMode = 'FIXED'; c.resize(420, 100); c.fills = P('bg/primary'); c.strokes = P('status/waiting'); pad(c, 'md', 'md'); sp(c, 'itemSpacing', 'sm');
+  const h = AL('HORIZONTAL', 'header', { counterAxisAlignItems: 'CENTER' }); sp(h, 'itemSpacing', 'sm'); fill(c, h); h.appendChild(icon('Warning', 16, 'status/waiting')); h.appendChild(await T('Loading is taking longer than usual', 'label/base', 'text/primary'));
   wrapText(c, await T('Sessions are still loading. They will appear when the server responds.', 'body/sm', 'text/secondary', lh(18)));
   single(c, sec, 'components/SlowQueryBanner.tsx. State=SlowSessions; the visual is emitted by AlertHost through useAlertSync.');
 }
@@ -3351,12 +3352,202 @@ async function buildScreens(screensPage, visualQaPage) {
     setInstanceText(off, 'label', 'Studio');
     setInstanceText(off, 'url', 'https://studio-linux.tail:7071');
   }
+  await buildRouteScreens(screensPage);
   const ref = visualQaPage.children.find(n => n.name === 'Reference screenshots');
   if (!ref) {
     const note = rawText('Reference screenshots below: e2e/visual/theme-gallery/*.png at 1/3 scale. Row 1 = Now, row 2 = Projects; one column per theme.', 14, 'Regular', hex('#888888'));
     note.name = 'Reference screenshots'; note.x = 0; note.y = 920; note.resize(1360, note.height); note.textAutoResize = 'HEIGHT';
     visualQaPage.appendChild(note);
   }
+}
+
+// ---------- route screens (#1166): instances where a component exists, plain layout only for route-local JSX ----------
+async function routeScreen(page, name, x, build) {
+  if (page.children.some(c => c.name === name)) return;
+  // A job that times out mid-build leaves a half frame; the suffix keeps it from passing as finished on the next run.
+  for (const stale of page.children.filter(c => c.name === name + ' (building)')) stale.remove();
+  const f = screenFrame(name + ' (building)', x);
+  f.appendChild(await statusBar());
+  await build(f);
+  f.name = name;
+}
+function navHeader(f, title, kind) { const h = variant('ScreenHeader', 'Kind=' + (kind || 'Title')); fill(f, h); setInstanceText(h, 'title', title); return h; }
+function scrollBody(f) { const c = AL('VERTICAL', 'body'); pad(c, 'md', 'lg'); sp(c, 'itemSpacing', 'md'); fill(f, c); c.layoutSizingVertical = 'FILL'; return c; }
+function footer(f) { const ft = AL('VERTICAL', 'footer'); pad(ft, 'md', 'lg'); ft.paddingBottom = 34; sp(ft, 'itemSpacing', 'sm'); fill(f, ft); return ft; }
+function hrow(name, gap) { const r = AL('HORIZONTAL', name, { counterAxisAlignItems: 'CENTER' }); sp(r, 'itemSpacing', gap || 'sm'); return r; }
+function cardBox(parent, name, tone) {
+  const k = AL('VERTICAL', name, { strokeWeight: 1 }); rad(k, 'md'); pad(k, 'md', 'md'); sp(k, 'itemSpacing', 'sm'); fill(parent, k);
+  if (tone) { PA(k, 'fills', tone, 0.1); PA(k, 'strokes', tone, 0.4); } else { k.fills = P('bg/secondary'); k.strokes = P('border'); }
+  return k;
+}
+async function para(parent, chars, color, style) { return wrapText(parent, await T(chars, style || 'body/sm', color || 'text/secondary', lh(19))); }
+async function pageHeading(c, ic, title, sub) {
+  const h = hrow('heading'); fill(c, h);
+  if (ic) h.appendChild(icon(ic, 22, 'text/accent'));
+  h.appendChild(await T(title, 'label/xl', 'text/primary', { name: 'title' }));
+  if (sub) await para(c, sub);
+}
+async function iconLine(parent, ic, label, color) { const r = hrow(label); fill(parent, r); r.appendChild(icon(ic, 16, color)); r.appendChild(await T(label, 'label/sm', 'text/primary')); return r; }
+async function navRow(parent, ic, label, sub) {
+  const r = hrow(label, 'md'); r.minHeight = 44; fill(parent, r);
+  if (ic) r.appendChild(icon(ic, 20, 'text/secondary'));
+  const col = AL('VERTICAL', 'text'); r.appendChild(col); col.layoutGrow = 1;
+  fill(col, await T(label, 'body/base', 'text/primary', { name: 'label' }));
+  if (sub) fill(col, await T(sub, 'mono/xs', 'text/secondary', { name: 'path' }));
+  r.appendChild(icon('CaretRight', 16, 'text/secondary'));
+  return r;
+}
+async function kv(parent, k, v) { const r = hrow(k); fill(parent, r); const a = await T(k, 'body/sm', 'text/secondary'); r.appendChild(a); a.textAutoResize = 'HEIGHT'; a.resize(110, a.height); r.appendChild(await T(v, 'body/sm', 'text/primary')); }
+async function primaryBtn(parent, label, ic) { const b = await button(label, label, 'label/base', 'text/onAccent', { fill: ['text/accent', 1], radius: 10 }); if (ic) b.insertChild(0, icon(ic, 16, 'text/onAccent')); fill(parent, b); return b; }
+async function outlineBtn(parent, label, color) { const b = await button(label, label, 'label/base', color || 'text/primary', { stroke: [color || 'border', 1], radius: 10 }); fill(parent, b); return b; }
+async function chip(label) { return button(label, label, 'label/xs', 'text/secondary', { stroke: ['border', 1], radius: 999, minHeight: 22, ph: 8 }); }
+async function serverChips(c) { const r = hrow('servers'); fill(c, r); r.appendChild(inst('ServerChip')); const b = inst('ServerChip'); r.appendChild(b); setInstanceText(b, 'label', 'Studio'); }
+
+async function buildRouteScreens(page) {
+  const X = i => 1440 + i * 480;
+  await routeScreen(page, 'Session — live', X(0), async f => {
+    navHeader(f, 'ledger-api', 'WithRight');
+    const meta = hrow('status row'); pad(meta, 'sm', 'lg'); fill(f, meta);
+    meta.appendChild(variant('SessionStatusBadge', 'State=Working'));
+    meta.appendChild(variant('ProviderMark', 'Provider=Claude, Variant=Color'));
+    meta.appendChild(await chip('Chat'));
+    meta.appendChild(await T('4m · 12 messages', 'body/xs', 'text/secondary'));
+    const c = scrollBody(f);
+    for (const [set, v] of [['MessageBubble', 'Role=User'], ['MessageBubble', 'Role=Assistant'], ['ToolCard', 'State=Collapsed'], ['MessageBubble', 'Role=AssistantCode'], ['ThinkingBubble', 'Kind=Scanner']]) fill(c, variant(set, v));
+    fill(f, variant('ChatComposer', 'State=Empty'));
+  });
+  await routeScreen(page, 'Session — starting', X(1), async f => {
+    const c = AL('VERTICAL', 'body', { primaryAxisAlignItems: 'CENTER', counterAxisAlignItems: 'CENTER' }); sp(c, 'itemSpacing', 'md'); pad(c, 'lg', 'lg'); fill(f, c); c.layoutSizingVertical = 'FILL';
+    c.appendChild(icon('Terminal', 48, 'text/accent'));
+    const dots = AL('HORIZONTAL', 'dots', { itemSpacing: 6 }); for (const o of [1, 0.6, 0.3]) dots.appendChild(dot(8, 'text/accent', o)); c.appendChild(dots);
+    c.appendChild(await T('I\'m waking up, I\'ll be ready in a moment…', 'body/base', 'text/secondary'));
+    c.appendChild(await T('ledger-api', 'label/lg', 'text/primary'));
+    const track = AL('HORIZONTAL', 'progress', { cornerRadius: 2, clipsContent: true }); track.primaryAxisSizingMode = 'FIXED'; track.counterAxisSizingMode = 'FIXED'; track.resize(240, 4); track.fills = P('border');
+    track.appendChild(bar('elapsed', 96, 4, P('text/accent'), 2)); c.appendChild(track);
+    c.appendChild(await T('18s', 'mono/xs', 'text/secondary'));
+    await outlineBtn(footer(f), 'Cancel', 'status/failed');
+  });
+  await routeScreen(page, 'Conversation', X(2), async f => {
+    navHeader(f, 'Fix the flaky reconciliation test', 'WithRight');
+    const c = scrollBody(f);
+    for (const [set, v] of [['MessageBubble', 'Role=User'], ['MessageBubble', 'Role=Assistant'], ['ToolCard', 'State=Expanded'], ['MessageBubble', 'Role=Assistant']]) fill(c, variant(set, v));
+    await primaryBtn(footer(f), 'Resume Session', 'Play-fill');
+  });
+  await routeScreen(page, 'Project', X(3), async f => {
+    navHeader(f, 'ledger-api');
+    const c = scrollBody(f); sp(c, 'itemSpacing', 'sm');
+    for (const t of ['Fix the flaky reconciliation test', 'Add idempotency keys to payouts', 'Review the ledger migration', 'Why is CI slow on main?', 'Bump the Postgres driver']) {
+      const r = variant('ConversationListItem', 'Layout=Default'); fill(c, r); setInstanceText(r, 'title', t);
+    }
+  });
+  await routeScreen(page, 'Browse', X(4), async f => {
+    navHeader(f, 'Browse');
+    const c = scrollBody(f);
+    const crumb = hrow('breadcrumb'); fill(c, crumb); crumb.appendChild(await T('~ / dev / ledger-api', 'mono/xs', 'text/primary')); fill(crumb, spacer()); crumb.appendChild(icon('Star', 18, 'text/secondary'));
+    fill(c, await sectionHeader('PINNED (1)', 'text/secondary'));
+    await navRow(c, 'Star', 'storefront', '~/dev/storefront');
+    fill(c, await sectionHeader('RECENT DIRECTORIES (2)', 'text/secondary'));
+    await navRow(c, 'ClockCounterClockwise', 'ledger-api', '~/dev/ledger-api');
+    await navRow(c, 'ClockCounterClockwise', 'infra', '~/dev/infra');
+    const prov = hrow('providers', 'md'); fill(c, prov);
+    for (const p of ['Claude', 'Codex', 'Cursor']) { const r = hrow(p, 'xs'); r.appendChild(variant('ProviderMark', 'Provider=' + p + ', Variant=Color')); r.appendChild(await T(p, 'body/sm', 'text/primary')); prov.appendChild(r); }
+    for (const n of ['src', 'docs', 'scripts']) await navRow(c, 'Folder', n);
+    const row = hrow('actions', 'md'); fill(footer(f), row);
+    row.appendChild(await button('New Folder', 'New Folder', 'label/base', 'text/accent', {}));
+    await primaryBtn(row, 'Start Session Here');
+  });
+  await routeScreen(page, 'Diagnostics', X(5), async f => {
+    navHeader(f, 'Diagnostics');
+    const c = scrollBody(f);
+    await pageHeading(c, 'ShieldCheck-fill', 'Debugging sidekick', 'Review the sanitized technical details that can help us investigate.');
+    const k = cardBox(c, 'scope');
+    await iconLine(k, 'Check', 'What\'s included', 'text/success');
+    await para(k, 'App version and build, platform and OS version, update channel, generic connection status, configured-server count, streamer version, notification permission, and a short list of recent app events.');
+    await iconLine(k, 'X', 'What\'s not included', 'status/failed');
+    await para(k, 'Prompts, terminal output, source code, credentials, server addresses, hostnames, session names, and your device name are never included.');
+    fill(c, variant('DiagnosticsPreview', 'State=Expanded'));
+    await primaryBtn(c, 'Copy diagnostics');
+    await outlineBtn(c, 'Share diagnostics');
+  });
+  await routeScreen(page, 'Help & Feedback', X(6), async f => {
+    navHeader(f, 'Help & Feedback');
+    const c = scrollBody(f);
+    await pageHeading(c, null, 'Spotted a bug in the wild?', 'Send a report, suggest a feature, or share an idea. No stack trace required.');
+    const k1 = cardBox(c, 'feedback'); for (const [ic, l] of [['Warning', 'Report a bug'], ['Sparkle', 'Suggest a feature'], ['ChatsCircle-fill', 'General feedback']]) await navRow(k1, ic, l);
+    const k2 = cardBox(c, 'support'); for (const [ic, l] of [['ClipboardText', 'Copy diagnostics'], ['LockSimple', 'Privacy policy'], ['PaperPlaneRight', 'Email support']]) await navRow(k2, ic, l);
+  });
+  await routeScreen(page, 'Manage Favorites', X(7), async f => {
+    navHeader(f, 'Manage Favorites');
+    const c = scrollBody(f); sp(c, 'itemSpacing', 'sm');
+    for (const [ic, l] of [['Folder', 'ledger-api'], ['Folder', 'storefront'], ['Lightning', 'Run the tests again']]) {
+      const k = hrow(l, 'md'); k.strokeWeight = 1; rad(k, 'md'); pad(k, 'sm', 'md'); k.fills = P('bg/secondary'); k.strokes = P('border'); fill(c, k);
+      k.appendChild(icon('DotsThreeVertical', 18, 'text/secondary')); k.appendChild(icon(ic, 18, 'text/accent'));
+      const t = await T(l, 'body/base', 'text/primary'); k.appendChild(t); t.layoutGrow = 1;
+      k.appendChild(icon('Trash', 18, 'status/failed'));
+    }
+  });
+  await routeScreen(page, 'Notification health', X(8), async f => {
+    navHeader(f, 'Notification health');
+    const c = scrollBody(f);
+    await pageHeading(c, 'Bell', 'Notification health', 'Per-server push registration state from the streamer. Tokens are never shown.');
+    await serverChips(c);
+    const q = cardBox(c, 'quiet hours'); q.appendChild(await T('Quiet hours (this device)', 'label/sm', 'text/primary')); await para(q, 'On · 22:00 – 07:00');
+    const tb = hrow('toolbar'); fill(c, tb); await outlineBtn(tb, 'Retry'); await outlineBtn(tb, 'Re-register');
+    const st = cardBox(c, 'store'); st.appendChild(await T('ledger-host', 'label/sm', 'text/primary')); await para(st, 'Push store is available on this server.');
+    const tk = cardBox(c, 'token'); tk.appendChild(await T('Healthy', 'label/sm', 'text/success')); await para(tk, 'Recent deliveries succeeded.');
+    for (const [a, b] of [['Platform', 'ios'], ['Registered', '2026-11-30 09:12'], ['Last success', '4m ago'], ['Last failure', '—'], ['Failure streak', '0']]) await kv(tk, a, b);
+  });
+  await routeScreen(page, 'Pair', X(9), async f => {
+    const g = variant('PairConfirmGate', 'Kind=e2ee'); fill(f, g); g.layoutSizingVertical = 'FILL';
+  });
+  await routeScreen(page, 'Paired devices', X(10), async f => {
+    navHeader(f, 'Paired devices');
+    const c = scrollBody(f);
+    await pageHeading(c, 'ShieldCheck-fill', 'Paired devices', 'Devices registered with this streamer. Credentials are never shown — only names, capabilities, and activity.');
+    await para(cardBox(c, 'control note'), 'Devices with session control can drive the agent. Revoking removes that device’s credential only — other devices keep working.');
+    await outlineBtn(c, 'Retry');
+    const device = async (name, current, control, revoked) => {
+      const k = cardBox(c, name);
+      const h = hrow('name'); fill(k, h); h.appendChild(await T(name, 'label/base', 'text/primary'));
+      if (current) { const b = variant('Badge', 'Size=sm, Tone=Accent'); h.appendChild(b); setInstanceText(b, 'label', 'This device'); }
+      if (control) await para(k, 'This device can control sessions (start, send input, interrupt).', 'text/warning');
+      const caps = hrow('capabilities', 'xs'); fill(k, caps); for (const l of control ? ['Read history', 'Session control', 'Notifications'] : ['Read history', 'Notifications']) caps.appendChild(await chip(l));
+      await para(k, revoked ? 'Revoked 2026-11-20 14:02' : 'Created 2026-11-02 · Last seen 4m ago');
+      if (!revoked) await outlineBtn(k, 'Revoke', 'status/failed');
+      return k;
+    };
+    await device('iPhone 17', true, true);
+    await device('iPad Air', false, false);
+    fill(c, await sectionHeader('REVOKED', 'text/secondary'));
+    (await device('Pixel 9', false, false, true)).opacity = 0.5;
+  });
+  await routeScreen(page, 'Server health', X(11), async f => {
+    navHeader(f, 'Server health');
+    const c = scrollBody(f);
+    await pageHeading(c, 'Cloud', 'Server health', 'Independent checks from each paired streamer. Failures include a code and what to do next. Secrets are never included.');
+    await outlineBtn(c, 'Retry');
+    const o = cardBox(c, 'overall'); await iconLine(o, 'WarningCircle-fill', 'Overall · Degraded', 'status/waiting'); await para(o, 'Generated 19:42');
+    const ok = cardBox(c, 'check: scanner'); await iconLine(ok, 'CheckCircle-fill', 'Scanner index · OK', 'text/success'); await para(ok, 'Indexed 1,204 conversations.');
+    const w = cardBox(c, 'check: push'); await iconLine(w, 'WarningCircle-fill', 'Push store · Warning', 'status/waiting'); await para(w, 'One token failed in the last hour.');
+    const fix = cardBox(w, 'fix', 'text/warning'); fix.appendChild(await T('PUSH_TOKEN_STALE', 'mono/xs', 'text/warning')); await para(fix, 'Re-register this device from Notification health.', 'text/primary');
+    await primaryBtn(c, 'Copy report');
+    await outlineBtn(c, 'Share report');
+  });
+  await routeScreen(page, 'Backup & restore', X(12), async f => {
+    navHeader(f, 'Backup & restore');
+    const c = scrollBody(f);
+    await pageHeading(c, 'ClipboardText', 'Backup & restore', 'Export and restore Threadbase project metadata for this server.');
+    const warn = cardBox(c, 'metadata only', 'text/warning'); await para(warn, 'This archive is metadata only (project identity and paths). Conversations are not included — they live in provider history on disk and return when the streamer rescans.', 'text/primary');
+    fill(c, await sectionHeader('EXPORT', 'text/secondary'));
+    await primaryBtn(c, 'Export now');
+    fill(c, await sectionHeader('RESTORE', 'text/secondary'));
+    await para(c, 'Paste an archive JSON below, then dry-run before applying.');
+    const box = cardBox(c, 'archive'); box.primaryAxisSizingMode = 'FIXED'; box.resize(box.width, 96); box.fills = P('bg/card');
+    box.appendChild(await T('{ "manifest": …, "projects": […] }', 'mono/xs', 'status/idle'));
+    await para(c, 'Optional path rewrite for a machine move (prefix from → to).');
+    for (const ph of ['From path prefix', 'To path prefix']) { const i = cardBox(c, ph); i.fills = P('bg/card'); i.appendChild(await T(ph, 'body/sm', 'status/idle')); }
+    const row = hrow('restore actions'); fill(c, row); await outlineBtn(row, 'Dry-run restore'); await primaryBtn(row, 'Apply restore');
+  });
 }
 
 // ---------- theme switch ----------
@@ -3377,6 +3568,15 @@ async function switchTheme(theme) {
   const pal = {};
   for (const v of all) if (v.variableCollectionId === palettes.id) pal[v.name] = v;
   const mode = color.modes[0].modeId;
+  // Re-pointing a variable resets the opacity of every paint bound to it, so tints are recorded first and put back after.
+  await figma.loadAllPagesAsync();
+  const tints = [];
+  for (const node of figma.root.findAll(x => 'fills' in x || 'strokes' in x)) {
+    for (const prop of ['fills', 'strokes']) {
+      const ps = node[prop];
+      if (Array.isArray(ps) && ps.some(q => q.boundVariables && q.boundVariables.color && q.opacity < 1)) tints.push([node, prop, ps.map(q => q.opacity)]);
+    }
+  }
   let n = 0;
   for (const v of all) {
     if (v.variableCollectionId !== color.id || v.name.indexOf('color/brand/') === 0) continue;
@@ -3385,6 +3585,7 @@ async function switchTheme(theme) {
     v.setValueForMode(mode, { type: 'VARIABLE_ALIAS', id: target.id });
     n++;
   }
+  for (const [node, prop, ops] of tints) node[prop] = node[prop].map((q, i) => Object.assign({}, q, { opacity: ops[i] }));
   return n;
 }
 
@@ -3450,13 +3651,7 @@ const CATALOG_PAGE_GUIDANCE = {
     groups: ['Replacement evidence', 'Migration notes'],
   },
 };
-const PENDING_BETA_ASSETS = [
-  'LeaveNotice',
-  'SessionActionSheet',
-  'EndSessionStatus',
-  'EndSessionDialogs',
-  'SlowQueryBanner',
-];
+const PENDING_BETA_ASSETS = [];
 function lifecycleFor(name) {
   return PENDING_BETA_ASSETS.includes(name) ? 'beta' : 'stable';
 }
@@ -3491,7 +3686,7 @@ function guideCopy(pageName, guidance) {
     'Change path: app code → plugin catalog or builder → Figma builder → eight-theme visual check → review.',
     'Naming: keep public component names unique across the file, use semantic family names, and express variants as Figma properties.',
     'Lifecycle: Stable is code-backed and live-validated. Beta is code-backed but still needs live validation. Deprecated requires a supported replacement and migration note.',
-    'Pending beta validation from issue #1167: ' + PENDING_BETA_ASSETS.join(', ') + '.',
+    ...(PENDING_BETA_ASSETS.length ? ['Pending beta validation: ' + PENDING_BETA_ASSETS.join(', ') + '.'] : []),
     'Navigate: foundations in 10, shared assets in 20, product domains in 30–60, patterns in 70, route examples in 80, and QA evidence in 90.',
     'Repository: ' + REPO.replace('/blob/main/', ''),
     'Design guide: ' + REPO + 'DESIGN.md',
