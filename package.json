@@ -162,7 +162,7 @@
   },
   "devDependencies": {
     "@babel/core": "^7.29.13",
-    "@playwright/test": "1.65.0",
+    "@playwright/test": "1.65.2",
     "@react-native/jest-preset": "^0.88.1",
     "@storybook/react-native-web-vite": "10.6.7",
     "@tailwindcss/postcss": "^4.3.5",
