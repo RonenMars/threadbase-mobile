@@ -649,6 +649,7 @@ export default function SessionDetailScreen() {
   const handoffTerminal = handoffInfo?.openTerminal ? handoffInfo.terminalName : undefined
   const handoffTerminalOnly = handoffInfo?.tmux === false
   const [handoffVisible, setHandoffVisible] = useState(false)
+  const [handoffBusy, setHandoffBusy] = useState(false)
 
   const { sendKeys, sendInput, sendRawKey, stopSession, adoptSession, setModel, setEffort, handoff } = useSessionActions(
     serverId,
@@ -1110,9 +1111,11 @@ export default function SessionDetailScreen() {
   // mutateAsync, not mutate's callbacks: the session stopping redirects this
   // screen away, which can unmount it before the response lands.
   const confirmHandoff = async (openTerminal: boolean) => {
-    setHandoffVisible(false)
+    setHandoffBusy(true)
     try {
       const result = await handoff.mutateAsync({ openTerminal })
+      setHandoffBusy(false)
+      setHandoffVisible(false)
       const title = result.attachCommand ? tSessions('handoff.success') : tSessions('handoff.successTerminal')
       const attach = result.attachCommand
         ? tSessions('handoff.attach', { command: result.attachCommand })
@@ -1125,6 +1128,8 @@ export default function SessionDetailScreen() {
         { text: t('common:button.close'), onPress: navigateHome },
       ])
     } catch (err) {
+      setHandoffBusy(false)
+      setHandoffVisible(false)
       // A 404 means the session is already gone, as with the end-session actions.
       if (err instanceof NotFoundError) return
       Alert.alert(tSessions('handoff.action'), getHandoffFailedMessage(err instanceof NetworkError ? err.code : undefined, tSessions))
@@ -1571,6 +1576,7 @@ export default function SessionDetailScreen() {
         running={session?.status === 'running'}
         terminalName={handoffTerminal}
         terminalOnly={handoffTerminalOnly}
+        busy={handoffBusy}
         onConfirm={() => void confirmHandoff(false)}
         onConfirmOpen={() => void confirmHandoff(true)}
         onDismiss={() => setHandoffVisible(false)}

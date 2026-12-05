@@ -16,12 +16,14 @@ interface Props {
   terminalName?: string
   /** No tmux on the host: the terminal always opens, so only the open button makes sense. */
   terminalOnly?: boolean
+  /** The hand-off request is in flight: spinner, no buttons, can't be dismissed. */
+  busy?: boolean
   onConfirm: () => void
   onConfirmOpen: () => void
   onDismiss: () => void
 }
 
-export function HandoffDialog({ visible, server, running, terminalName, terminalOnly, onConfirm, onConfirmOpen, onDismiss }: Props) {
+export function HandoffDialog({ visible, server, running, terminalName, terminalOnly, busy = false, onConfirm, onConfirmOpen, onDismiss }: Props) {
   const { t } = useTranslation(['sessions', 'common'])
   const theme = useTheme()
   const styles = makeStyles(theme)
@@ -43,6 +45,8 @@ export function HandoffDialog({ visible, server, running, terminalName, terminal
       title={t('handoff.title')}
       message={t('handoff.body', { server })}
       onRequestClose={onDismiss}
+      busy={busy}
+      dismissable={!busy}
       testID="session-handoff-dialog"
       actions={[
         { label: t('common:button.cancel'), variant: 'secondary', onPress: onDismiss, testID: 'session-handoff-cancel' },

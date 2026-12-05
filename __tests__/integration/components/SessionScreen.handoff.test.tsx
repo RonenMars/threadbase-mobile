@@ -209,6 +209,15 @@ describe('SessionScreen — hand off to terminal', () => {
     expect(mockReplace).toHaveBeenCalledWith('/')
   })
 
+  it('keeps the dialog open with a spinner instead of the buttons while the hand-off is in flight', async () => {
+    mockHandoff.mockReturnValue(new Promise(() => {}))
+    await confirmHandoff()
+    expect(screen.getByTestId('session-handoff-dialog')).toBeTruthy()
+    expect(screen.queryByTestId('session-handoff-confirm')).toBeNull()
+    expect(screen.queryByTestId('session-handoff-cancel')).toBeNull()
+    expect(alertSpy).not.toHaveBeenCalled()
+  })
+
   it('says the session is open in a terminal window when the server has no tmux', async () => {
     mockHandoff.mockResolvedValue({ status: 'handed_off', terminalOpened: true })
     await confirmHandoff()
