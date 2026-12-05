@@ -30,7 +30,7 @@
     },
     "android": {
       "package": "com.ronenmars.threadbase",
-      "versionCode": 81,
+      "versionCode": 82,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#0d1117"
