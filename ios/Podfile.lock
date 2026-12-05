@@ -2391,7 +2391,7 @@ PODS:
     - ReactCommon/turbomodule/core
     - ReactNativeDependencies
     - Yoga
-  - RNSentry (8.35.0):
+  - RNSentry (8.38.0):
     - hermes-engine
     - RCTRequired
     - RCTTypeSafety
