@@ -2,6 +2,15 @@
 // Every step skips itself if its output already exists, so re-running is safe.
 
 const THEMES = ['dark', 'light', 'catppuccin', 'catppuccinLatte', 'nord', 'oneDark', 'rosePineDawn', 'tokyoNightLight'];
+// Colors the app takes from outside its Theme objects, so every theme gets its color mode's value:
+// ANSI_PALETTE in constants/theme.ts (terminal tool names, inline code) and Prism's vsDark / vsLight (CodeBlock).
+const THEME_MODE = { dark: 'dark', light: 'light', catppuccin: 'dark', catppuccinLatte: 'light', nord: 'dark', oneDark: 'dark', rosePineDawn: 'light', tokyoNightLight: 'light' };
+const PALETTE_EXTRAS = {
+  'ansi/brightBlue': { dark: '#79c0ff', light: '#218bff' },
+  'ansi/brightMagenta': { dark: '#d2a8ff', light: '#a475f9' },
+  'code/background': { dark: '#1e1e1e', light: '#ffffff' },
+  'code/plain': { dark: '#9cdcfe', light: '#000000' },
+};
 const SERVER_PALETTE = ['#63b3ff', '#4ade80', '#22d3ee', '#a78bfa', '#fb7185', '#fbbf24', '#a3a3a3', '#f08a24'];
 const EXTRA_ICONS = {
   SlidersHorizontal: 'M40 88h33a32 32 0 0 0 62 0h81a8 8 0 0 0 0-16h-81a32 32 0 0 0-62 0H40a8 8 0 0 0 0 16m64-24a16 16 0 1 1-16 16 16 16 0 0 1 16-16m112 104h-17a32 32 0 0 0-62 0H40a8 8 0 0 0 0 16h97a32 32 0 0 0 62 0h17a8 8 0 0 0 0-16m-48 24a16 16 0 1 1 16-16 16 16 0 0 1-16 16',
@@ -888,7 +897,6 @@ async function buildConversationListItem() {
 }
 
 // ---------- batch 3: components/conversation ----------
-const DARK = { header: '#1c2128' };
 function corners(n, tl, tr, br, bl) { n.topLeftRadius = tl; n.topRightRadius = tr; n.bottomRightRadius = br; n.bottomLeftRadius = bl; }
 function lh(px) { return { lineHeight: { unit: 'PIXELS', value: px } }; }
 function colComp(name, width, props) {
@@ -900,7 +908,7 @@ function bar(name, w, h, fills, r) { const b = figma.createRectangle(); b.name =
 
 async function buildMessageBubble() {
   if (findComp('MessageBubble')) return;
-  const sec = newSection('MessageBubble', 'components/conversation/MessageBubble.tsx — row padding 12 horizontal, 4 vertical. Bubble max 85%, radius 16, padding 12, gap 4. User: text.accent fill, 6px bottom-end corner, body in onAccent. Assistant: bg-card + 1px border, 6px bottom-start corner. Body 15/22 plain text; only fenced code is parsed. Code block: bg-primary, radius 6, #1c2128 header ("Code" / "Copy"), mono 13 body. Tool tag: accent @12.5%, radius 6. Token count 11 secondary, right-aligned.');
+  const sec = newSection('MessageBubble', 'components/conversation/MessageBubble.tsx — row padding 12 horizontal, 4 vertical. Bubble max 85%, radius 16, padding 12, gap 4. User: text.accent fill, 6px bottom-end corner, body in onAccent. Assistant: bg-card + 1px border, 6px bottom-start corner. Body 15/22 plain text; only fenced code is parsed. Code block: bg-primary, radius 6, bg-secondary header ("Code" / "Copy"), mono 13 body in code/plain on code/background (Prism vsDark, or vsLight in light themes). Tool tag: accent @12.5%, radius 6. Token count 11 secondary, right-aligned.');
   const comps = [];
   for (const role of ['User', 'Assistant', 'AssistantCode']) {
     const user = role === 'User';
@@ -919,11 +927,11 @@ async function buildMessageBubble() {
     wrapText(b, await T(body, 'body/base', user ? 'text/onAccent' : 'text/primary', Object.assign({ name: 'body' }, lh(22))));
     if (role === 'AssistantCode') {
       const code = AL('VERTICAL', 'code block', { cornerRadius: 6, clipsContent: true }); code.fills = P('bg/primary'); fill(b, code);
-      const head = AL('HORIZONTAL', 'header', { counterAxisAlignItems: 'CENTER', paddingTop: 4, paddingBottom: 4, paddingLeft: 8, paddingRight: 8 }); head.fills = hex(DARK.header); fill(code, head);
+      const head = AL('HORIZONTAL', 'header', { counterAxisAlignItems: 'CENTER', paddingTop: 4, paddingBottom: 4, paddingLeft: 8, paddingRight: 8 }); head.fills = P('bg/secondary'); fill(code, head);
       head.appendChild(await T('Code', 'body/xs', 'text/secondary', { name: 'lang' })); fill(head, spacer());
       head.appendChild(await T('Copy', 'body/xs', 'text/accent', { name: 'copy' }));
-      const cb = AL('VERTICAL', 'body', { paddingTop: 6, paddingBottom: 6, paddingLeft: 8, paddingRight: 8 }); cb.fills = hex('#282c34'); fill(code, cb);
-      wrapText(cb, await T('CREATE UNIQUE INDEX ledger_run_day\n  ON ledger_runs (account_id, statement_date);', 'mono/sm', 'text/primary', { name: 'code' }));
+      const cb = AL('VERTICAL', 'body', { paddingTop: 6, paddingBottom: 6, paddingLeft: 8, paddingRight: 8 }); cb.fills = P('code/background'); fill(code, cb);
+      wrapText(cb, await T('CREATE UNIQUE INDEX ledger_run_day\n  ON ledger_runs (account_id, statement_date);', 'mono/sm', 'code/plain', { name: 'code' }));
       const tag = AL('HORIZONTAL', 'tool tag', { cornerRadius: 6, paddingTop: 4, paddingBottom: 4, paddingLeft: 8, paddingRight: 8 }); PA(tag, 'fills', 'text/accent', 0.125);
       const tool = await T('🔧 Bash', 'body/xs', 'text/accent', { name: 'tool' });
       // Inter has no emoji glyphs; the app renders the platform emoji font.
@@ -2721,24 +2729,24 @@ async function buildConversationSearchView() {
 
 // The mono font has no ⏺ (Claude Code's bullet), so these samples use ●.
 const TRANSCRIPT_ROWS = {
-  Prompt: [['❯ fix the flaky auth test', '#58a6ff', true]],
-  Reply: [['● The race was in token refresh: two requests could both', '#e6edf3'], ['  see an expired token and refresh twice.', '#e6edf3']],
-  ToolFolded: [['● Bash(npm test -- auth)', '#d2a8ff'], ['  ⎿  PASS tests/auth.test.ts (12 tests)', '#8b949e'], ['     PASS tests/session.test.ts (8 tests)', '#8b949e'], ['     PASS tests/refresh.test.ts (5 tests)', '#8b949e'], ['     … +9 lines', '#58a6ff']],
-  ToolError: [['● Bash(npm run build)', '#d2a8ff'], ['  ⎿  exit=1', '#ff7b72'], ['     error TS2345: Argument of type string…', '#ff7b72']],
+  Prompt: [['❯ fix the flaky auth test', 'text/accent', true]],
+  Reply: [['● The race was in token refresh: two requests could both', 'text/primary'], ['  see an expired token and refresh twice.', 'text/primary']],
+  ToolFolded: [['● Bash(npm test -- auth)', 'ansi/brightMagenta'], ['  ⎿  PASS tests/auth.test.ts (12 tests)', 'text/secondary'], ['     PASS tests/session.test.ts (8 tests)', 'text/secondary'], ['     PASS tests/refresh.test.ts (5 tests)', 'text/secondary'], ['     … +9 lines', 'text/accent']],
+  ToolError: [['● Bash(npm run build)', 'ansi/brightMagenta'], ['  ⎿  exit=1', 'text/danger'], ['     error TS2345: Argument of type string…', 'text/danger']],
 };
 async function buildTranscriptRow() {
   if (findComp('TranscriptRow')) return;
-  const sec = newSection('TranscriptRow', 'components/terminal/TranscriptRow.tsx — hard-coded literals, drawn inside TerminalOutput\'s #0d1117 list. Row padding 2×8, LTR. Mono 12/18: text #e6edf3; user prompt "❯ " #58a6ff 600; tool call "● Name(argument)" #d2a8ff; tool result "  ⎿  " #8b949e, #ff7b72 when it errored; thinking "✻ first line" #8b949e. A result longer than 3 lines folds behind a "… +N lines" / "… hide" row in #58a6ff.');
+  const sec = newSection('TranscriptRow', 'components/terminal/TranscriptRow.tsx — drawn inside TerminalOutput\'s bg/primary list. Row padding 2×8, LTR. Mono 12/18: text text/primary; user prompt "❯ " text/accent 600; tool call "● Name(argument)" ansi/brightMagenta; tool result "  ⎿  " text/secondary, text/danger when it errored; thinking "✻ first line" text/secondary. A result longer than 3 lines folds behind a "… +N lines" / "… hide" row in text/accent.');
   const comps = [];
   for (const state of Object.keys(TRANSCRIPT_ROWS)) {
-    const c = colComp('State=' + state, 402, { paddingTop: 2, paddingBottom: 2, paddingLeft: 8, paddingRight: 8 }); c.fills = hex('#0d1117');
+    const c = colComp('State=' + state, 402, { paddingTop: 2, paddingBottom: 2, paddingLeft: 8, paddingRight: 8 }); c.fills = P('bg/primary');
     for (const [text, color, bold] of TRANSCRIPT_ROWS[state]) {
-      const t = await T(text, 'mono/xs', hex(color), Object.assign({ name: 'text', fontSize: 12 }, lh(18))); wrapText(c, t);
+      const t = await T(text, 'mono/xs', color, Object.assign({ name: 'text', fontSize: 12 }, lh(18))); wrapText(c, t);
       if (bold) await monoBold(t);
     }
     comps.push(c);
   }
-  simpleSet(comps, sec, 'TranscriptRow', 1400, 'components/terminal/TranscriptRow.tsx. <TranscriptRow message />. One transcript message in terminal style, above the live PTY rows. Fixed dark colors in every theme.');
+  simpleSet(comps, sec, 'TranscriptRow', 1400, 'components/terminal/TranscriptRow.tsx. <TranscriptRow message />. One transcript message in terminal style, above the live PTY rows. Follows the theme.');
 }
 
 // The mono font has no ⏺ (Claude Code's bullet), so the sample uses ●.
@@ -3559,6 +3567,26 @@ async function currentTheme() {
   const target = alias && alias.type === 'VARIABLE_ALIAS' && all.find(v => v.id === alias.id);
   return target ? target.name.split('/')[0] : null;
 }
+// Creates any PALETTE_EXTRAS entry the file lacks, in every palette, plus its color/* alias on the current theme.
+async function ensurePaletteExtras() {
+  const cols = await figma.variables.getLocalVariableCollectionsAsync();
+  const color = cols.find(c => c.name === 'Color');
+  const palettes = cols.find(c => c.name === 'Theme Palettes');
+  if (!color || !palettes) return;
+  const theme = (await currentTheme()) || 'dark';
+  for (const name of Object.keys(PALETTE_EXTRAS)) {
+    for (const th of THEMES) {
+      if (V[th + '/' + name]) continue;
+      const v = figma.variables.createVariable(th + '/' + name, palettes, 'COLOR');
+      v.setValueForMode(palettes.modes[0].modeId, hex(PALETTE_EXTRAS[name][THEME_MODE[th]])[0].color);
+      V[v.name] = v;
+    }
+    if (V['color/' + name]) continue;
+    const a = figma.variables.createVariable('color/' + name, color, 'COLOR');
+    a.setValueForMode(color.modes[0].modeId, { type: 'VARIABLE_ALIAS', id: V[theme + '/' + name].id });
+    V[a.name] = a;
+  }
+}
 async function switchTheme(theme) {
   const cols = await figma.variables.getLocalVariableCollectionsAsync();
   const color = cols.find(c => c.name === 'Color');
@@ -4038,6 +4066,7 @@ async function init() {
   await figma.loadAllPagesAsync();
   const all = await figma.variables.getLocalVariablesAsync();
   for (const v of all) V[v.name] = v;
+  await ensurePaletteExtras();
   for (const s of await figma.getLocalTextStylesAsync()) S[s.name] = s;
   for (const st of ['Regular', 'Medium', 'Semi Bold', 'Bold', 'Italic']) await figma.loadFontAsync({ family: 'Inter', style: st });
   await figma.loadFontAsync({ family: 'JetBrains Mono', style: 'Regular' });

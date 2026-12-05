@@ -53,6 +53,8 @@ To switch themes:
 - **Theme → toggle dark / light** flips between `dark` and `light`; from any other theme it goes to `dark`.
 - That re-points every `color/*` alias, so every component and screen recolors at once.
 - `color/brand/*` is theme-independent and is never touched.
+- `color/ansi/*` and `color/code/*` come from outside the app's Theme objects (`ANSI_PALETTE`, Prism's vsDark / vsLight).
+  The plugin creates them in every palette on its first run, from `PALETTE_EXTRAS` in `code.js`, valued by each theme's color mode.
 
 ## Source of truth
 
