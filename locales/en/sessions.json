@@ -260,7 +260,7 @@
     "successTerminal": "Moved to a terminal",
     "attach": "Attach with {{command}}",
     "terminalNotOpened": "Couldn't open {{terminal}}.",
-    "failed": "Couldn't hand off the session. Try again.",
+    "failed": "Couldn't hand off the session.",
     "launchFailed": "Stopped here, but it didn't restart on the computer — resume it from the app.",
     "killTimeout": "The session didn't stop, so it wasn't moved.",
     "nothingToResume": "Send a message first — there's nothing to resume yet.",

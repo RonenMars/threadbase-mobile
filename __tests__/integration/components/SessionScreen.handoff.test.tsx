@@ -310,8 +310,9 @@ describe('SessionScreen — hand off to terminal', () => {
     ['TERMINAL_UNAVAILABLE', "No tmux, and the terminal app isn't installed, so the session wasn't moved."],
     ['HANDOFF_KILL_TIMEOUT', "The session didn't stop, so it wasn't moved."],
     ['NOTHING_TO_RESUME', "Send a message first — there's nothing to resume yet."],
-    ['NO_PID', "Couldn't hand off the session. Try again."],
-    [undefined, "Couldn't hand off the session. Try again."],
+    ['NO_PID', "Couldn't hand off the session."],
+    ['HANDOFF_UNSAFE_ARGS', "Couldn't hand off the session."],
+    [undefined, "Couldn't hand off the session."],
   ])('maps error code %s to its copy', async (code, message) => {
     mockHandoff.mockRejectedValue(new NetworkError('refused', code, undefined, 409))
     await confirmHandoff()

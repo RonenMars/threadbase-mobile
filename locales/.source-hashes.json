@@ -916,7 +916,7 @@
   "sessions.json:handoff.successTerminal": "cb9cfc7c222c",
   "sessions.json:handoff.attach": "3366cd651810",
   "sessions.json:handoff.terminalNotOpened": "c6969b2942de",
-  "sessions.json:handoff.failed": "55785477d16a",
+  "sessions.json:handoff.failed": "e66561d1c9fc",
   "sessions.json:handoff.launchFailed": "dc5e68d7f7d9",
   "sessions.json:handoff.killTimeout": "e15b985d63f4",
   "sessions.json:handoff.nothingToResume": "948e708d2582",
