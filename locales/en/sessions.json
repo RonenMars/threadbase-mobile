@@ -255,6 +255,7 @@
     "interruptWarning": "The current turn will be interrupted.",
     "confirm": "Hand off",
     "confirmOpen": "Hand off & open {{terminal}}",
+    "confirmTerminal": "Hand off to {{terminal}}",
     "success": "Moved to tmux",
     "successTerminal": "Moved to a terminal",
     "attach": "Attach with {{command}}",

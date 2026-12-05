@@ -307,6 +307,7 @@
     "interruptWarning": "سيتم قطع الدور الحالي.",
     "confirm": "نقل",
     "confirmOpen": "نقل وفتح {{terminal}}",
+    "confirmTerminal": "نقل إلى {{terminal}}",
     "success": "نُقلت إلى tmux",
     "successTerminal": "نُقلت إلى طرفية",
     "attach": "للاتصال: {{command}}",

@@ -228,6 +228,32 @@ describe('SessionScreen — hand off to terminal', () => {
     expect(screen.queryByTestId('session-handoff-confirm-open')).toBeNull()
   })
 
+  describe('on a server without tmux', () => {
+    beforeEach(() => {
+      mockServerInfo = { handoff: { openTerminal: true, terminalName: 'Windows Terminal', tmux: false } }
+    })
+
+    it('offers a single hand-off that opens the terminal', async () => {
+      mockHandoff.mockResolvedValue({ status: 'handed_off', terminalOpened: true })
+      await openMenu()
+      await fireEvent.press(screen.getByTestId('session-handoff'))
+      expect(screen.queryByTestId('session-handoff-confirm')).toBeNull()
+      await fireEvent.press(screen.getByText('Hand off to Windows Terminal'))
+      expect(mockHandoff).toHaveBeenCalledWith({ openTerminal: true })
+      await waitFor(() =>
+        expect(alertSpy).toHaveBeenCalledWith('Moved to a terminal', "It's open in a terminal window on the computer.", expect.any(Array)),
+      )
+    })
+
+    it('keeps both buttons when the server says it has tmux', async () => {
+      mockServerInfo = { handoff: { openTerminal: true, terminalName: 'Ghostty', tmux: true } }
+      await openMenu()
+      await fireEvent.press(screen.getByTestId('session-handoff'))
+      expect(screen.getByTestId('session-handoff-confirm')).toBeTruthy()
+      expect(screen.getByText('Hand off & open Ghostty')).toBeTruthy()
+    })
+  })
+
   describe('with a terminal app configured on the server', () => {
     const RESULT = {
       status: 'handed_off',

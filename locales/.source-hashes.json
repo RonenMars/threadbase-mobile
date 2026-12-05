@@ -911,6 +911,7 @@
   "sessions.json:handoff.interruptWarning": "2b2a70a41d13",
   "sessions.json:handoff.confirm": "83791ae169e6",
   "sessions.json:handoff.confirmOpen": "951f1c807257",
+  "sessions.json:handoff.confirmTerminal": "99df40f9cf33",
   "sessions.json:handoff.success": "ec410ff43c93",
   "sessions.json:handoff.successTerminal": "cb9cfc7c222c",
   "sessions.json:handoff.attach": "3366cd651810",

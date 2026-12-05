@@ -268,6 +268,7 @@
     "interruptWarning": "התור הנוכחי ייקטע.",
     "confirm": "העבר",
     "confirmOpen": "העבר ופתח את {{terminal}}",
+    "confirmTerminal": "העבר אל {{terminal}}",
     "success": "הועבר ל-tmux",
     "successTerminal": "הועבר לטרמינל",
     "attach": "להתחברות: {{command}}",

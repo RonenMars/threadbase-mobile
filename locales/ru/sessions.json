@@ -281,6 +281,7 @@
     "interruptWarning": "Текущий ход будет прерван.",
     "confirm": "Передать",
     "confirmOpen": "Передать и открыть {{terminal}}",
+    "confirmTerminal": "Передать в {{terminal}}",
     "success": "Перенесено в tmux",
     "successTerminal": "Перенесено в терминал",
     "attach": "Подключиться: {{command}}",

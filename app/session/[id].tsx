@@ -647,6 +647,7 @@ export default function SessionDetailScreen() {
   const handoffInfo = useServersStore((s) => s.servers?.[serverId]?.serverInfo?.handoff)
   const handoffSupported = handoffInfo != null
   const handoffTerminal = handoffInfo?.openTerminal ? handoffInfo.terminalName : undefined
+  const handoffTerminalOnly = handoffInfo?.tmux === false
   const [handoffVisible, setHandoffVisible] = useState(false)
 
   const { sendKeys, sendInput, sendRawKey, stopSession, adoptSession, setModel, setEffort, handoff } = useSessionActions(
@@ -1569,6 +1570,7 @@ export default function SessionDetailScreen() {
         server={serverName}
         running={session?.status === 'running'}
         terminalName={handoffTerminal}
+        terminalOnly={handoffTerminalOnly}
         onConfirm={() => void confirmHandoff(false)}
         onConfirmOpen={() => void confirmHandoff(true)}
         onDismiss={() => setHandoffVisible(false)}
