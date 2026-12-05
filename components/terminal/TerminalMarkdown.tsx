@@ -1,12 +1,14 @@
 import React, { memo } from 'react'
 import { StyleSheet, Text, View, type TextProps } from 'react-native'
 import { MAX_FONT_SIZE_MULTIPLIER_MONO } from '@/constants/a11y'
+import { ANSI_PALETTE, type Theme } from '@/constants/theme'
+import { useThemedStyles } from '@/hooks/useThemedStyles'
 import { ltrContentStyle, layoutDirectionStyle } from '@/lib/rtl'
 import type { InlineSpan, MarkdownBlock } from '@/lib/markdown'
 
 /**
  * Parsed markdown drawn in the terminal view's own idiom: monospace, LTR, the
- * `TerminalOutput` palette. The chat view gets its own renderer over the same
+ * `TerminalOutput` theme colours. The chat view gets its own renderer over the same
  * blocks — see docs/design/markdown-rendering.md for why the parse is shared
  * and the render is not.
  *
@@ -16,6 +18,7 @@ import type { InlineSpan, MarkdownBlock } from '@/lib/markdown'
  */
 
 function Spans({ spans }: { spans: InlineSpan[] }) {
+  const { styles } = useThemedStyles(makeStyles)
   return (
     <>
       {spans.map((span, i) => {
@@ -45,6 +48,7 @@ function Spans({ spans }: { spans: InlineSpan[] }) {
 }
 
 function Line({ spans, style }: { spans: InlineSpan[]; style?: TextProps['style'] }) {
+  const { styles } = useThemedStyles(makeStyles)
   return (
     <Text
       style={style ? [styles.text, style] : styles.text}
@@ -57,6 +61,7 @@ function Line({ spans, style }: { spans: InlineSpan[]; style?: TextProps['style'
 }
 
 function Block({ block, first }: { block: MarkdownBlock; first: boolean }) {
+  const { styles } = useThemedStyles(makeStyles)
   switch (block.kind) {
     case 'paragraph':
       // The parser drops blank lines, so "two paragraphs in a row" is the only
@@ -119,6 +124,7 @@ export const TerminalMarkdown = memo(function TerminalMarkdown({
 }: {
   blocks: MarkdownBlock[]
 }) {
+  const { styles } = useThemedStyles(makeStyles)
   return (
     <View style={styles.container} testID="terminal-markdown">
       {blocks.map((block, i) => (
@@ -128,95 +134,98 @@ export const TerminalMarkdown = memo(function TerminalMarkdown({
   )
 })
 
-const styles = StyleSheet.create({
-  container: {
-    ...layoutDirectionStyle('ltr'),
-    gap: 2,
-  },
-  text: {
-    ...ltrContentStyle,
-    color: '#e6edf3',
-    fontSize: 12,
-    fontFamily: 'monospace',
-    lineHeight: 18,
-  },
-  strong: {
-    fontWeight: '700',
-    color: '#ffffff',
-  },
-  em: {
-    fontStyle: 'italic',
-  },
-  strike: {
-    textDecorationLine: 'line-through',
-    color: '#8b949e',
-  },
-  inlineCode: {
-    color: '#79c0ff',
-  },
-  link: {
-    color: '#58a6ff',
-    textDecorationLine: 'underline',
-  },
-  dim: {
-    color: '#8b949e',
-  },
-  paragraphLead: {
-    marginTop: 5,
-  },
-  // Weight and color only — see the component note on why not fontSize.
-  headingMajor: {
-    color: '#ffffff',
-    fontWeight: '700',
-  },
-  headingMinor: {
-    color: '#d2a8ff',
-    fontWeight: '600',
-  },
-  itemRow: {
-    flexDirection: 'row',
-  },
-  // `minWidth`, not `width`: a bullet sits in a 14pt column so nesting lines up,
-  // but an ordinal has to be free to size to its own content. `1.` is ~14.4pt at
-  // 12pt monospace, so a fixed 14 wrapped the dot onto its own line, and `10.`
-  // would have wrapped further.
-  marker: {
-    flexShrink: 0,
-    minWidth: 14,
-    paddingEnd: 4,
-    color: '#8b949e',
-  },
-  itemBody: {
-    flex: 1,
-  },
-  quoteRow: {
-    flexDirection: 'row',
-    gap: 8,
-    paddingVertical: 1,
-  },
-  quoteRule: {
-    width: 2,
-    backgroundColor: '#30363d',
-    borderRadius: 1,
-  },
-  quoteBody: {
-    flex: 1,
-  },
-  rule: {
-    height: StyleSheet.hairlineWidth,
-    backgroundColor: '#30363d',
-    marginVertical: 5,
-  },
-  codeBlock: {
-    backgroundColor: '#161b22',
-    borderRadius: 4,
-    borderWidth: 1,
-    borderColor: '#21262d',
-    paddingHorizontal: 8,
-    paddingVertical: 5,
-    marginVertical: 2,
-  },
-  codeBody: {
-    color: '#c9d1d9',
-  },
-})
+function makeStyles(theme: Theme) {
+  const ansi = ANSI_PALETTE[theme.colorMode]
+  return StyleSheet.create({
+    container: {
+      ...layoutDirectionStyle('ltr'),
+      gap: 2,
+    },
+    text: {
+      ...ltrContentStyle,
+      color: theme.text.primary,
+      fontSize: 12,
+      fontFamily: 'monospace',
+      lineHeight: 18,
+    },
+    strong: {
+      fontWeight: '700',
+      color: theme.text.primary,
+    },
+    em: {
+      fontStyle: 'italic',
+    },
+    strike: {
+      textDecorationLine: 'line-through',
+      color: theme.text.secondary,
+    },
+    inlineCode: {
+      color: ansi[12],
+    },
+    link: {
+      color: theme.text.accent,
+      textDecorationLine: 'underline',
+    },
+    dim: {
+      color: theme.text.secondary,
+    },
+    paragraphLead: {
+      marginTop: 5,
+    },
+    // Weight and color only — see the component note on why not fontSize.
+    headingMajor: {
+      color: theme.text.primary,
+      fontWeight: '700',
+    },
+    headingMinor: {
+      color: ansi[13],
+      fontWeight: '600',
+    },
+    itemRow: {
+      flexDirection: 'row',
+    },
+    // `minWidth`, not `width`: a bullet sits in a 14pt column so nesting lines up,
+    // but an ordinal has to be free to size to its own content. `1.` is ~14.4pt at
+    // 12pt monospace, so a fixed 14 wrapped the dot onto its own line, and `10.`
+    // would have wrapped further.
+    marker: {
+      flexShrink: 0,
+      minWidth: 14,
+      paddingEnd: 4,
+      color: theme.text.secondary,
+    },
+    itemBody: {
+      flex: 1,
+    },
+    quoteRow: {
+      flexDirection: 'row',
+      gap: 8,
+      paddingVertical: 1,
+    },
+    quoteRule: {
+      width: 2,
+      backgroundColor: theme.border,
+      borderRadius: 1,
+    },
+    quoteBody: {
+      flex: 1,
+    },
+    rule: {
+      height: StyleSheet.hairlineWidth,
+      backgroundColor: theme.border,
+      marginVertical: 5,
+    },
+    codeBlock: {
+      backgroundColor: theme.bg.secondary,
+      borderRadius: 4,
+      borderWidth: 1,
+      borderColor: theme.bg.card,
+      paddingHorizontal: 8,
+      paddingVertical: 5,
+      marginVertical: 2,
+    },
+    codeBody: {
+      color: theme.text.primary,
+    },
+  })
+}

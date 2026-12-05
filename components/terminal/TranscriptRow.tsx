@@ -2,6 +2,8 @@ import React, { memo, useState } from 'react'
 import { Pressable, StyleSheet, Text, View } from 'react-native'
 import { useTranslation } from 'react-i18next'
 import { MAX_FONT_SIZE_MULTIPLIER_MONO } from '@/constants/a11y'
+import { ANSI_PALETTE, type Theme } from '@/constants/theme'
+import { useThemedStyles } from '@/hooks/useThemedStyles'
 import { layoutDirectionStyle, ltrContentStyle } from '@/lib/rtl'
 import { cliPromptText } from '@/lib/cliPromptText'
 import { parseMarkdownFor } from '@/lib/markdown'
@@ -49,6 +51,7 @@ function indentContinuation(text: string): string {
 }
 
 function Result({ block }: { block: Extract<MessageContent, { type: 'tool_result' }> }) {
+  const { styles } = useThemedStyles(makeStyles)
   const { t } = useTranslation('terminal')
   const [expanded, setExpanded] = useState(false)
   const lines = block.content.trimEnd().split('\n')
@@ -93,6 +96,7 @@ function Block({
   role: Message['role']
   renderMarkdown: boolean
 }) {
+  const { styles } = useThemedStyles(makeStyles)
   switch (block.type) {
     case 'text': {
       if (role === 'user') {
@@ -165,6 +169,7 @@ export const TranscriptRow = memo(function TranscriptRow({
   /** Draw assistant prose as rendered markdown instead of its source. */
   renderMarkdown?: boolean
 }) {
+  const { styles } = useThemedStyles(makeStyles)
   return (
     <View style={styles.row} testID="terminal-transcript-row">
       {message.content.map((block, i) => (
@@ -174,44 +179,46 @@ export const TranscriptRow = memo(function TranscriptRow({
   )
 })
 
-const styles = StyleSheet.create({
-  row: {
-    ...layoutDirectionStyle('ltr'),
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-  },
-  text: {
-    ...ltrContentStyle,
-    color: '#e6edf3',
-    fontSize: 12,
-    fontFamily: 'monospace',
-    lineHeight: 18,
-  },
-  user: {
-    color: '#58a6ff',
-    fontWeight: '600',
-  },
-  // The `⏺` as its own column, so markdown list indentation starts from the
-  // body edge rather than from inside a prefixed string.
-  gutterRow: {
-    flexDirection: 'row',
-  },
-  gutterGlyph: {
-    width: 14,
-  },
-  gutterBody: {
-    flex: 1,
-  },
-  tool: {
-    color: '#d2a8ff',
-  },
-  dim: {
-    color: '#8b949e',
-  },
-  error: {
-    color: '#ff7b72',
-  },
-  fold: {
-    color: '#58a6ff',
-  },
-})
+function makeStyles(theme: Theme) {
+  return StyleSheet.create({
+    row: {
+      ...layoutDirectionStyle('ltr'),
+      paddingHorizontal: 8,
+      paddingVertical: 2,
+    },
+    text: {
+      ...ltrContentStyle,
+      color: theme.text.primary,
+      fontSize: 12,
+      fontFamily: 'monospace',
+      lineHeight: 18,
+    },
+    user: {
+      color: theme.text.accent,
+      fontWeight: '600',
+    },
+    // The `⏺` as its own column, so markdown list indentation starts from the
+    // body edge rather than from inside a prefixed string.
+    gutterRow: {
+      flexDirection: 'row',
+    },
+    gutterGlyph: {
+      width: 14,
+    },
+    gutterBody: {
+      flex: 1,
+    },
+    tool: {
+      color: ANSI_PALETTE[theme.colorMode][13],
+    },
+    dim: {
+      color: theme.text.secondary,
+    },
+    error: {
+      color: theme.text.danger,
+    },
+    fold: {
+      color: theme.text.accent,
+    },
+  })
+}

@@ -99,13 +99,7 @@ describe('figma plugin: code.js', () => {
     expect(jobs.filter(({ page }) => !allowedPages.includes(page))).toEqual([]);
     expect(jobs.filter(({ group }) => typeof group !== 'string' || group.length === 0)).toEqual([]);
     expect(jobs.filter(({ kind }) => !['asset', 'component', 'pattern'].includes(kind))).toEqual([]);
-    expect(jobs.filter(({ status }) => status !== 'stable').map(({ buildName }) => buildName)).toEqual([
-      'LeaveNotice',
-      'SessionActionSheet',
-      'EndSessionStatus',
-      'EndSessionDialogs',
-      'SlowQueryBanner',
-    ]);
+    expect(jobs.filter(({ status }) => status !== 'stable').map(({ buildName }) => buildName)).toEqual([]);
   });
 
   it('catalogs every source-linked public asset exactly once', () => {
@@ -186,18 +180,12 @@ describe('figma plugin: code.js', () => {
     expect(src).toContain('await figma.setCurrentPageAsync(pages.get(CATALOG_PAGES.start))');
   });
 
-  it('keeps the five issue 1167 assets beta until live validation', () => {
+  it('promotes the five issue 1167 assets to stable after live validation', () => {
     const runtime = catalogRuntime();
 
-    expect([...runtime.pendingBetaAssets]).toEqual([
-      'LeaveNotice',
-      'SessionActionSheet',
-      'EndSessionStatus',
-      'EndSessionDialogs',
-      'SlowQueryBanner',
-    ]);
-    expect(runtime.pendingBetaAssets.map(runtime.lifecycleFor)).toEqual(Array(5).fill('beta'));
-    expect(runtime.lifecycleFor('Button')).toBe('stable');
+    expect([...runtime.pendingBetaAssets]).toEqual([]);
+    expect(['LeaveNotice', 'SessionActionSheet', 'EndSessionStatus', 'EndSessionDialogs', 'SlowQueryBanner'].map(runtime.lifecycleFor))
+      .toEqual(Array(5).fill('stable'));
   });
 
   it('keeps the reference-screenshot label on Visual QA when rebuilding screens', () => {

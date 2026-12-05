@@ -35,6 +35,8 @@ Errors are listed in the toast and in the plugin console (Plugins → Developmen
   - `Now — dark`, rebuilt from component instances to match `e2e/visual/theme-gallery/theme-gallery-dark-now.png`
   - `Now — empty`
   - `Settings — servers`
+  - one frame per remaining route, built from component instances wherever a component exists: `Session — live`, `Session — starting`, `Conversation`, `Project`, `Browse`, `Diagnostics`, `Help & Feedback`, `Manage Favorites`, `Notification health`, `Pair`, `Paired devices`, `Server health`, `Backup & restore`.
+    A frame stays named `<name> (building)` until its builder finishes, so a timed-out job is rebuilt on the next run instead of passing as done.
 - **90 Visual QA:**
   - the 16 `e2e/visual/theme-gallery/*.png` reference screenshots, moved here and laid out 1/3 scale in two rows (Now, Projects) with one column per theme.
     They were uploaded over the MCP, which places them on another page, so this step collects them wherever they landed.
@@ -51,6 +53,8 @@ To switch themes:
 - **Theme → toggle dark / light** flips between `dark` and `light`; from any other theme it goes to `dark`.
 - That re-points every `color/*` alias, so every component and screen recolors at once.
 - `color/brand/*` is theme-independent and is never touched.
+- `color/ansi/*` and `color/code/*` come from outside the app's Theme objects (`ANSI_PALETTE`, Prism's vsDark / vsLight).
+  The plugin creates them in every palette on its first run, from `PALETTE_EXTRAS` in `code.js`, valued by each theme's color mode.
 
 ## Source of truth
 
