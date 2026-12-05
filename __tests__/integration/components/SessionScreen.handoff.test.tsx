@@ -209,6 +209,17 @@ describe('SessionScreen — hand off to terminal', () => {
     expect(mockReplace).toHaveBeenCalledWith('/')
   })
 
+  it('says the session is open in a terminal window when the server has no tmux', async () => {
+    mockHandoff.mockResolvedValue({ status: 'handed_off', terminalOpened: true })
+    await confirmHandoff()
+    await waitFor(() =>
+      expect(alertSpy).toHaveBeenCalledWith('Moved to tmux', "It's open in a terminal window on the computer.", [
+        expect.objectContaining({ text: 'Close' }),
+      ]),
+    )
+    expect(alertSpy.mock.calls[0][1]).not.toContain('Attach')
+  })
+
   it('offers only the plain hand-off when the server has no terminal app to open', async () => {
     mockServerInfo = { handoff: { openTerminal: false, terminalName: 'Ghostty' } }
     await openMenu()
@@ -268,7 +279,9 @@ describe('SessionScreen — hand off to terminal', () => {
   })
 
   it.each([
-    ['HANDOFF_LAUNCH_FAILED', "Stopped here, but tmux didn't start — resume it from the app."],
+    ['HANDOFF_LAUNCH_FAILED', "Stopped here, but it didn't restart on the computer — resume it from the app."],
+    ['TMUX_UNAVAILABLE', "tmux can't run on this computer, so the session wasn't moved."],
+    ['TERMINAL_UNAVAILABLE', "No tmux, and the terminal app isn't installed, so the session wasn't moved."],
     ['HANDOFF_KILL_TIMEOUT', "The session didn't stop, so it wasn't moved."],
     ['NOTHING_TO_RESUME', "Send a message first — there's nothing to resume yet."],
     ['NO_PID', "Couldn't hand off the session. Try again."],

@@ -146,6 +146,10 @@ function getHandoffFailedMessage(code: string | undefined, t: TFunction<'session
       return t('handoff.killTimeout')
     case 'NOTHING_TO_RESUME':
       return t('handoff.nothingToResume')
+    case 'TMUX_UNAVAILABLE':
+      return t('handoff.tmuxUnavailable')
+    case 'TERMINAL_UNAVAILABLE':
+      return t('handoff.terminalUnavailable')
     default:
       return t('handoff.failed')
   }
@@ -1108,7 +1112,9 @@ export default function SessionDetailScreen() {
     setHandoffVisible(false)
     try {
       const result = await handoff.mutateAsync({ openTerminal })
-      const attach = tSessions('handoff.attach', { command: result.attachCommand })
+      const attach = result.attachCommand
+        ? tSessions('handoff.attach', { command: result.attachCommand })
+        : tSessions('handoff.openInTerminal')
       // A native alert, not a toast: toasts render only on the home screen, and
       // the stop has already sent this screen to history.
       Alert.alert(tSessions('handoff.success'), openTerminal && result.terminalOpened === false

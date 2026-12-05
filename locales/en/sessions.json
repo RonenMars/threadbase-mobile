@@ -259,9 +259,12 @@
     "attach": "Attach with {{command}}",
     "terminalNotOpened": "Couldn't open {{terminal}}.",
     "failed": "Couldn't hand off the session. Try again.",
-    "launchFailed": "Stopped here, but tmux didn't start — resume it from the app.",
+    "launchFailed": "Stopped here, but it didn't restart on the computer — resume it from the app.",
     "killTimeout": "The session didn't stop, so it wasn't moved.",
-    "nothingToResume": "Send a message first — there's nothing to resume yet."
+    "nothingToResume": "Send a message first — there's nothing to resume yet.",
+    "openInTerminal": "It's open in a terminal window on the computer.",
+    "tmuxUnavailable": "tmux can't run on this computer, so the session wasn't moved.",
+    "terminalUnavailable": "No tmux, and the terminal app isn't installed, so the session wasn't moved."
   },
   "deleteDialog": {
     "title": "Delete this session?",
