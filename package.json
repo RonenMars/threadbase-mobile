@@ -93,7 +93,7 @@
     "@gorhom/bottom-sheet": "^5.2.14",
     "@react-native-async-storage/async-storage": "3.1.1",
     "@react-native-community/netinfo": "12.0.1",
-    "@sentry/react-native": "~8.35.0",
+    "@sentry/react-native": "~8.38.0",
     "@shopify/flash-list": "2.3.3",
     "@stablelib/chacha20poly1305": "^2.0.1",
     "@stablelib/hmac": "^2.0.2",
