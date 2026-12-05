@@ -19,8 +19,9 @@ import { layoutDirectionStyle } from '@/lib/rtl'
 // oneDark's saturated magenta/cyan tokens are tuned for a full editor pane;
 // in a narrow chat bubble with tight padding they read as neon. vsDark (VS
 // Code Dark+) carries the same intent at lower saturation — the same
-// reference point GitHub/Slack/Discord code blocks use.
-const CODE_THEME = themes.vsDark
+// reference point GitHub/Slack/Discord code blocks use. Light themes get its
+// light twin so plain tokens never land dark-on-dark.
+const CODE_THEMES = { dark: themes.vsDark, light: themes.vsLight }
 
 function useCodeStyles() {
   return useThemedStyles(makeStyles)
@@ -49,13 +50,14 @@ function DiffLines({ code, selectable }: { code: string; selectable: boolean }) 
 // costs tens of ms — memoized so CodeBlock-local state changes (the copied
 // flag) and parent re-renders don't re-tokenize the same code.
 const HighlightedCode = React.memo(function HighlightedCode({ code, language, selectable }: { code: string; language: Language; selectable: boolean }) {
-  const { styles } = useCodeStyles()
+  const { styles, theme } = useCodeStyles()
+  const codeTheme = CODE_THEMES[theme.colorMode]
   return (
-    <View style={[styles.codeBody, { backgroundColor: CODE_THEME.plain.backgroundColor }]}>
+    <View style={[styles.codeBody, { backgroundColor: codeTheme.plain.backgroundColor }]}>
       {language === 'diff' ? (
         <DiffLines code={code} selectable={selectable} />
       ) : (
-        <Highlight code={code} language={language} theme={CODE_THEME}>
+        <Highlight code={code} language={language} theme={codeTheme}>
           {({ tokens, getLineProps, getTokenProps }) => (
             <>
               {tokens.map((line, lineIdx) => {
@@ -122,7 +124,7 @@ function makeStyles(theme: Theme) {
       justifyContent: 'space-between',
       paddingHorizontal: spacing.sm,
       paddingVertical: spacing.xs,
-      backgroundColor: '#1c2128',
+      backgroundColor: theme.bg.secondary,
     },
     codeHeaderText: {
       color: theme.text.secondary,
