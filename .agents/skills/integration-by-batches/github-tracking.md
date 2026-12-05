@@ -74,11 +74,13 @@ After merging and releasing, add `"release": { "squash": [{ "pr": 11, "sha": "â€
 
 | Command | Does |
 |---|---|
-| `bootstrap [--dry-run] [--rename]` | creates or completes the Project, fields, labels and views; prints manual steps. `--rename` gives a board with the old title the ThreadWave title, description and README, renames its earlier views and updates the earlier preview filter: a public change, so run it only when the user asks |
+| `bootstrap [--dry-run] [--rename]` | checks every field's name and type, then creates or completes the Project, fields, labels and views; prints manual steps. A field with another type or a name GitHub reserves stops it with nothing changed. `--rename` gives a board with an earlier title the ThreadWave title, replaces a description or README that is still exactly an earlier generated text (an edited one stays), renames its earlier views and replaces view filters an earlier bootstrap generated (any other filter is reported and kept): a public change, so run it only when the user asks |
 | `publish --spec S --log L [--stage X]` | creates or updates the batch issue and its card; repeating it changes nothing |
 | `pull --spec S --log L` | reads ticks, notes, `/qa` comments, dependencies and stage; prints `conflicts`, `warnings` and `next` |
 | `deps --spec S --log L [--apply] [--gate qa\|merge\|release]` | judges dependencies; `--apply` blocks or unblocks the card; `--gate` exits 3 while closed |
-| `report [--run ID]` | batches by stage |
+| `report [--run ID]` | wave records by stage; other cards on the board are left out |
+| `sync [--exclude R#N]â€¦ [--approve R#N]â€¦ [--journal P] [--apply]` | adds the open issues of the Threadbase repositories to the board as cards; a dry run without `--apply`. See Sync below |
+| `sync --rollback [--journal P] [--apply]` | archives the cards `sync` added that are still on the board; a dry run without `--apply`; deletes nothing |
 | `check FILEâ€¦` | runs the sensitive-content rules on files |
 
 `publish` and `pull` print `wave`, `waveRun` and `revision`.
@@ -97,6 +99,20 @@ After merging and releasing, add `"release": { "squash": [{ "pr": 11, "sha": "â€
 | 6 | sensitive content, nothing written | rewrite the text; matched values are never printed |
 
 If GitHub cannot be read, say the remote state is unverified. Don't assume a result, and don't write `gh` calls by hand to replace the tool.
+
+## Sync
+
+`sync` reads the 17 repositories in `BOARD_REPOS` and stops with nothing written if one is missing or archived, or if a read comes back short.
+It skips pull requests, wave records, issues already on the board and each `--exclude`.
+It holds an issue that breaks a sensitive-content rule, carries the `security` label or was opened by anyone but the owner, and names it by `repo#N` and rule only.
+Each card gets Repos, Priority from a P0-P3 label, and the Work Type and Tags options named like its labels; nothing else, and no issue is changed.
+
+- Run the dry run first and show the user its counts, held issues, `unmapped` labels and `noPriority` list.
+  Never print a held issue's title or body, even after it is approved.
+- Run `--apply` only on the user's yes, and pass `--approve repo#N` only for issues the user names.
+- Exit 4 from a rate limit: wait the seconds it names, then rerun the same command; it continues where it stopped.
+- The journal (`~/.local/state/tb-qa/sync-journal.log`, outside every repository) records each card's `repo#N`, card id and the time its add started; never edit it by hand.
+- The board's "Auto-add sub-issues to project" workflow may add the sub-issues of an added issue: those cards are GitHub's, get no fields, and `--rollback` leaves them.
 
 ## Lifecycle checkpoints
 
