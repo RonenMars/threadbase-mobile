@@ -648,6 +648,13 @@ export interface ServerInfo {
    * the host. Present only when the host has run `tb-streamer handoff setup`.
    */
   handoff?: { openTerminal: boolean; terminalName?: string }
+  /**
+   * Additive: Connect live, typing into the tmux pane of an agent started
+   * outside Threadbase. Present only when the host turned it on. `leases` and
+   * `input` say this server has connect/input/disconnect; a server with only
+   * `screen` is phase 1 and read-only. Read through `serverSupportsLiveControl`.
+   */
+  externalControl?: { runtime?: string; screen?: boolean; input?: boolean; leases?: boolean }
   /** Additive: this server's route on the Threadbase relay. Absent when its relay is off. */
   relayUrl?: string
 }
