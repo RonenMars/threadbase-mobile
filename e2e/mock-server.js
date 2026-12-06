@@ -365,6 +365,9 @@ async function handleRequest(req, res) {
     if (conversationMatch[1] === 'conv-q1152') {
       return json(res, 200, readFixture('conv-q1152.json'))
     }
+    if (conversationMatch[1] === 'conv-multi-agent') {
+      return json(res, 200, readFixture('conv-multi-agent.json'))
+    }
     if (conversationMatch[1] === 'conv-scrollback') {
       return json(res, 200, readFixture('conv-scrollback.json'))
     }
@@ -487,6 +490,10 @@ async function handleRequest(req, res) {
     // (used by the keyboard-layout e2e flow).
     if (sessionMatch[1] === 'session-waiting') {
       return json(res, 200, readFixture('session-waiting-input.json'))
+    }
+    // multiAgent: true, no PTY — the multi_agent_session flow (#1629).
+    if (sessionMatch[1] === 'session-multi-agent') {
+      return json(res, 200, readFixture('session-multi-agent.json'))
     }
     if (sessionMatch[1] === 'session-first-run') {
       return json(res, 200, readFixture('session-first-run.json'))
@@ -767,6 +774,26 @@ async function handleRequest(req, res) {
     sessionUpdates.set(session.id, session)
     broadcast({ type: 'session_update', session })
     return json(res, 200, { ok: true, session })
+  }
+
+  // Pushes an agent_output frame, the way a multi-agent streamer broadcasts a
+  // stage of a turn. Only the `done` stage is the reply the app shows.
+  if (method === 'POST' && p === '/__test__/agent-output') {
+    let body
+    try {
+      body = await readJsonBody(req)
+    } catch {
+      return json(res, 400, { error: 'Invalid JSON body' })
+    }
+    broadcast({
+      type: 'agent_output',
+      sessionId: body?.sessionId ?? 'session-multi-agent',
+      turnId: body?.turnId ?? 'turn-1',
+      role: body?.role ?? 'signoff',
+      stage: body?.stage ?? 'done',
+      content: body?.content ?? '',
+    })
+    return json(res, 200, { ok: true })
   }
 
   if (method === 'POST' && p === '/__test__/question') {

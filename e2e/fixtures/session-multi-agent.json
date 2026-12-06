@@ -1,0 +1,12 @@
+{
+  "id": "session-multi-agent",
+  "status": "waiting_input",
+  "ptyAttached": false,
+  "multiAgent": true,
+  "conversationId": "conv-multi-agent",
+  "projectPath": "/workspace/northstar-commerce/apps/storefront",
+  "projectName": "storefront",
+  "elapsedMs": 12000,
+  "promptCount": 1,
+  "startedAt": "2026-05-01T10:00:00.000Z"
+}

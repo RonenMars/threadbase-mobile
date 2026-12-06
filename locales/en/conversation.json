@@ -151,5 +151,14 @@
     "quote": "Quote Message",
     "selectTitle": "Select Text",
     "done": "Done"
+  },
+  "multiAgent": {
+    "placeholder": "Message the agents…",
+    "send": "Send",
+    "turnFailed": "This turn failed",
+    "busy": "The agents are still working. Try again in a moment.",
+    "historyFull": "This conversation is full.",
+    "newConversation": "Start a new conversation",
+    "sendFailed": "Couldn't send your message."
   }
 }

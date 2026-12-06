@@ -78,6 +78,8 @@ interface SettingsStore {
   terminalRenderMarkdown: boolean
   /** Browse yellow note for `version_unverified`. Default off. */
   showProviderVersionWarning: boolean
+  /** Open a session the streamer marks `multiAgent` as a conversation. Default off. */
+  multiAgentSessions: boolean
   locale: SupportedLocale
   biometricLock: boolean
   /** Standing Anonymous Diagnostics consent (Sentry). Default OFF. See
@@ -118,6 +120,7 @@ interface SettingsStore {
   setBoardColumn: (v: BoardColumnId) => void
   setTerminalRenderMarkdown: (v: boolean) => void
   setShowProviderVersionWarning: (v: boolean) => void
+  setMultiAgentSessions: (v: boolean) => void
   setLocale: (locale: SupportedLocale) => void
   setBiometricLock: (v: boolean) => void
   setAnonymousDiagnosticsEnabled: (v: boolean) => void
@@ -162,6 +165,7 @@ interface PersistedSettings {
   boardColumn: BoardColumnId | null
   terminalRenderMarkdown: boolean
   showProviderVersionWarning: boolean
+  multiAgentSessions: boolean
   locale: SupportedLocale
   biometricLock: boolean
   anonymousDiagnosticsEnabled: boolean
@@ -214,6 +218,7 @@ export const useSettingsStore = create<SettingsStore>((set) => ({
   boardColumn: null,
   terminalRenderMarkdown: true,
   showProviderVersionWarning: false,
+  multiAgentSessions: false,
   locale: DEFAULT_LOCALE,
   biometricLock: false,
   anonymousDiagnosticsEnabled: false,
@@ -250,6 +255,7 @@ export const useSettingsStore = create<SettingsStore>((set) => ({
   setTerminalRenderMarkdown: (terminalRenderMarkdown) => set({ terminalRenderMarkdown }),
   setShowProviderVersionWarning: (showProviderVersionWarning) =>
     set({ showProviderVersionWarning }),
+  setMultiAgentSessions: (multiAgentSessions) => set({ multiAgentSessions }),
   setLocale: (locale) => set({ locale }),
   setBiometricLock: (biometricLock) => set({ biometricLock }),
   setAnonymousDiagnosticsEnabled: (anonymousDiagnosticsEnabled) => set({ anonymousDiagnosticsEnabled }),
@@ -294,6 +300,7 @@ export const useSettingsStore = create<SettingsStore>((set) => ({
         terminalRenderMarkdown: parsed.terminalRenderMarkdown ?? state.terminalRenderMarkdown,
         showProviderVersionWarning:
           parsed.showProviderVersionWarning ?? state.showProviderVersionWarning,
+        multiAgentSessions: parsed.multiAgentSessions ?? state.multiAgentSessions,
         locale: SUPPORTED_LOCALES.some(({ code }) => code === parsed.locale)
           ? parsed.locale
           : DEFAULT_LOCALE,
@@ -355,6 +362,7 @@ export function persistSettingsNow(): Promise<void> {
     boardColumn: state.boardColumn,
     terminalRenderMarkdown: state.terminalRenderMarkdown,
     showProviderVersionWarning: state.showProviderVersionWarning,
+    multiAgentSessions: state.multiAgentSessions,
     locale: state.locale,
     biometricLock: state.biometricLock,
     anonymousDiagnosticsEnabled: state.anonymousDiagnosticsEnabled,

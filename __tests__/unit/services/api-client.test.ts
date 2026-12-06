@@ -129,6 +129,19 @@ describe('api.get', () => {
     await expect(api.get('/api/broken')).rejects.toThrow(NetworkError)
   })
 
+  it('carries retryAfterMs from a 429 SESSION_BUSY body', async () => {
+    mockFetch.mockResolvedValueOnce({
+      ok: false,
+      status: 429,
+      json: jest.fn().mockResolvedValue({ error: 'busy', code: 'SESSION_BUSY', retryAfterMs: 1500 }),
+    })
+    await expect(api.post('/api/sessions/s1/input', { text: 'hi' })).rejects.toMatchObject({
+      status: 429,
+      code: 'SESSION_BUSY',
+      retryAfterMs: 1500,
+    })
+  })
+
   it('records the explicit server warm-up response for fetch endpoints', async () => {
     mockFetch.mockResolvedValueOnce({
       ok: false,

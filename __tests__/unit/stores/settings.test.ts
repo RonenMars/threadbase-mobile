@@ -29,6 +29,7 @@ beforeEach(() => {
     sessionLeaveAction: 'leave',
     skipLeaveNotice: false,
     showProviderVersionWarning: false,
+    multiAgentSessions: false,
     locale: 'he',
   })
 })
@@ -489,6 +490,34 @@ describe('SettingsStore – showProviderVersionWarning', () => {
     )
     await useSettingsStore.getState().hydrate()
     expect(useSettingsStore.getState().showProviderVersionWarning).toBe(true)
+  })
+})
+
+describe('SettingsStore – multiAgentSessions', () => {
+  it('defaults to off', () => {
+    expect(useSettingsStore.getInitialState().multiAgentSessions).toBe(false)
+  })
+
+  it('keeps it off when saved state predates the setting', async () => {
+    useSettingsStore.setState({ multiAgentSessions: false })
+    ;(AsyncStorage.getItem as jest.Mock).mockResolvedValueOnce(
+      JSON.stringify({ showProviderVersionWarning: true, leaveAction: 'kill' }),
+    )
+    await useSettingsStore.getState().hydrate()
+    expect(useSettingsStore.getState().multiAgentSessions).toBe(false)
+    expect(useSettingsStore.getState().sessionLeaveAction).toBe('kill')
+  })
+
+  it('persists and hydrates the toggle', async () => {
+    useSettingsStore.getState().setMultiAgentSessions(true)
+    await persistSettingsNow()
+    const raw = (AsyncStorage.setItem as jest.Mock).mock.calls.at(-1)
+    expect(JSON.parse(raw[1]).multiAgentSessions).toBe(true)
+
+    useSettingsStore.setState({ multiAgentSessions: false })
+    ;(AsyncStorage.getItem as jest.Mock).mockResolvedValueOnce(JSON.stringify({ multiAgentSessions: true }))
+    await useSettingsStore.getState().hydrate()
+    expect(useSettingsStore.getState().multiAgentSessions).toBe(true)
   })
 })
 

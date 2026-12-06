@@ -24,6 +24,8 @@ export class NetworkError extends Error {
   warmupState?: ServerWarmupState
   /** The HTTP status the server actually returned, when there was one — undefined for a request that never reached the server. */
   status?: number
+  /** How long the server asked the client to wait before retrying (429 `SESSION_BUSY`). */
+  retryAfterMs?: number
   constructor(message: string, code?: string, warmupState?: ServerWarmupState, status?: number) {
     super(message)
     this.name = 'NetworkError'
@@ -468,7 +470,9 @@ async function sendRequest<T>(
     if (response.status === 409 && code === 'CONVERSATION_BUSY') {
       throw new ConversationBusyError(detail || 'Conversation is busy', errBody ?? {})
     }
-    throw new NetworkError(detail || `Server returned ${response.status}`, code, warmupState, response.status)
+    const error = new NetworkError(detail || `Server returned ${response.status}`, code, warmupState, response.status)
+    if (typeof errBody?.retryAfterMs === 'number') error.retryAfterMs = errBody.retryAfterMs
+    throw error
   }
 
   // A 204 has no body, so response.json() would throw on a request that succeeded.

@@ -1,0 +1,25 @@
+{
+  "meta": {
+    "id": "conv-multi-agent",
+    "project_name": "storefront",
+    "project_path": "/workspace/northstar-commerce/apps/storefront",
+    "last_updated_at": "2026-05-01T10:01:00Z",
+    "message_count": 2
+  },
+  "messages": [
+    {
+      "message_index": 0,
+      "uuid": "ma-0",
+      "role": "user",
+      "timestamp": "2026-05-01T10:00:00Z",
+      "text": "Which checkout tests are flaky?"
+    },
+    {
+      "message_index": 1,
+      "uuid": "ma-1",
+      "role": "assistant",
+      "timestamp": "2026-05-01T10:01:00Z",
+      "text": "Two: the coupon retry and the address autofill."
+    }
+  ]
+}

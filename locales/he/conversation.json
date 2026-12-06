@@ -154,5 +154,14 @@
     "quote": "ציטוט ההודעה",
     "selectTitle": "בחירת טקסט",
     "done": "סיום"
+  },
+  "multiAgent": {
+    "placeholder": "כתוב לסוכנים…",
+    "send": "שלח",
+    "turnFailed": "הסבב הזה נכשל",
+    "busy": "הסוכנים עדיין עובדים. נסה שוב בעוד רגע.",
+    "historyFull": "השיחה הזו מלאה.",
+    "newConversation": "התחל שיחה חדשה",
+    "sendFailed": "לא ניתן לשלוח את ההודעה."
   }
 }

@@ -275,6 +275,8 @@ export default function SettingsScreen() {
     setSkipLeaveNotice,
     showProviderVersionWarning,
     setShowProviderVersionWarning,
+    multiAgentSessions,
+    setMultiAgentSessions,
     terminalRenderMarkdown,
     setTerminalRenderMarkdown,
     colorScheme,
@@ -689,6 +691,13 @@ await refreshServerInfo(serverId)
           testID="settings-terminal-markdown-toggle"
         />
         <Text style={s.rowNote}>{t('session.terminalMarkdownNote')}</Text>
+        <SettingsRow
+          label={t('session.multiAgentSessions')}
+          value={multiAgentSessions}
+          onValueChange={setMultiAgentSessions}
+          testID="settings-multi-agent-sessions-toggle"
+        />
+        <Text style={s.rowNote}>{t('session.multiAgentSessionsNote')}</Text>
         {__DEV__ ? (
           <>
             <SettingsRow

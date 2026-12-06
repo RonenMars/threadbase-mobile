@@ -21,6 +21,8 @@
     "chatViewNote": "הצג סשנים חיים כבועות צ'אט במקום פלט טרמינל RAW.",
     "terminalMarkdown": "הצג markdown מעוצב",
     "terminalMarkdownNote": "עצב את פלט הסוכן בתצוגת הטרמינל — כותרות, רשימות והדגשה. כבה כדי לראות בדיוק את מה שהסוכן הפיק.",
+    "multiAgentSessions": "שיחות מרובות סוכנים",
+    "multiAgentSessionsNote": "פתח שיחה מרובת סוכנים כשיחה, בלי טרמינל.",
     "leaveAction": "כשיוצאים מסשן חי",
     "leaveActionAsk": "שאל אותי",
     "leaveActionKill": "סיים מיד",

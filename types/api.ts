@@ -117,6 +117,11 @@ export interface Session {
   /** Conversation ID for the live JSONL log backing this session. */
   conversationId?: string | null
   /**
+   * Set by a streamer whose worker/reviewer pipeline owns this session: there is
+   * no PTY, and the conversation is the only surface. Additive; older servers omit it.
+   */
+  multiAgent?: boolean
+  /**
    * Codex only: the rollout UUID discovered after the CLI creates its JSONL.
    * Distinct from `conversationId` (stable live-session / deep-link alias ===
    * session.id). Prefer this for REST conversation history when present.
