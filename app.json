@@ -77,7 +77,7 @@
         "expo-speech-recognition",
         {
           "microphonePermission": "Threadbase needs the microphone to dictate prompts.",
-          "speechRecognitionPermission": "Threadbase converts your speech to text on-device."
+          "speechRecognitionPermission": "Threadbase converts your speech to text on-device. If you turn on online speech recognition in Threadbase Settings, your audio may be sent to Apple."
         }
       ],
       "expo-font",

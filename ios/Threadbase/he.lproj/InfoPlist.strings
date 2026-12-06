@@ -2,5 +2,5 @@
 "NSCameraUsageDescription" = "משמש לסריקת קוד QR בהגדרת שרת ולצירוף תמונות לסשני הקוד שלך.";
 "NSPhotoLibraryUsageDescription" = "משמש לצירוף תמונות מהגלריה שלך לסשני הקוד שלך.";
 "NSMicrophoneUsageDescription" = "Threadbase זקוק למיקרופון כדי להכתיב פרומפטים.";
-"NSSpeechRecognitionUsageDescription" = "Threadbase ממיר את הדיבור שלך לטקסט ישירות על המכשיר.";
+"NSSpeechRecognitionUsageDescription" = "Threadbase ממיר את הדיבור שלך לטקסט ישירות על המכשיר. אם תפעיל זיהוי דיבור מקוון בהגדרות Threadbase, ייתכן שהשמע יישלח ל-Apple.";
 "NSLocalNetworkUsageDescription" = "Threadbase משתמש ברשת המקומית כדי למצוא ולהתחבר למחשב המקושר שלך.";

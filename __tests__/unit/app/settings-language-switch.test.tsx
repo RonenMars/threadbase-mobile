@@ -15,7 +15,7 @@ import { useSettingsStore } from '@/stores/settings'
 describe('settings language switch', () => {
   beforeEach(async () => {
     jest.clearAllMocks()
-    useSettingsStore.setState({ locale: 'en' })
+    useSettingsStore.setState({ locale: 'en', speechLanguage: null, allowOnlineSpeechRecognition: false })
     await i18n.changeLanguage('en')
     Object.defineProperty(I18nManager, 'isRTL', { configurable: true, value: false })
     jest.spyOn(I18nManager, 'forceRTL').mockImplementation(() => undefined)
@@ -32,7 +32,7 @@ describe('settings language switch', () => {
   it('switches English → Hebrew in place, with no alert, no forceRTL and no reload', async () => {
     const screen = await render(<SettingsScreen />)
 
-    await fireEvent.press(screen.getByText('עברית'))
+    await fireEvent.press(screen.getByTestId('settings-language-he'))
 
     await waitFor(() => {
       expect(useSettingsStore.getState().locale).toBe('he')
@@ -43,7 +43,7 @@ describe('settings language switch', () => {
     expect(I18nManager.forceRTL).not.toHaveBeenCalled()
     expect(Alert.alert).not.toHaveBeenCalled()
     // The screen was never torn down — the same tree is still mounted.
-    expect(screen.getByText('עברית')).toBeTruthy()
+    expect(screen.getByTestId('settings-language-he')).toBeTruthy()
   })
 
   it('switches Hebrew → English back to LTR with no reload, even when native state says RTL', async () => {
@@ -52,7 +52,7 @@ describe('settings language switch', () => {
     Object.defineProperty(I18nManager, 'isRTL', { configurable: true, value: true })
     const screen = await render(<SettingsScreen />)
 
-    await fireEvent.press(screen.getByText('English'))
+    await fireEvent.press(screen.getByTestId('settings-language-en'))
 
     await waitFor(() => {
       expect(useSettingsStore.getState().locale).toBe('en')
@@ -66,10 +66,30 @@ describe('settings language switch', () => {
   it('switches between two LTR languages with no reload', async () => {
     const screen = await render(<SettingsScreen />)
 
-    await fireEvent.press(screen.getByText('Русский'))
+    await fireEvent.press(screen.getByTestId('settings-language-ru'))
 
     await waitFor(() => expect(i18n.language).toBe('ru'))
     expect(i18n.dir()).toBe('ltr')
     expect(Updates.reloadAsync).not.toHaveBeenCalled()
+  })
+
+  it('stores a speech language only while it differs from the display language', async () => {
+    const screen = await render(<SettingsScreen />)
+
+    await fireEvent.press(screen.getByTestId('settings-speech-language-he'))
+    expect(useSettingsStore.getState().speechLanguage).toBe('he')
+    expect(useSettingsStore.getState().locale).toBe('en')
+    expect(screen.getByTestId('settings-speech-language-he').props.accessibilityState.selected).toBe(true)
+
+    await fireEvent.press(screen.getByTestId('settings-speech-language-en'))
+    expect(useSettingsStore.getState().speechLanguage).toBeNull()
+  })
+
+  it('turns online speech recognition on only from its switch', async () => {
+    const screen = await render(<SettingsScreen />)
+
+    await fireEvent(screen.getByTestId('settings-online-speech'), 'valueChange', true)
+
+    expect(useSettingsStore.getState().allowOnlineSpeechRecognition).toBe(true)
   })
 })

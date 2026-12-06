@@ -2,5 +2,5 @@
 "NSCameraUsageDescription" = "Used for QR code scanning during server setup and for attaching photos to your coding sessions.";
 "NSPhotoLibraryUsageDescription" = "Used to attach photos from your library to your coding sessions.";
 "NSMicrophoneUsageDescription" = "Threadbase needs the microphone to dictate prompts.";
-"NSSpeechRecognitionUsageDescription" = "Threadbase converts your speech to text on-device.";
+"NSSpeechRecognitionUsageDescription" = "Threadbase converts your speech to text on-device. If you turn on online speech recognition in Threadbase Settings, your audio may be sent to Apple.";
 "NSLocalNetworkUsageDescription" = "Threadbase uses the local network to find and connect to your paired computer.";

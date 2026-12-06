@@ -27,7 +27,7 @@ Each line is tagged `[shipped]` (works out of the box), `[operator-enabled]` (ne
 - [shipped] Export conversation — share a full transcript as Markdown.
 - [shipped] Draft persistence — unsent composer text is saved per session.
 - [shipped] Attach photos and files to a prompt — camera, photo library, or file picker, with HEIC converted to JPEG.
-- [shipped] Voice dictation — on-device speech-to-text for composing prompts.
+- [shipped] Voice dictation — speech-to-text for composing prompts, in the display language or a separate speech language chosen in Settings. Recognition is on-device by default (Android needs 13 or later); an opt-in setting allows online recognition, which may send audio to Apple or Google.
 - [shipped] Diff review — view file changes from a session and send a review note back into it.
 - [operator-enabled] iOS Live Activities — lock-screen/Dynamic Island session status; requires the streamer operator to enable a flag and configure APNs.
 - [shipped] Android session notification — ongoing notification showing live session status.

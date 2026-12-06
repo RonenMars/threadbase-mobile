@@ -444,6 +444,7 @@ jest.mock('expo-speech-recognition', () => ({
     start: jest.fn(),
     stop: jest.fn(),
     abort: jest.fn(),
+    supportsOnDeviceRecognition: jest.fn(() => true),
   },
   useSpeechRecognitionEvent: jest.fn(),
 }))
