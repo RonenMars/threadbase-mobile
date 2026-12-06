@@ -828,7 +828,6 @@
   "sessions.json:status.stale": "189cc40c2206",
   "sessions.json:status.needsYou": "0d9d0df1102b",
   "sessions.json:status.working": "3b4dfc971393",
-  "sessions.json:status.resumable": "6a089f6669a5",
   "sessions.json:status.cantResume": "142df531a7eb",
   "sessions.json:status.external": "8d10c693b773",
   "sessions.json:phase.thinking": "d08d8da0b3e1",

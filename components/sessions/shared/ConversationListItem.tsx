@@ -166,8 +166,8 @@ export function ConversationListItem(props: ConversationListItemProps) {
 
   const tierColor = tier ? colorForToken(theme, tierColorToken(tier)) : null
   const liveRow = tier ? isLiveTier(tier) : false
-  // Rows drop the External word; the marker still identifies the live session.
-  const badgeTier = tier === 'external' ? undefined : tier
+  // Rows drop the External and Resumable words; External keeps its live marker.
+  const badgeTier = tier === 'external' || tier === 'resumable' ? undefined : tier
   const serverVisible = shouldShowServer(
     showServer,
     activeServerCount,
