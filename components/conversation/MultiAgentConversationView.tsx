@@ -25,7 +25,6 @@ import type { Message } from '@/types/api'
 interface Props {
   serverId: string
   sessionId: string
-  conversationId: string
 }
 
 type Row =
@@ -60,8 +59,12 @@ function sendErrorText(error: SendError, t: TFunction<'conversation'>): string {
  * comes from the conversation endpoint, so a phone that joins after the turn ended
  * still sees the answer; live `agent_output` / `turn_failure` frames layer on top
  * until the next history fetch carries them.
+ *
+ * History is read by session id, not `session.conversationId`: the streamer writes
+ * every turn to `<sessionId>.jsonl`, and a resumed session keeps the old
+ * conversationId, which would show the old turns and never the new ones.
  */
-export function MultiAgentConversationView({ serverId, sessionId, conversationId }: Props) {
+export function MultiAgentConversationView({ serverId, sessionId }: Props) {
   const theme = useTheme()
   const styles = useMemo(() => makeStyles(theme), [theme])
   const { t } = useTranslation('conversation')
@@ -69,7 +72,7 @@ export function MultiAgentConversationView({ serverId, sessionId, conversationId
   const router = useRouter()
   const keyboardInset = useKeyboardInset()
 
-  const { data, fetchNextPage, hasNextPage, isFetchingNextPage } = useConversation(serverId, conversationId, {
+  const { data, fetchNextPage, hasNextPage, isFetchingNextPage } = useConversation(serverId, sessionId, {
     maxBytes: SESSION_HISTORY_MAX_BYTES,
   })
   const { onStartReached } = useVirtualizedMessageList({
@@ -78,8 +81,8 @@ export function MultiAgentConversationView({ serverId, sessionId, conversationId
   const [live, setLive] = useState<Row[]>([])
 
   const refetchHistory = useCallback(() => {
-    void qc.invalidateQueries({ queryKey: ['conversation', serverId, conversationId] })
-  }, [qc, serverId, conversationId])
+    void qc.invalidateQueries({ queryKey: ['conversation', serverId, sessionId] })
+  }, [qc, serverId, sessionId])
 
   useEffect(() => {
     const client = wsManager.getClient(serverId)

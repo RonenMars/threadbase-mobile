@@ -1445,7 +1445,6 @@ export default function SessionDetailScreen() {
           <MultiAgentConversationView
             serverId={serverId}
             sessionId={session.id}
-            conversationId={session.conversationId ?? session.id}
           />
         ) : isLive ? (
           <View style={styles.flex}>

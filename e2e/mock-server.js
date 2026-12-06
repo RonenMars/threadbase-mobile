@@ -365,7 +365,10 @@ async function handleRequest(req, res) {
     if (conversationMatch[1] === 'conv-q1152') {
       return json(res, 200, readFixture('conv-q1152.json'))
     }
-    if (conversationMatch[1] === 'conv-multi-agent') {
+    // A multi-agent session's history lives under its session id. The fixture's
+    // conversationId stays different, as on a resumed session, so fetching by it
+    // would get the empty body.
+    if (conversationMatch[1] === 'session-multi-agent') {
       return json(res, 200, readFixture('conv-multi-agent.json'))
     }
     if (conversationMatch[1] === 'conv-scrollback') {

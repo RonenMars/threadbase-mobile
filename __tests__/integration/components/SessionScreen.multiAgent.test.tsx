@@ -29,8 +29,8 @@ jest.mock('expo-speech-recognition', () => ({
 jest.mock('@/components/conversation/MultiAgentConversationView', () => {
   const { Text } = require('react-native')
   return {
-    MultiAgentConversationView: ({ conversationId }: { conversationId: string }) => (
-      <Text testID="multi-agent-view">{conversationId}</Text>
+    MultiAgentConversationView: ({ sessionId }: { sessionId: string }) => (
+      <Text testID="multi-agent-view">{sessionId}</Text>
     ),
   }
 })
@@ -122,7 +122,8 @@ describe('SessionScreen — multi-agent sessions', () => {
   it('opens a multi-agent session as its conversation when the setting is on', async () => {
     mockSettings.multiAgentSessions = true
     const { getByTestId } = await render(<SessionDetailScreen />, { wrapper: createWrapper() })
-    expect(getByTestId('multi-agent-view').props.children).toBe(CONV_ID)
+    // A resumed session keeps the old conversationId; its new turns live under the session id.
+    expect(getByTestId('multi-agent-view').props.children).toBe('sess-ma')
     expect(mockReplace).not.toHaveBeenCalled()
   })
 
@@ -131,7 +132,6 @@ describe('SessionScreen — multi-agent sessions', () => {
     mockParams.starting = '1'
     mockSession = { ...multiAgentSession, status: 'running', promptCount: 0, conversationId: undefined }
     const { getByTestId } = await render(<SessionDetailScreen />, { wrapper: createWrapper() })
-    // A new conversation's id is the session id.
     expect(getByTestId('multi-agent-view').props.children).toBe('sess-ma')
   })
 

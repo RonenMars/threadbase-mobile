@@ -9,16 +9,15 @@ const mockPost = jest.fn()
 const mockPush = jest.fn()
 const mockInvalidate = jest.fn()
 const mockAnswerPermission = jest.fn()
+const mockUseConversation = jest.fn()
 let mockHistory: Message[] = []
 let mockActiveQuestion: Record<string, unknown> | null = null
 
 jest.mock('@/hooks/useConversations', () => ({
-  useConversation: () => ({
-    data: { messages: mockHistory },
-    fetchNextPage: jest.fn(),
-    hasNextPage: false,
-    isFetchingNextPage: false,
-  }),
+  useConversation: (serverId: string, conversationId: string) => {
+    mockUseConversation(serverId, conversationId)
+    return { data: { messages: mockHistory }, fetchNextPage: jest.fn(), hasNextPage: false, isFetchingNextPage: false }
+  },
 }))
 jest.mock('@/hooks/useSessionActions', () => ({
   useSessionActions: () => ({ respondToQuestion: {}, answerPermission: {}, answerPrompt: {} }),
@@ -92,7 +91,7 @@ async function emit(type: string, payload: Record<string, unknown>) {
 }
 
 function renderView() {
-  return render(<MultiAgentConversationView serverId="srv1" sessionId="sess-ma" conversationId="conv-ma" />)
+  return render(<MultiAgentConversationView serverId="srv1" sessionId="sess-ma" />)
 }
 
 function texts(view: Awaited<ReturnType<typeof render>>, testID: string): string[] {
@@ -106,6 +105,7 @@ describe('MultiAgentConversationView', () => {
     mockPush.mockReset()
     mockInvalidate.mockReset()
     mockAnswerPermission.mockReset()
+    mockUseConversation.mockReset()
     mockHistory = []
     mockActiveQuestion = null
   })
@@ -119,6 +119,7 @@ describe('MultiAgentConversationView', () => {
     const view = await renderView()
     expect(texts(view, 'msg-user')).toEqual(['the question'])
     expect(texts(view, 'msg-assistant')).toEqual(['the answer'])
+    expect(mockUseConversation).toHaveBeenCalledWith('srv1', 'sess-ma')
   })
 
   it('shows the done answer live and ignores drafts and other sessions', async () => {
@@ -130,14 +131,14 @@ describe('MultiAgentConversationView', () => {
 
     await emit('agent_output', { sessionId: 'sess-ma', turnId: 't1', role: 'signoff', content: 'final', stage: 'done' })
     expect(texts(view, 'msg-assistant')).toEqual(['final'])
-    expect(mockInvalidate).toHaveBeenCalledWith({ queryKey: ['conversation', 'srv1', 'conv-ma'] })
+    expect(mockInvalidate).toHaveBeenCalledWith({ queryKey: ['conversation', 'srv1', 'sess-ma'] })
   })
 
   it('shows the live answer once when the history refetch carries it', async () => {
     const view = await renderView()
     await emit('agent_output', { sessionId: 'sess-ma', turnId: 't1', role: 'signoff', content: 'final', stage: 'done' })
     mockHistory = [msg('h1', 'assistant', 'final', 0)]
-    await view.rerender(<MultiAgentConversationView serverId="srv1" sessionId="sess-ma" conversationId="conv-ma" />)
+    await view.rerender(<MultiAgentConversationView serverId="srv1" sessionId="sess-ma" />)
     expect(texts(view, 'msg-assistant')).toEqual(['final'])
   })
 
