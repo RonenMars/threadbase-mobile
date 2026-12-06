@@ -1,6 +1,6 @@
 # Pre-release Open Items by Severity — status update
 
-> **Superseded** by [`followups/RELEASE-READINESS-2026-08-10.md`](./followups/RELEASE-READINESS-2026-08-10.md). Several items listed open here have since shipped.
+> **Superseded** by [`followups/RELEASE-READINESS-2026-08-10.md`](https://github.com/RonenMars/threadbase-mobile/blob/94145f1b/docs/followups/RELEASE-READINESS-2026-08-10.md). Several items listed open here have since shipped.
 
 > **Derived from:** [`pre-relase-backlog-and-roadmap-analysis-2026-07-18.md`](./pre-relase-backlog-and-roadmap-analysis-2026-07-18.md)  
 > **Original snapshot:** 2026-07-18 · **Status update:** 2026-07-19  
@@ -24,7 +24,7 @@
 
 | Item | Priority | Effort | Status | Type |
 |---|---:|---:|---|---|
-| [E2E remaining work](./e2e-remaining-work.md) — Maestro release suite | P0 | M | Partial — unit E2E pass; native Maestro release suite not green | Maintenance / test |
+| [E2E remaining work](https://github.com/RonenMars/threadbase-mobile/blob/94145f1b/docs/e2e-remaining-work.md) — Maestro release suite | P0 | M | Partial — unit E2E pass; native Maestro release suite not green | Maintenance / test |
 | Feature 36 — production/legal/store evidence | P0 | M | Partial — code path improved in #343; store consoles, legal, Sentry dashboard, on-device checks remain human-only | Privacy |
 
 ## High severity (still open)
@@ -32,8 +32,8 @@
 | Item | Priority | Effort | Status | Type |
 |---|---:|---:|---|---|
 | Expo Router typed-route / typecheck failures | P0 | S | Open — CI credibility; not first-session UX | Bug / CI |
-| [Feature 17](./ROADMAP.md#feature-17--expand-maestro-e2e-coverage-to-high-value-flows) — Maestro coverage | P0 | M | Partial — suite still ungreen | Maintenance / test |
-| [Bug 2](./BACKLOG.md#bug-2--hub-tree-node-open-loader--long-list-render-stall) / [Issue 2](./BACKLOG.md#issue-2--hub-accordion-expand-stalls-on-long-projects-1266-items--9-s) — hub accordion stall | P1 | L | Open — only critical if demos expand huge trees | Bug / performance |
+| [Feature 17](https://github.com/RonenMars/threadbase-mobile/blob/94145f1b/docs/ROADMAP.md#feature-17--expand-maestro-e2e-coverage-to-high-value-flows) — Maestro coverage | P0 | M | Partial — suite still ungreen | Maintenance / test |
+| [Bug 2](https://github.com/RonenMars/threadbase-mobile/blob/94145f1b/docs/BACKLOG.md#bug-2--hub-tree-node-open-loader--long-list-render-stall) / [Issue 2](https://github.com/RonenMars/threadbase-mobile/blob/94145f1b/docs/BACKLOG.md#issue-2--hub-accordion-expand-stalls-on-long-projects-1266-items--9-s) — hub accordion stall | P1 | L | Open — only critical if demos expand huge trees | Bug / performance |
 
 ## Medium severity (still open)
 

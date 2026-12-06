@@ -448,6 +448,8 @@ Hiding a server does not remove it from `activeServerIds`. Both are still pagina
 
 ### Remaining UX gaps
 
+Tracked in [#1706](https://github.com/RonenMars/threadbase-mobile/issues/1706).
+
 | Gap | Scenario(s) | Description |
 |-----|-------------|-------------|
 | **FAB still offers dead hosts** | 3.4, 3.5, 3.6, 4.5 | Picker still lists unreachable servers; the failure is `ServerErrorModal` after pick rather than disabling the row. |

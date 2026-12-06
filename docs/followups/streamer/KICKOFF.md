@@ -50,7 +50,7 @@ Mobile-side work is a separate set — see the tb-mobile checkout's `docs/follow
 
 ### 03 — decide what `/api/projects` reads from
 
-> Read `docs/followups/streamer/03-decide-api-projects-source.md` in the tb-mobile checkout. Do this after 01 lands — its approach may already settle the question.
+> Read [`docs/followups/streamer/03-decide-api-projects-source.md`](https://github.com/RonenMars/threadbase-mobile/blob/68ce2929/docs/followups/streamer/03-decide-api-projects-source.md) in the tb-mobile checkout. Do this after 01 lands — its approach may already settle the question.
 >
 > `/api/projects` is a `readdirSync` of `~/.claude/projects`, so it structurally cannot see Codex rollouts or scan profiles. `/api/projects/summary` answers the same question from `conversation_meta` in 1 ms on a 679-conversation cache. Should the older endpoint be re-pointed at the same source?
 >

@@ -29,4 +29,4 @@ Not dispatchable — bring to a human
 
 **Task 06 is a decision, not a task.** Do not execute it. Read it, gather any missing evidence, present the options, and stop.
 
-Background for all of it is in `EVIDENCE.md` — the original findings write-up, with the reasoning and measurements behind each brief. Read it once before wave 1; the briefs assume it.
+Background for all of it is in [`EVIDENCE.md`](https://github.com/RonenMars/threadbase-mobile/blob/68ce2929/docs/followups/repo-health/EVIDENCE.md) — the original findings write-up, with the reasoning and measurements behind each brief. Read it once before wave 1; the briefs assume it.

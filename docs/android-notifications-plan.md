@@ -19,7 +19,7 @@
 | 3 device verification | Not done — nothing here is device-verified |
 | 4 unit tests | Done — `__tests__/unit/services/push-permission-order.test.ts` (1.2), `__tests__/unit/hooks/usePermissionsStatus.test.tsx` (1.3), `__tests__/unit/hooks/useMutedChannels.test.ts` (1.4), `__tests__/unit/services/push-attention.test.ts` (1.5) |
 | 4 Maestro flow | Written (`e2e/android_notifications_health.yaml`, in `test:e2e:mock`), **not run** — no Maestro or emulator on the authoring machine; the token row is seeded by the mock server |
-| 4 docs | Gap recorded in `BACKLOG.md` and `FEATURES.md`; nothing claimed as verified |
+| 4 docs | Gap recorded in [#1199](https://github.com/RonenMars/threadbase-mobile/issues/1199) and `FEATURES.md`; nothing claimed as verified |
 | Streamer#528 | Closed in streamer v1.48.0; `waitingInputNotifier.ts` sends attention pushes with `priority: "high"` (checked 2026-11-13 against streamer `main` `5902c319`) |
 
 ## Checklist for the maintainer
@@ -148,7 +148,7 @@ Record results with device model, Android version, and date in `docs/dev-on-phys
 - Unit tests for 1.2, 1.3, 1.5 under `__tests__/unit/services/` and `__tests__/unit/hooks/`.
 - Maestro: one Android-only flow that grants notifications in onboarding and checks the health screen shows a token row (push delivery itself can't be asserted on an emulator without Play services + a real FCM key; leave that to Phase 3).
   Add it to the relevant `test:e2e:*` script.
-- Update `docs/ROADMAP.md` Feature 12 entry and `docs/FEATURES.md` once Phase 3 passes.
+- Update [#1199](https://github.com/RonenMars/threadbase-mobile/issues/1199) and `docs/FEATURES.md` once Phase 3 passes.
 - `docs/expo-web-support.md` is unaffected (notifications stay native-only).
 
 ## Note — how push grouping works on each platform

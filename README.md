@@ -134,9 +134,9 @@ npm run typecheck
 
 ## 🗺️ Roadmap & Backlog
 
-- [docs/ROADMAP.md](docs/ROADMAP.md) — planned features
-- [docs/BACKLOG.md](docs/BACKLOG.md) — open bugs
-- [docs/IDEAS.md](docs/IDEAS.md) — unprioritized ideas
+- [GitHub issues](https://github.com/RonenMars/threadbase-mobile/issues) — open bugs and planned work; new work starts as an issue
+- [ThreadWave board](https://github.com/users/RonenMars/projects/2) — status, priority and roadmap
+- [docs/FEATURES.md](docs/FEATURES.md) — shipped features
 - [docs/lessons/](docs/lessons/) — hard-won gotchas
 - [docs/expo-web-support.md](docs/expo-web-support.md) — web platform status and known blockers
 

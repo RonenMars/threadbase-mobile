@@ -1,7 +1,7 @@
 # Apple Watch notifications — plan
 
 **Status:** proposed (2026-10-05).
-**Relates to:** [`docs/roadmap/tasks/smartwatch-session-surfaces.md`](../../roadmap/tasks/smartwatch-session-surfaces.md). That task covers Live Activities on the wrist. This plan covers the *alert* path: "needs your answer" and "session failed" pushes.
+**Relates to:** [`docs/roadmap/tasks/smartwatch-session-surfaces.md`](https://github.com/RonenMars/threadbase-mobile/blob/68ce2929/docs/roadmap/tasks/smartwatch-session-surfaces.md). That task covers Live Activities on the wrist. This plan covers the *alert* path: "needs your answer" and "session failed" pushes.
 
 ## Goal
 

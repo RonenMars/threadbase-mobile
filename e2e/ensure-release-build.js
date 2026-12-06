@@ -266,8 +266,9 @@ function buildWithXcode() {
 }
 
 // Only called for the true first-run case (no build found anywhere) — `npx expo
-// run:ios --configuration Release` is documented (docs/e2e-remaining-work.md,
-// "Environment gotchas") to hold Metro open and never return once it finishes
+// run:ios --configuration Release` is documented (e2e-remaining-work.md,
+// "Environment gotchas", https://github.com/RonenMars/threadbase-mobile/blob/68ce2929/docs/e2e-remaining-work.md)
+// to hold Metro open and never return once it finishes
 // building, so it must not be reachable from the "stale" path, where a dirty
 // working tree makes it the common case rather than a rare first-run one.
 // E2E_REBUILD_STALE=1 uses xcodebuild for both first-run and stale so promo

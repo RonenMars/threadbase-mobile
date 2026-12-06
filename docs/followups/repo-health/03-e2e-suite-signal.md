@@ -26,7 +26,7 @@ Each was confirmed pre-existing: reproduces in isolation *and* fails identically
 
 Red is therefore the expected state of the suite. Nobody can distinguish new breakage from the familiar four — which is exactly how the job sat broken at the **build step** for three months without anyone reading the result. Even a successful build would have produced a red suite.
 
-`05_chat_flow` is a special case: it still calls `hideKeyboard` deliberately. Its composer input is `multiline`, so the `pressKey: Enter` fix applied to `setup.yaml` would insert a newline instead of dismissing the keyboard, and the next assertion checks the message text. See `../mobile/05-chat-flow-hidekeyboard.md` — that work is owned there, not here.
+`05_chat_flow` is a special case: it still calls `hideKeyboard` deliberately. Its composer input is `multiline`, so the `pressKey: Enter` fix applied to `setup.yaml` would insert a newline instead of dismissing the keyboard, and the next assertion checks the message text. See [`../mobile/05-chat-flow-hidekeyboard.md`](https://github.com/RonenMars/threadbase-mobile/blob/68ce2929/docs/followups/mobile/05-chat-flow-hidekeyboard.md) — that work is owned there, not here.
 
 ## Two acceptable outcomes
 

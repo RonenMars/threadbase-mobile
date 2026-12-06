@@ -262,7 +262,7 @@ $G push --force-with-lease
 ```
 
 If a full-branch rebase produces conflicts on nearly every commit, do not grind through it — see
-[`docs/runbooks/2026-08-01-rebase-integration-prep-conflicts.md`](docs/runbooks/2026-08-01-rebase-integration-prep-conflicts.md)
+[`docs/runbooks/2026-08-01-rebase-integration-prep-conflicts.md`](https://github.com/RonenMars/threadbase-mobile/blob/68ce2929/docs/runbooks/2026-08-01-rebase-integration-prep-conflicts.md)
 for the squash-first technique that reduced ~100 conflict sets to 18, and for the per-file
 resolutions. **That file currently exists only on `land/integration-prep`.** It must land on
 `main` in the same slice as this document or the link breaks on arrival.

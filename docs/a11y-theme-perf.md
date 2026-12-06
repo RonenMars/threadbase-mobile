@@ -14,10 +14,10 @@ Audit notes for the hardening landed with `feat/a11y-theme-perf`.
 
 ## Remaining / follow-ups
 
-- Full accordion Virtualization audit across hub project trees under pathological fan-out
-- TalkBack-specific Maestro flows on Android
-- Contrast tokens audit for every theme variant (esp. glass + light)
-- Long Hebrew/Arabic truncation passes on every settings row
+- Full accordion Virtualization audit across hub project trees under pathological fan-out. Tracked in [#607](https://github.com/RonenMars/threadbase-mobile/issues/607).
+- TalkBack-specific Maestro flows on Android. Tracked in [#1703](https://github.com/RonenMars/threadbase-mobile/issues/1703).
+- Contrast tokens audit for every theme variant (esp. glass + light). Tracked in [#1544](https://github.com/RonenMars/threadbase-mobile/issues/1544).
+- Long Hebrew/Arabic truncation passes on every settings row. Tracked in [#1544](https://github.com/RonenMars/threadbase-mobile/issues/1544).
 
 ## Manual checks
 

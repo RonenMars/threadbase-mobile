@@ -1,6 +1,6 @@
 # Parallel sets — merge order to main
 
-> **Historical.** A merge-order plan from July 2026. It references Quick Access Recents and Popular tabs, both since removed. Superseded by [`followups/RELEASE-READINESS-2026-08-10.md`](./followups/RELEASE-READINESS-2026-08-10.md).
+> **Historical.** A merge-order plan from July 2026. It references Quick Access Recents and Popular tabs, both since removed. Superseded by [`followups/RELEASE-READINESS-2026-08-10.md`](https://github.com/RonenMars/threadbase-mobile/blob/68ce2929/docs/followups/RELEASE-READINESS-2026-08-10.md).
 
 Companion to the parallel-set grouping derived from `docs/BACKLOG.md` + `docs/ROADMAP.md` on 2026-05-27. Each set is a worktree-bound branch worked by one agent. This doc covers **which set to merge first** and **why**, so two parallel branches don't fight over the same file.
 

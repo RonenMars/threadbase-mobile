@@ -66,7 +66,7 @@ On web it is `localStorage` (`services/secure-store.web.ts`), cleared with the b
 **iOS: it survives uninstall and reinstall.**
 `expo-secure-store` has no uninstall hook and this app never clears the Keychain on a fresh install, so the entries above are still there after the app is deleted and installed again with the same bundle id and signing team.
 The app's own comments say so (`stores/servers.ts:183`, `:633`).
-On the simulator, `xcrun simctl uninstall` kept the pairing and only `xcrun simctl erase` produced a zero-server start (recorded 2026-08-11 in `docs/followups/RELEASE-READINESS-2026-08-10.md`).
+On the simulator, `xcrun simctl uninstall` kept the pairing and only `xcrun simctl erase` produced a zero-server start (recorded 2026-08-11 in [`docs/followups/RELEASE-READINESS-2026-08-10.md`](https://github.com/RonenMars/threadbase-mobile/blob/68ce2929/docs/followups/RELEASE-READINESS-2026-08-10.md)).
 Not verified by this doc on a physical device.
 Everything else the app keeps in AsyncStorage (settings, favourites, cached queries) is removed with the app.
 Session names and unsent drafts are also secure-store entries (`stores/sessionNames.ts:4`, `stores/drafts.ts:4`) and survive the same way.
@@ -79,7 +79,7 @@ The app's manifest points `fullBackupContent` and `dataExtractionRules` at the l
 Both exclude `sharedpref/SecureStore` from cloud backup and device transfer, so a restore does not bring the list back.
 Android deletes an app's private data on uninstall, so a reinstall starts with no servers.
 That last step is platform behaviour, not something this repo tests, and it is not verified on a device.
-The privacy checklist keeps that device check as an open item (`docs/privacy-policy/privacy-follow-up-checklist.md`).
+That device check is still open, tracked in [#601](https://github.com/RonenMars/threadbase-mobile/issues/601).
 
 **How to clear it.**
 Do it before you uninstall, because uninstalling does not delete these entries on iOS and the app is the only normal way to delete them.

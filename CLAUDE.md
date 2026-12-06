@@ -75,7 +75,7 @@ const count = items.length // get the length of items
 
 Extract multi-branch string expressions from JSX props into a named `const` above the return. Inline ternaries that produce UI strings are hard to read and harder to translate.
 
-**The extracted const must hold `t()` calls, not literals.** Extracting a literal only moves it; it does not translate it, and for a long time it also hid the string from `i18next/no-literal-string`, which used to inspect JSX and nothing else. That is how 138 hardcoded strings accumulated behind a rule that reported none of them — see [`docs/followups/mobile/09-i18n-guardrails.md`](./docs/followups/mobile/09-i18n-guardrails.md).
+**The extracted const must hold `t()` calls, not literals.** Extracting a literal only moves it; it does not translate it, and for a long time it also hid the string from `i18next/no-literal-string`, which used to inspect JSX and nothing else. That is how 138 hardcoded strings accumulated behind a rule that reported none of them — see [`docs/followups/mobile/09-i18n-guardrails.md`](https://github.com/RonenMars/threadbase-mobile/blob/68ce2929/docs/followups/mobile/09-i18n-guardrails.md).
 
 ```tsx
 // bad — inline, and untranslated
@@ -119,7 +119,7 @@ function getSortOrderLabel(order: 'newest' | 'oldest', t: TFunction<'servers'>) 
 
 Apply the same rule to helper return values, component props, arrays, and generic option records. Keep localization out of domain/business helpers; put the exhaustive translation resolver in the nearest UI utility or component and call it during render so language changes remain reactive.
 
-Do not use `preservePatterns`, wildcard preservation, fake or unreachable `t()` calls, comment-only extraction, or a static-usage manifest to compensate for finite-key indirection. Those mechanisms can make stale keys look used. `npm run test:i18n` runs both `i18next-cli status` and `status --unused`, so missing, incomplete, and genuinely unused locale entries must continue to fail CI. See [`docs/followups/mobile/09-i18n-guardrails.md`](./docs/followups/mobile/09-i18n-guardrails.md).
+Do not use `preservePatterns`, wildcard preservation, fake or unreachable `t()` calls, comment-only extraction, or a static-usage manifest to compensate for finite-key indirection. Those mechanisms can make stale keys look used. `npm run test:i18n` runs both `i18next-cli status` and `status --unused`, so missing, incomplete, and genuinely unused locale entries must continue to fail CI. See [`docs/followups/mobile/09-i18n-guardrails.md`](https://github.com/RonenMars/threadbase-mobile/blob/68ce2929/docs/followups/mobile/09-i18n-guardrails.md).
 
 ---
 

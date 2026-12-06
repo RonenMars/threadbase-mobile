@@ -1,6 +1,6 @@
 # tb-mobile — orchestrator for the repo-health follow-ups
 
-Six items from the Codex active-writer / E2E session of 2026-08-09. Each is something that session hit, not a general-practice list. Full reasoning and measurements are in [`EVIDENCE.md`](./EVIDENCE.md); the briefs assume you have read it.
+Six items from the Codex active-writer / E2E session of 2026-08-09. Each is something that session hit, not a general-practice list. Full reasoning and measurements are in [`EVIDENCE.md`](https://github.com/RonenMars/threadbase-mobile/blob/68ce2929/docs/followups/repo-health/EVIDENCE.md); the briefs assume you have read it.
 
 Unrelated to the ADR 0001 follow-ups in `../mobile/` and `../streamer/` — nothing here blocks those, and no existing brief claims any of it.
 

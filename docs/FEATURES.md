@@ -31,7 +31,7 @@ Each line is tagged `[shipped]` (works out of the box), `[operator-enabled]` (ne
 - [shipped] Diff review — view file changes from a session and send a review note back into it.
 - [operator-enabled] iOS Live Activities — lock-screen/Dynamic Island session status; requires the streamer operator to enable a flag and configure APNs.
 - [shipped] Android session notification — ongoing notification showing live session status.
-- [shipped] Push notifications — alerts when an agent is waiting for input, completes, or fails. Android delivery has not been verified on a device yet ([BACKLOG.md](./BACKLOG.md#leftovers-from-partly-shipped-features)).
+- [shipped] Push notifications — alerts when an agent is waiting for input, completes, or fails. Android delivery has not been verified on a device yet (tracked in [#1199](https://github.com/RonenMars/threadbase-mobile/issues/1199)).
 - [shipped] Resilient sessions — leaving or backgrounding the app parks the session instead of killing it.
 - [shipped] Claude CLI flag configuration — set model, permission mode, add-dir, and allowed/disallowed tools per server.
 - [shipped] Backup and restore — export a server's session/project metadata and restore it elsewhere, with a dry-run preview.
@@ -95,9 +95,10 @@ Select **Copilot** when starting a session on a streamer that advertises the ins
 
 ## Completed roadmap and backlog items
 
-Items moved here from [ROADMAP.md](./ROADMAP.md) and [BACKLOG.md](./BACKLOG.md) once they shipped, re-verified against `main` on 2026-11-02.
+Items moved here from the former [ROADMAP.md](https://github.com/RonenMars/threadbase-mobile/blob/68ce2929/docs/ROADMAP.md) and [BACKLOG.md](https://github.com/RonenMars/threadbase-mobile/blob/68ce2929/docs/BACKLOG.md) once they shipped, re-verified against `main` on 2026-11-02.
 One line each; the full original entry is in git history (`git show 500e37e3:docs/ROADMAP.md`, `git show 500e37e3:docs/BACKLOG.md`).
-For a partly shipped feature, the unfinished part is in [BACKLOG.md](./BACKLOG.md#leftovers-from-partly-shipped-features).
+New work starts as a [GitHub issue](https://github.com/RonenMars/threadbase-mobile/issues); status, priority and roadmap live on the [ThreadWave board](https://github.com/users/RonenMars/projects/2).
+When an item ships, add a one-line entry here; for a partly shipped feature, the unfinished part stays in its issue.
 
 ### Roadmap features
 

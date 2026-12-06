@@ -13,6 +13,8 @@ Design artifact (four boards: Board, Manage sheet, Read-only transcript, Degrade
 
 ## Designed, not built
 
+Tracked in [#1707](https://github.com/RonenMars/threadbase-mobile/issues/1707).
+
 - Manage sheet: notify when finished, hide from board, copy id.
 - Followed / Hidden / Recent chips and the "Last hour" stat.
 
