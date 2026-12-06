@@ -1,0 +1,80 @@
+# Maestro E2E — multi-agent session (#1629)
+# With the multiAgentSessions setting on, a session the streamer marks
+# `multiAgent: true` opens as its conversation: saved history first (late
+# join), then the live `done` answer layered on top. A worker draft never shows.
+#
+# Requires: mock server running on localhost:7071
+# Usage: node e2e/run-maestro.js test e2e/multi_agent_session.yaml (or via npm run test:e2e:mock)
+
+appId: com.ronenmars.threadbase
+---
+- runFlow: setup.yaml
+
+- assertVisible:
+    id: "hub-screen"
+
+# The setting is off on a fresh install. The settings back button is native and
+# carries no testID, so relaunch instead: the setting is persisted.
+- tapOn:
+    id: "hub-settings-btn"
+- repeat:
+    times: 6
+    while:
+      notVisible:
+        id: "settings-multi-agent-sessions-toggle"
+    commands:
+      - swipe:
+          start: 50%, 90%
+          end: 50%, 20%
+- tapOn:
+    id: "settings-multi-agent-sessions-toggle"
+- launchApp:
+    stopApp: true
+- extendedWaitUntil:
+    visible:
+      id: "hub-screen"
+    timeout: 20000
+
+- runFlow:
+    file: open-deeplink.yaml
+    env:
+      DEEPLINK: "threadbase:///session/session-multi-agent"
+
+- extendedWaitUntil:
+    visible:
+      id: "multi-agent-conversation"
+    timeout: 10000
+
+# Late join: the saved turn renders from GET /api/conversations/:id.
+- extendedWaitUntil:
+    visible:
+      text: ".*address autofill.*"
+    timeout: 8000
+- assertVisible:
+    id: "multi-agent-input"
+# No terminal affordances on a session with no PTY.
+- assertNotVisible:
+    id: "chat-message-input"
+
+# A worker draft is internal and never shows.
+- runScript:
+    file: scripts/trigger-agent-output.js
+    env:
+      TURN_ID: "turn-2"
+      STAGE: "working"
+      CONTENT: "DRAFT should not appear"
+# The done answer is the reply.
+- runScript:
+    file: scripts/trigger-agent-output.js
+    env:
+      TURN_ID: "turn-2"
+      STAGE: "done"
+      CONTENT: "Both are fixed on the release branch."
+- extendedWaitUntil:
+    visible:
+      text: ".*fixed on the release branch.*"
+    timeout: 8000
+- assertNotVisible:
+    text: ".*DRAFT should not appear.*"
+
+- takeScreenshot: e2e/_artifacts/screenshots/multi-agent-01-conversation

@@ -34,3 +34,5 @@ components/terminal/TerminalOutput.tsx
 # Native UIContextMenu / Android popup wrapper with no visual of its own; the web build is a pass-through, so MessageBubble's stories cover what renders.
 components/conversation/MessageContextMenu.tsx
 components/conversation/MessageContextMenu.web.tsx
+# Screen-sized composition over the WebSocket, router and react-query — its rows render through MessageBubble and QuestionCard, which have stories.
+components/conversation/MultiAgentConversationView.tsx

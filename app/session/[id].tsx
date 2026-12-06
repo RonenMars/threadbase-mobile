@@ -68,6 +68,7 @@ import { useRenameSession } from '@/hooks/useSessionName'
 import { MatrixRain } from '@/components/terminal/MatrixRain'
 import { useQuickAccessStore, buildFavoriteId } from '@/stores/quickAccess'
 import { useSettingsStore } from '@/stores/settings'
+import { MultiAgentConversationView } from '@/components/conversation/MultiAgentConversationView'
 import { LiveConversationView } from '@/components/conversation/LiveConversationView'
 import { SubagentSection } from '@/components/conversation/SubagentSection'
 import { TerminalView } from '@/components/terminal/TerminalView'
@@ -532,8 +533,12 @@ export default function SessionDetailScreen() {
   // Once attached, a later detach (hand off, hold) is an end, not a start.
   const [hasAttached, setHasAttached] = useState(false)
   if (session?.ptyAttached === true && !hasAttached) setHasAttached(true)
+  // A multi-agent session never attaches a PTY, so waiting for one would spin forever.
+  const multiAgentSessions = useSettingsStore((s) => s.multiAgentSessions)
+  const isMultiAgent = multiAgentSessions && session?.multiAgent === true
   const isPending =
-    (id?.startsWith('pending_') ?? false) || (isStarting && !hasAttached && session?.ptyAttached !== true)
+    (id?.startsWith('pending_') ?? false) ||
+    (isStarting && !isMultiAgent && !hasAttached && session?.ptyAttached !== true)
   const isDetailSlowGlobal = useLoadingStateStore((s) => s.slowCounts['session-detail'] > 0)
   const isBlankLoading = isLoading && !session
   const [slowSince, setSlowSince] = useState<string | null>(null)
@@ -779,7 +784,7 @@ export default function SessionDetailScreen() {
   const isLive =
     session?.ptyAttached === true &&
     (session.status === 'waiting_input' || session.status === 'running')
-  const endSession = useEndSession(serverId, id ?? '', isLive)
+  const endSession = useEndSession(serverId, id ?? '', isLive || isMultiAgent)
   const serverName = useServersStore((s) => hostPressureServerName(s.servers?.[serverId])) ?? ''
   const { t: tSessions } = useTranslation('sessions')
   const agentName = getProviderLabel(session?.provider, tSessions)
@@ -876,10 +881,10 @@ export default function SessionDetailScreen() {
     //
     // An external session always opens as its conversation (a push or a
     // favourite lands here; the list already routes it there).
-    if (isPending || isLeaving || endSession.deleting || session == null) return
+    if (isMultiAgent || isPending || isLeaving || endSession.deleting || session == null) return
     const convId = historyConversationIdFor(session)
     if (convId) router.replace(`/conversation/${convId}?server=${serverId}`)
-  }, [isPending, isLeaving, endSession.deleting, session, serverId, router])
+  }, [isMultiAgent, isPending, isLeaving, endSession.deleting, session, serverId, router])
 
   // Codex bind race: before boundConversationId arrives, history may 404 on the
   // placeholder id. When the streamer first publishes the rollout UUID, switch
@@ -934,6 +939,7 @@ export default function SessionDetailScreen() {
   // Mirrors the post-early-return `isWakingUp` (see below) — computed here so
   // the backstop effect can run unconditionally before the early returns.
   const isWakingUpEarly =
+    !isMultiAgent &&
     session?.status === 'running' &&
     !hasReachedPrompt &&
     !isStreaming &&
@@ -1001,6 +1007,7 @@ export default function SessionDetailScreen() {
 
   if (
     session &&
+    !isMultiAgent &&
     session.ownership !== 'external' &&
     session.ptyAttached === false &&
     (session.status === 'running' || session.status === 'waiting_input')
@@ -1148,7 +1155,7 @@ export default function SessionDetailScreen() {
       : []
 
   const endSessionItems: HeaderOverflowMenuItem[] = []
-  if (isLive) {
+  if (isLive || isMultiAgent) {
     // Waiting for input means there is no turn left to finish.
     if (endSession.supported && session.status === 'running' && !endSession.armed) {
       endSessionItems.push({
@@ -1291,7 +1298,7 @@ export default function SessionDetailScreen() {
           },
           ...handoffItems,
           ...endSessionItems,
-        ]}
+        ].filter((item) => !(isMultiAgent && (item.key === 'copy' || item.key === 'raw-keys')))}
       />
     </View>
   )
@@ -1422,7 +1429,7 @@ export default function SessionDetailScreen() {
           </View>
         ) : null}
         {historyConversationId ? <SubagentSection serverId={serverId} parentId={historyConversationId} /> : null}
-        {isLive && (endSession.armed || endSession.terminatingAt != null) ? (
+        {(isLive || isMultiAgent) && (endSession.armed || endSession.terminatingAt != null) ? (
           <View style={styles.endStatus}>
             <EndSessionStatus
               armed={endSession.armed}
@@ -1434,7 +1441,12 @@ export default function SessionDetailScreen() {
       </View>
 
       <View style={styles.body}>
-        {isLive ? (
+        {isMultiAgent ? (
+          <MultiAgentConversationView
+            serverId={serverId}
+            sessionId={session.id}
+          />
+        ) : isLive ? (
           <View style={styles.flex}>
             {/*
               An external session falls through the DiscoveredSessionScreen gate

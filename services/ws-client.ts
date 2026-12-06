@@ -107,6 +107,20 @@ export type WSMessage =
   // The server's shared saved-items list changed. Additive.
   | { type: 'saved_items_changed'; revision: number }
   | { type: 'conversation_event'; sessionId: string; line: string }
+  // Multi-agent turn output. Only `stage: 'done'` is the answer the user sees;
+  // it is also the only one the streamer saves to the conversation.
+  | {
+      type: 'agent_output'
+      sessionId: string
+      turnId: string
+      role: 'worker' | 'reviewer' | 'signoff'
+      content: string
+      partial?: boolean
+      reviewerOverruled?: boolean
+      stage?: string
+      reworkAttempt?: number
+    }
+  | { type: 'turn_failure'; sessionId: string; turnId: string; reason: string }
   // Additive batched variant (streamer #202): one frame carries all lines from
   // a single watcher read. `seqs`, when present, is parallel to `lines` —
   // seqs[i] is the message_index of lines[i], or null for a non-message line.

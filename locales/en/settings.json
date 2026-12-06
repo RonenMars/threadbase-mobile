@@ -21,6 +21,8 @@
     "chatViewNote": "Show live sessions as chat bubbles instead of RAW terminal output.",
     "terminalMarkdown": "Render markdown",
     "terminalMarkdownNote": "Format agent output in the terminal view — headings, lists and bold. Turn off to read exactly what the agent emitted.",
+    "multiAgentSessions": "Multi-agent sessions",
+    "multiAgentSessionsNote": "Open a multi-agent session as a conversation, with no terminal.",
     "leaveAction": "When you leave a live session",
     "leaveActionAsk": "Ask me",
     "leaveActionKill": "Terminate right away",
