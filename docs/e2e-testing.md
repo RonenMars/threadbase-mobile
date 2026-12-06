@@ -484,7 +484,7 @@ The HTML report and debug artifacts can be uploaded as CI artifacts for review.
 ## Future Improvements
 
 - [x] Add Android E2E tests — weekly `E2E` workflow, Android default
-- [ ] Expand mock server test coverage
-- [ ] Add visual regression testing (capture flows exist; no pixel-diff runner yet — see `e2e/visual/native-liquid-glass/`)
+- [ ] Expand mock server test coverage. Tracked in [#610](https://github.com/RonenMars/threadbase-mobile/issues/610).
+- [ ] Add visual regression testing (capture flows exist; no pixel-diff runner yet — see `e2e/visual/native-liquid-glass/`). Tracked in [#610](https://github.com/RonenMars/threadbase-mobile/issues/610) and [#928](https://github.com/RonenMars/threadbase-mobile/issues/928).
 - [x] Integrate with CI/CD pipeline — `.github/workflows/e2e.yml`
-- [ ] Add performance testing (startup time, response time)
+- [ ] Add performance testing (startup time, response time). Tracked in [#1704](https://github.com/RonenMars/threadbase-mobile/issues/1704).

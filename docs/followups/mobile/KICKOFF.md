@@ -39,7 +39,7 @@ Each block is the message for that task — hand it to a subagent, a separate se
 
 ### 02 — conversation cache-patch
 
-> Read `docs/followups/mobile/02-conversation-cache-patch.md` and do it. Only start once task 01 has merged — it deletes one of the caches this patches.
+> Read [`docs/followups/mobile/02-conversation-cache-patch.md`](https://github.com/RonenMars/threadbase-mobile/blob/68ce2929/docs/followups/mobile/02-conversation-cache-patch.md) and do it. Only start once task 01 has merged — it deletes one of the caches this patches.
 >
 > `applySessionUpdateToEagerCache` in `lib/eagerCacheSync.ts` is the working model; mirror it. Delete the #565 debounce once the patch works — keeping both hides a broken patch.
 
@@ -59,7 +59,7 @@ Each block is the message for that task — hand it to a subagent, a separate se
 
 ### 05 + 06 — the e2e suite (one stream, owns the simulator)
 
-> Read `docs/followups/mobile/06-mock-suite-remaining-failures.md` and `docs/followups/mobile/05-chat-flow-hidekeyboard.md`, then fix all four remaining mock-suite failures.
+> Read `docs/followups/mobile/06-mock-suite-remaining-failures.md` and [`docs/followups/mobile/05-chat-flow-hidekeyboard.md`](https://github.com/RonenMars/threadbase-mobile/blob/68ce2929/docs/followups/mobile/05-chat-flow-hidekeyboard.md), then fix all four remaining mock-suite failures.
 >
 > Base on `main`. The onboarding repair reached `main` via PR #578, so the suite already gets past onboarding there — #575 is the same fix against the integration branch and is not a prerequisite for you.
 >

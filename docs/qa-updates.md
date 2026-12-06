@@ -69,6 +69,8 @@ See Expo's [runtime compatibility guidance](https://docs.expo.dev/eas-update/run
 
 ### Required work for a future pilot
 
+Tracked in [#1708](https://github.com/RonenMars/threadbase-mobile/issues/1708).
+
 1. Configure the existing EAS project update URL, a QA-only channel, and a runtime policy; enable updates only in QA native builds, leaving store builds disabled unless separately approved.
 2. Integrate `expo-updates` bundle selection into the existing custom Expo delegate using the installed SDK's supported controller integration; verify the embedded bundle still works offline. Because native projects are tracked, changing app config alone is insufficient.
 3. Prefer a native fingerprint runtime policy, computed consistently for both binary builds and OTA exports. Include QA native dependencies/configuration in the fingerprint; a fingerprint computed before the QA-only Firebase package is added could describe the wrong runtime. Alternatively assign an explicit runtime ID for every native change and enforce it in CI. Do not use the constant app version `1.0.0` as the sole compatibility boundary.

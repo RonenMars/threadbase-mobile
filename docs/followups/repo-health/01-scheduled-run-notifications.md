@@ -16,7 +16,7 @@ It surfaced only because someone dispatched the workflow by hand while working o
 
 The cause is structural: a `schedule`-triggered run has no PR to report into, so a red result lands in the Actions tab and nowhere else. The E2E workflow (`.github/workflows/e2e.yml`, dispatch + monthly cron) is the only scheduled job in the repo, so it is the only one with this blind spot.
 
-The plan already exists — `docs/deploy-failure-notifications-plan.md`, last checklist item:
+The plan already exists — [`docs/deploy-failure-notifications-plan.md`](https://github.com/RonenMars/threadbase-mobile/blob/68ce2929/docs/deploy-failure-notifications-plan.md), last checklist item:
 
 ```
 - [ ] (Optional) Mirror the same job into `test.yml` if CI-test failures also warrant a push alert.
@@ -34,4 +34,4 @@ Mirroring into `test.yml` as the doc suggests is broader than the problem — `e
 
 - A failed scheduled E2E run produces a notification through the same path deploy failures use.
 - The mechanism is exercised at least once — a deliberately failing run, or the alert step invoked directly. Do not ship this one unverified; an unverified notifier is the exact failure mode being fixed.
-- `docs/deploy-failure-notifications-plan.md`'s checklist item is ticked or amended to match what was built.
+- [`docs/deploy-failure-notifications-plan.md`](https://github.com/RonenMars/threadbase-mobile/blob/68ce2929/docs/deploy-failure-notifications-plan.md)'s checklist item is ticked or amended to match what was built.

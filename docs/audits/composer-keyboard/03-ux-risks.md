@@ -18,6 +18,8 @@ Confidence tags are defined in part 1. **Device** means a screenshot or recordin
 
 ## 1. Risk register
 
+A question card whose options open behind the composer (the card in R1): tracked in [#1152](https://github.com/RonenMars/threadbase-mobile/issues/1152).
+
 | ID | What the user experiences | Scenarios | Platform | Severity | Likelihood | Evidence | Conf. | Fix |
 |---|---|---|---|---|---|---|---|---|
 | R1 | A question or permission card arrives while they type. They tap "Allow" or an option and nothing happens. The tap only closed the keyboard, so a second tap is needed. The same applies to every tappable element in the transcript. | S5 | Both | High | Often | The chat `FlashList` has no `keyboardShouldPersistTaps` (`LiveConversationView.tsx:414-477`), FlashList adds no default, so RN's `'never'` applies. The card is the list footer (`:460-477`). | Code + Lib | P1 |

@@ -1,4 +1,4 @@
-> **Archived 2026-05-22.** This file has been moved to the archive. Active backlog/roadmap now lives in [`docs/BACKLOG.md`](../../../BACKLOG.md) and [`docs/ROADMAP.md`](../../../ROADMAP.md). The contents below are preserved verbatim for historical reference.
+> **Archived 2026-05-22.** This file has been moved to the archive. Open work now lives in GitHub issues, with status on the [ThreadWave board](https://github.com/users/RonenMars/projects/2). The contents below are preserved verbatim for historical reference.
 
 ---
 

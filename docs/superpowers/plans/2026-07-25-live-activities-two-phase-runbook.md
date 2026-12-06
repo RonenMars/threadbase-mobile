@@ -10,7 +10,7 @@
 
 **Branch:** `docs/live-activities-runbook`, cut from `integration-merge-354-355-376` at `f2242bc4`.
 
-**Source brief:** [`live-activities.md`](../../../live-activities.md) — Feature 12 in [`docs/ROADMAP.md`](../../ROADMAP.md#feature-12--live-activities--dynamic-island-for-in-progress-sessions), promoted from [`docs/IDEAS.md`](../../IDEAS.md) Idea 7.
+**Source brief:** [`live-activities.md`](../../../live-activities.md) — Feature 12 in [`docs/ROADMAP.md`](https://github.com/RonenMars/threadbase-mobile/blob/68ce2929/docs/ROADMAP.md#feature-12--live-activities--dynamic-island-for-in-progress-sessions), promoted from [`docs/IDEAS.md`](https://github.com/RonenMars/threadbase-mobile/blob/68ce2929/docs/IDEAS.md) Idea 7.
 
 ---
 

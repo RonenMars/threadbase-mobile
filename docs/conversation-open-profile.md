@@ -74,6 +74,8 @@ That kills the candidate on two counts. All three `router.push` call sites targe
 
 ### So the 14-second open is unexplained, with no suspect
 
+Tracked in [#1712](https://github.com/RonenMars/threadbase-mobile/issues/1712).
+
 It is still an open bug. What is now excluded: the message list, row rendering, row count, the merge memo, parse/adapt, the server, the network, cached page count, conversation length, and navigation stacking on any path the app itself takes. What remains unexamined is whatever else can hold the JS thread for seconds. The idle freeze looked like the one reproduced instance of that shape and has since been [retracted](#second-open-thread--the-idle-freeze-retracted), so there is currently no measured instance of the app's own work holding the thread at all.
 
 ## Second open thread — the idle freeze, RETRACTED

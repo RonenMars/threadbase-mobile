@@ -1,6 +1,7 @@
 # 11 — A server has two addresses: try the user's, then `publicUrl`
 
 Issue: [RonenMars/threadbase-mobile#734](https://github.com/RonenMars/threadbase-mobile/issues/734).
+Follow-up: tracked in [#1180](https://github.com/RonenMars/threadbase-mobile/issues/1180).
 Branch `feat/two-addresses`, worktree `../tb-mobile-worktrees/two-addresses`, cut from `origin/main` at `3db6dd6a`.
 Criteria: [`11-two-addresses-criteria.json`](./11-two-addresses-criteria.json). They are frozen once approved, and every later edit is logged under "Criteria change log" with its reason.
 

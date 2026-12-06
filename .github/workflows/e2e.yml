@@ -733,7 +733,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       # CI_ALERT_WEBHOOK is unset until a channel (Slack/Discord/ntfy/etc.) is
-      # chosen — see docs/deploy-failure-notifications-plan.md. Until then this
+      # chosen — see https://github.com/RonenMars/threadbase-mobile/issues/1697. Until then this
       # step is a clean no-op so a missing secret never fails the run.
       - name: Send alert
         env:
@@ -743,7 +743,7 @@ jobs:
         run: |
           set -euo pipefail
           if [ -z "${WEBHOOK_URL:-}" ]; then
-            echo "::notice::CI_ALERT_WEBHOOK secret not set — skipping notification. See docs/deploy-failure-notifications-plan.md to configure a channel."
+            echo "::notice::CI_ALERT_WEBHOOK secret not set — skipping notification. See https://github.com/RonenMars/threadbase-mobile/issues/1697 to configure a channel."
             exit 0
           fi
           # GitHub context values are passed through env: above and referenced

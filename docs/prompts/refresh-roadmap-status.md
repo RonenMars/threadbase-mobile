@@ -1,4 +1,4 @@
-# Prompt — refresh the roadmap and backlog status against reality
+# Prompt — refresh shipped features and check open issues against reality
 
 Hand this to a fresh agent session opened in `~/dev/ai-tools/tb-mobile`.
 
@@ -10,9 +10,18 @@ Re-runnable: the dated facts below go stale quickly, so treat every one of them 
 
 ---
 
+## Where status lives
+
+Status, priority and roadmap live on the [ThreadWave board](https://github.com/users/RonenMars/projects/2).
+Open work is a [GitHub issue](https://github.com/RonenMars/threadbase-mobile/issues); new work starts as one.
+The roadmap and backlog docs this prompt used to maintain are gone. Do not recreate them.
+
+This prompt does two things: it adds shipped items to `docs/FEATURES.md`, and it checks open issues against the code and reports what it finds.
+It never closes, comments on, labels or edits an issue or a board item. Those calls belong to whoever reads the report.
+
 ## Why this is needed
 
-`docs/ROADMAP.md` and `docs/BACKLOG.md` were swept on 2026-08-10 and drifted again within a day.
+The roadmap and backlog docs were swept on 2026-08-10 and drifted again within a day, which is why status moved to the board.
 
 This repo has been bitten repeatedly by status tables that record **intent rather than outcome** — an audit once found trackers listing eight already-merged PRs as open work. So the standing rule:
 
@@ -46,21 +55,23 @@ The streamer signs APNs pushes itself and targets `${bundleId}.push-type.liveact
 
 **Ordinary notifications are not implemented at all** — no Expo client, no FCM, no sender of any kind in the streamer. `POST /api/push/register` stores tokens that nothing consumes except the Live Activity sender.
 
-Check how `docs/ROADMAP.md` describes Feature 12 (Live Activities / Dynamic Island) and anything mentioning notifications, and correct it. A roadmap entry implying every user gets Live Activities is wrong in a way that matters — the landing site is being corrected for the same overclaim.
+Check how `docs/FEATURES.md` describes Live Activities / Dynamic Island and anything mentioning notifications, and correct it. A line implying every user gets Live Activities is wrong in a way that matters — the landing site is being corrected for the same overclaim. If an open issue overclaims the same way, say so in the report.
 
 ## Scope
 
 Files you own:
 
-- `docs/ROADMAP.md`
-- `docs/BACKLOG.md`
-- `docs/followups/RELEASE-READINESS-2026-08-10.md` — its P0 table lists #597/#598/#599 as open. Add a dated update rather than rewriting history, matching how that file already handles supersession.
+- `docs/FEATURES.md` — add a one-line entry under "Completed roadmap and backlog items" for each item that shipped since the last refresh, with its evidence, and correct any line that overclaims.
 
-Do not touch anything outside `docs/`.
+Do not touch any other file.
+
+Open issues you check (read-only): every open issue in this repo.
+For each, read the code and the git log and decide whether it looks done, partly done or still open, with the evidence.
+Put the verdicts in the report; do not act on them in GitHub.
 
 ## How to write it
 
-Match the existing conventions: status markers (`✅ DONE`, `🟡 Partial`, `⛔ Obsolete`), evidence inline (`path/to/file.ts:123`, a PR number, a commit SHA), and **full GitHub URLs for issues and PRs, not bare `#numbers`** — work spans four repos and a bare number is ambiguous about which.
+Match the existing conventions in `docs/FEATURES.md`: its tags (`[shipped]`, `[operator-enabled]`, `[server-only]`, `[partial]`), evidence inline (`path/to/file.ts:123`, a PR number, a commit SHA), and **full GitHub URLs for issues and PRs, not bare `#numbers`** — work spans four repos and a bare number is ambiguous about which.
 
 One sentence per line. No AI attribution anywhere.
 
@@ -91,4 +102,4 @@ Do not use the iOS simulator — it may be in use for verification runs.
 
 Conventional commit title (`docs: …`), one sentence per line, no AI attribution. Push and open a PR against `main`.
 
-Report: what you changed, which claims you re-verified and which you found already stale, and the PR URL.
+Report: what you changed, which claims you re-verified and which you found already stale, the PR URL, and the done / partly done / still open verdict for each open issue you checked.

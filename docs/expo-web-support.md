@@ -183,6 +183,8 @@ Feature parity with iOS/Android has **not** been verified past onboarding.
 
 ### Known unverified blockers
 
+Tracked in [#1705](https://github.com/RonenMars/threadbase-mobile/issues/1705).
+
 These libraries are native-only or partially supported on web and have not been
 exercised past the onboarding screen. Expect runtime errors or no-ops until each is
 addressed:
@@ -213,6 +215,8 @@ A browser is a stricter client than the native app, and each of these fails with
 - **An `https://` page can only reach `https://` / `wss://` servers.** A LAN URL like `http://192.168.1.5:8766` is blocked as mixed content before it leaves the browser, so the hosted build needs the streamer behind a tunnel or TLS proxy. `npx expo start --web` serves `http://localhost:8081`, which can reach a plain-HTTP streamer.
 
 ## Recommended next step
+
+Tracked in [#1705](https://github.com/RonenMars/threadbase-mobile/issues/1705).
 
 Session lists and conversation detail now work in a browser (see above).
 Continue with starting and resuming sessions and the terminal, then the native-only blockers listed earlier, fixing them as they surface.

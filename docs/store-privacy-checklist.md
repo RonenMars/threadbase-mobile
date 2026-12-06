@@ -13,6 +13,8 @@ console before releasing a build that includes these features.
 > from the shipped Anonymous Diagnostics implementation) are compiled as a
 > ready-to-enter table in the Phase 2 implementation report.
 
+Tracked in [#601](https://github.com/RonenMars/threadbase-mobile/issues/601).
+
 ## App Store Connect — App Privacy
 
 Review **App Store Connect → your app → App Privacy** and update the "Data
