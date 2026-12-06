@@ -79,7 +79,7 @@ type CardState =
   | { prompt: QuestionBlock; key: string; phase: 'active' }
   | { prompt: QuestionBlock; key: string; phase: 'pending'; pendingSince: number }
 
-export function useActiveQuestionReducer(sessionId: string) {
+export function useActiveQuestionReducer(sessionId: string, ignorePromptContract = false) {
   const [card, setCard] = useState<CardState | null>(null)
   // Mirrors `card` so the transitions below can read what is on screen *now*
   // rather than what was on screen when their caller's closure was built. An
@@ -270,6 +270,7 @@ export function useActiveQuestionReducer(sessionId: string) {
     }
     if (msg.sessionId !== sessionId) return
     if (msg.type === 'prompt_snapshot' || msg.type === 'prompt_event') {
+      if (ignorePromptContract) return
       promptContractSeen.current = true
       const prompts = msg.type === 'prompt_snapshot' ? msg.prompts : [msg.prompt]
       for (const prompt of prompts) applyPrompt(prompt)
@@ -290,7 +291,7 @@ export function useActiveQuestionReducer(sessionId: string) {
       dismissedKey.current = null
       if (cardRef.current?.prompt.source === 'permission') commit(null)
     }
-  }, [accept, applyPrompt, commit, reset, sessionId])
+  }, [accept, applyPrompt, commit, reset, sessionId, ignorePromptContract])
 
   // `expectedKey` binds a clear that waited on a server reply to the card it was
   // issued for, the same way markPending binds an answer: without it, a reply
@@ -320,9 +321,14 @@ export function useActiveQuestionReducer(sessionId: string) {
 
 // Public hook: subscribe to the session WS and feed messages into the reducer.
 // Mirrors the subscription pattern in hooks/useConversationStream.ts (same socket source).
-export function useActiveQuestion(serverId: string, sessionId: string) {
+/**
+ * `ignorePromptContract`: for sessions whose gates the streamer never puts in its
+ * prompt registry (multi-agent sign-off). Their prompt_snapshot is always empty,
+ * and honouring it would mute the legacy permission frame that is the gate.
+ */
+export function useActiveQuestion(serverId: string, sessionId: string, ignorePromptContract = false) {
   const { question, questionKey, phase, onMessage, clear, reset, resetAndUnsuppress, markPending, expireIfStale } =
-    useActiveQuestionReducer(sessionId)
+    useActiveQuestionReducer(sessionId, ignorePromptContract)
 
   useEffect(() => {
     if (!serverId || !sessionId) return

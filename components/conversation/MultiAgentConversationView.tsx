@@ -157,7 +157,7 @@ export function MultiAgentConversationView({ serverId, sessionId }: Props) {
 
   const { respondToQuestion, answerPermission, answerPrompt } = useSessionActions(serverId, sessionId)
   const { activeQuestion, answerBusy, handleAnswerPermission, handleAnswerQuestion, answerErrorMessage } =
-    useQuestionAnswer({ serverId, sessionId, respondToQuestion, answerPermission, answerPrompt })
+    useQuestionAnswer({ serverId, sessionId, respondToQuestion, answerPermission, answerPrompt, ignorePromptContract: true })
 
   const selectOption = useCallback(
     (questionIndex: number, optionIndex: number) => {
