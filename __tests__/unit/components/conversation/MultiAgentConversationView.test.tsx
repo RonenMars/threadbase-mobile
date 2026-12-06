@@ -10,6 +10,8 @@ const mockPush = jest.fn()
 const mockInvalidate = jest.fn()
 const mockAnswerPermission = jest.fn()
 const mockUseConversation = jest.fn()
+const mockAcquire = jest.fn()
+const mockRelease = jest.fn()
 let mockHistory: Message[] = []
 let mockActiveQuestion: Record<string, unknown> | null = null
 
@@ -55,6 +57,8 @@ jest.mock('@/components/terminal/QuestionCard', () => {
 })
 jest.mock('@/services/ws-client', () => ({
   wsManager: {
+    acquireSession: (...args: string[]) => mockAcquire(...args),
+    releaseSession: (...args: string[]) => mockRelease(...args),
     getClient: () => ({
       on: (type: string, handler: Handler) => {
         ;(mockHandlers[type] ??= []).push(handler)
@@ -106,6 +110,8 @@ describe('MultiAgentConversationView', () => {
     mockInvalidate.mockReset()
     mockAnswerPermission.mockReset()
     mockUseConversation.mockReset()
+    mockAcquire.mockReset()
+    mockRelease.mockReset()
     mockHistory = []
     mockActiveQuestion = null
   })
@@ -120,6 +126,14 @@ describe('MultiAgentConversationView', () => {
     expect(texts(view, 'msg-user')).toEqual(['the question'])
     expect(texts(view, 'msg-assistant')).toEqual(['the answer'])
     expect(mockUseConversation).toHaveBeenCalledWith('srv1', 'sess-ma')
+  })
+
+  it('holds the session subscription so a late join gets the open sign-off card replayed', async () => {
+    const view = await renderView()
+    expect(mockAcquire).toHaveBeenCalledWith('srv1', 'sess-ma')
+    expect(mockRelease).not.toHaveBeenCalled()
+    await view.unmount()
+    expect(mockRelease).toHaveBeenCalledWith('srv1', 'sess-ma')
   })
 
   it('shows the done answer live and ignores drafts and other sessions', async () => {

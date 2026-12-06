@@ -84,6 +84,13 @@ export function MultiAgentConversationView({ serverId, sessionId }: Props) {
     void qc.invalidateQueries({ queryKey: ['conversation', serverId, sessionId] })
   }, [qc, serverId, sessionId])
 
+  // There is no PTY, so useTerminalStream never subscribes; without this, a late
+  // join never gets the open sign-off gate replayed and the card stays hidden.
+  useEffect(() => {
+    wsManager.acquireSession(serverId, sessionId)
+    return () => wsManager.releaseSession(serverId, sessionId)
+  }, [serverId, sessionId])
+
   useEffect(() => {
     const client = wsManager.getClient(serverId)
     if (!client) return
