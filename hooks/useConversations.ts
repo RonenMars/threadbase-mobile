@@ -797,7 +797,7 @@ export function useConversation(
       // Match live session id, Claude conversationId alias, OR Codex bound
       // rollout UUID. For Codex, `id` is boundConversationId while
       // msg.session.id stays the placeholder PTY key.
-      if (msg.type !== 'session_update') return
+      if (msg.type !== 'session_update' || !msg.session) return
       const s = msg.session
       const matches =
         s.id === id ||

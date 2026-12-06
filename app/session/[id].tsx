@@ -242,7 +242,7 @@ function PendingSessionScreen({
     const unsubUpdate = client.on('session_update', (msg) => {
       if (msg.type !== 'session_update') return
       const s = msg.session
-      if (!s.ptyAttached) return
+      if (!s?.ptyAttached) return
       if (expectExactId) {
         if (s.id !== pendingId) {
           return

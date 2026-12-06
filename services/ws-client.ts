@@ -23,6 +23,18 @@ import { openTicketedSocket, ticketedSocketProtocolOk } from '@/services/e2ee/ti
 
 export type WSMessage =
   | { type: 'session_update'; session: Session }
+  // A multi-agent stage change: names the session but carries no `session`
+  // object, so it must never reach code that merges `session` into a cache.
+  // Passed through to listeners untouched; each one skips it.
+  | {
+      type: 'session_update'
+      session?: undefined
+      sessionId: string
+      turnId: string
+      stage: string
+      reworkAttempt?: number
+      stalledSinceMs?: number
+    }
   // `seq` is a per-session monotonically increasing chunk counter from the
   // streamer (starts at 1). Additive; old streamers omit it. Lets the client
   // detect a stale chunk delivered after a reconnect race instead of
@@ -419,7 +431,7 @@ class WSClient {
       // Same contract as the REST path in useSession. A frame without a status is
       // left alone: consumers merge frames over the cached row, so a default would
       // overwrite the real status.
-      if ((msg.type === 'session_update' || msg.type === 'session_ready') && msg.session.status !== undefined) {
+      if ((msg.type === 'session_update' || msg.type === 'session_ready') && msg.session?.status !== undefined) {
         msg = { ...msg, session: { ...msg.session, status: narrowSessionStatus(msg.session.status) } }
       }
       if (context && !firstFrameVerified) {

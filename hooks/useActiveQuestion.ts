@@ -364,7 +364,7 @@ export function useActiveQuestion(serverId: string, sessionId: string) {
           if (msg.type === 'prompt_snapshot') onMessage(msg)
         }),
         client.on('session_update', (msg) => {
-          if (msg.type === 'session_update') onMessage(msg)
+          if (msg.type === 'session_update' && msg.session) onMessage(msg)
         }),
       )
     }
