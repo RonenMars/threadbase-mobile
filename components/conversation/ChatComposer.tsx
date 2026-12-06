@@ -30,10 +30,12 @@ import {
   ArrowsIn,
   Sparkle,
   Quotes,
+  DotsThreeVertical,
 } from 'phosphor-react-native'
 import { isPreviewableImage, type ComposerAttachment } from '@/services/uploads'
 import { lendComposerFocus, returnComposerFocus, useComposerFocus } from '@/hooks/useComposerFocus'
 import { AttachmentPreview } from '@/components/conversation/AttachmentPreview'
+import { HeaderOverflowMenu } from '@/components/shared/HeaderOverflowMenu'
 import { FileMentionPanel, SkillMentionPanel } from '@/components/conversation/FileMentionBoard'
 import type { ComposerMention, ComposerSlash } from '@/hooks/useFileMentions'
 import { findPeerMarks } from '@/lib/mentionToken'
@@ -465,6 +467,46 @@ export function ChatComposer({
     </TouchableOpacity>
   )
 
+  const moreMenu = (
+    <View style={styles.iconBtn}>
+      <HeaderOverflowMenu
+        testID="chat-more-button"
+        accessibilityLabel={tCommon('button.moreOptions')}
+        placement="above"
+        disabled={disabled}
+        trigger={
+          isUploading ? (
+            <View style={styles.uploadSpinner}>
+              <ActivityIndicator size="small" color={theme.text.primary} />
+            </View>
+          ) : (
+            <DotsThreeVertical size={24} color={theme.text.primary} />
+          )
+        }
+        items={[
+          {
+            key: 'attach',
+            testID: 'chat-attach-button',
+            label: attachLabel,
+            icon: canCancelUpload ? X : Paperclip,
+            onPress: canCancelUpload ? onCancelUpload : onAttach,
+            disabled: isUploading && !canCancelUpload,
+          },
+          {
+            key: 'expand',
+            testID: 'expand-input-button',
+            label: t('input.expandLabel'),
+            icon: ArrowsOut,
+            onPress: () => {
+              onExpand()
+              setExpanded(true)
+            },
+          },
+        ]}
+      />
+    </View>
+  )
+
   // Stop outranks Send while listening: once the first words land `hasContent`
   // turns true, and without this the only way out of dictation would be to send
   // or wait for the silence timeout.
@@ -520,7 +562,7 @@ export function ChatComposer({
       {suggestionChip}
       {expanded ? null : mentionBoard}
       <View style={styles.inputRow}>
-        {attachButton}
+        {moreMenu}
         {Platform.OS === 'android' ? (
           <View style={styles.inputWrapper}>
             <TextInput
@@ -545,21 +587,9 @@ export function ChatComposer({
             </TextInput>
             {skillMeasure}
             {skillClear('skill-chip-clear')}
-            <TouchableOpacity
-              testID="expand-input-button"
-              accessibilityRole="button"
-              accessibilityLabel={t('input.expandLabel')}
-              style={styles.expandBtnAndroid}
-              onPress={() => { onExpand(); setExpanded(true) }}
-              disabled={disabled}
-              hitSlop={8}
-            >
-              <ArrowsOut size={18} color={theme.text.secondary} />
-            </TouchableOpacity>
           </View>
         ) : (
-          <>
-            <View style={styles.inputWrapper}>
+          <View style={styles.inputWrapper}>
             <TextInput
               ref={inputRef}
               testID="chat-message-input"
@@ -583,19 +613,7 @@ export function ChatComposer({
             </TextInput>
             {skillMeasure}
             {skillClear('skill-chip-clear')}
-            </View>
-            <TouchableOpacity
-              testID="expand-input-button"
-              accessibilityRole="button"
-              accessibilityLabel={t('input.expandLabel')}
-              style={styles.expandBtn}
-              onPress={() => { onExpand(); setExpanded(true) }}
-              disabled={disabled}
-              hitSlop={8}
-            >
-              <ArrowsOut size={20} color={theme.text.secondary} />
-            </TouchableOpacity>
-          </>
+          </View>
         )}
         {trailingButton}
       </View>
@@ -760,7 +778,6 @@ function makeStyles(theme: Theme) {
       fontSize: font.base,
       padding: spacing.sm,
     },
-    expandBtn: { justifyContent: 'flex-end', alignSelf: 'flex-end', paddingBottom: spacing.sm, paddingHorizontal: spacing.xs },
     inputWrapper: { flex: 1, position: 'relative' },
     skillName: { color: theme.text.accent, fontWeight: '600' },
     // Same font as the input, so its width is the name's width in the input.
@@ -775,7 +792,6 @@ function makeStyles(theme: Theme) {
       alignItems: 'center',
       justifyContent: 'center',
     },
-    expandBtnAndroid: { position: 'absolute', top: 4, end: 4 },
     expandedToolbar: {
       flexDirection: 'row',
       alignItems: 'center',
