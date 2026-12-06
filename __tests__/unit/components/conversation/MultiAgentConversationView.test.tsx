@@ -10,8 +10,9 @@ const mockPush = jest.fn()
 const mockInvalidate = jest.fn()
 const mockAnswerPermission = jest.fn()
 const mockUseConversation = jest.fn()
+const mockAcquire = jest.fn()
+const mockRelease = jest.fn()
 let mockHistory: Message[] = []
-let mockActiveQuestion: Record<string, unknown> | null = null
 
 jest.mock('@/hooks/useConversations', () => ({
   useConversation: (serverId: string, conversationId: string) => {
@@ -19,16 +20,13 @@ jest.mock('@/hooks/useConversations', () => ({
     return { data: { messages: mockHistory }, fetchNextPage: jest.fn(), hasNextPage: false, isFetchingNextPage: false }
   },
 }))
+// useQuestionAnswer and useActiveQuestion run for real: the sign-off card's
+// fate is decided by which WS frames that reducer honours.
 jest.mock('@/hooks/useSessionActions', () => ({
-  useSessionActions: () => ({ respondToQuestion: {}, answerPermission: {}, answerPrompt: {} }),
-}))
-jest.mock('@/hooks/useQuestionAnswer', () => ({
-  useQuestionAnswer: () => ({
-    activeQuestion: mockActiveQuestion,
-    answerBusy: false,
-    handleAnswerPermission: mockAnswerPermission,
-    handleAnswerQuestion: jest.fn(),
-    answerErrorMessage: null,
+  useSessionActions: () => ({
+    respondToQuestion: { isPending: false },
+    answerPermission: { mutateAsync: mockAnswerPermission, isPending: false },
+    answerPrompt: { isPending: false },
   }),
 }))
 jest.mock('@/hooks/useKeyboardInset', () => ({ useKeyboardInset: () => ({}) }))
@@ -55,7 +53,11 @@ jest.mock('@/components/terminal/QuestionCard', () => {
 })
 jest.mock('@/services/ws-client', () => ({
   wsManager: {
+    acquireSession: (...args: string[]) => mockAcquire(...args),
+    onAnyStatusChange: () => () => {},
+    releaseSession: (...args: string[]) => mockRelease(...args),
     getClient: () => ({
+      send: jest.fn(),
       on: (type: string, handler: Handler) => {
         ;(mockHandlers[type] ??= []).push(handler)
         return () => {
@@ -106,8 +108,9 @@ describe('MultiAgentConversationView', () => {
     mockInvalidate.mockReset()
     mockAnswerPermission.mockReset()
     mockUseConversation.mockReset()
+    mockAcquire.mockReset()
+    mockRelease.mockReset()
     mockHistory = []
-    mockActiveQuestion = null
   })
   afterEach(() => {
     cleanup()
@@ -120,6 +123,14 @@ describe('MultiAgentConversationView', () => {
     expect(texts(view, 'msg-user')).toEqual(['the question'])
     expect(texts(view, 'msg-assistant')).toEqual(['the answer'])
     expect(mockUseConversation).toHaveBeenCalledWith('srv1', 'sess-ma')
+  })
+
+  it('holds the session subscription so a late join gets the open sign-off card replayed', async () => {
+    const view = await renderView()
+    expect(mockAcquire).toHaveBeenCalledWith('srv1', 'sess-ma')
+    expect(mockRelease).not.toHaveBeenCalled()
+    await view.unmount()
+    expect(mockRelease).toHaveBeenCalledWith('srv1', 'sess-ma')
   })
 
   it('shows the done answer live and ignores drafts and other sessions', async () => {
@@ -196,10 +207,36 @@ describe('MultiAgentConversationView', () => {
     expect(mockPush).toHaveBeenCalledWith('/browse')
   })
 
-  it('answers the sign-off card through the permission path', async () => {
-    mockActiveQuestion = { source: 'permission', questions: [] }
+  // The streamer keeps multi-agent gates out of its prompt registry, so the
+  // subscribe's prompt_snapshot is always empty and the gate only ever arrives
+  // as a legacy permission frame. Same order whether the gate was already open
+  // when the view mounted (replay) or opens while it is up (broadcast).
+  const signoffGate = {
+    sessionId: 'sess-ma',
+    prompt: 'Release this answer?',
+    options: [{ index: 1, label: 'Approve' }, { index: 2, label: 'Request changes' }],
+    contentKey: 'ck-1',
+    gateId: 'gate-1',
+  }
+
+  it('shows the sign-off card after an empty prompt snapshot, and answers it', async () => {
+    mockAnswerPermission.mockResolvedValue({})
     const view = await renderView()
-    await fireEvent.press(view.getByTestId('signoff-approve'))
-    expect(mockAnswerPermission).toHaveBeenCalledWith(1)
+    await emit('prompt_snapshot', { schemaVersion: 1, sessionId: 'sess-ma', sequence: 0, prompts: [] })
+    expect(view.queryByTestId('signoff-approve')).toBeNull()
+    await emit('permission', signoffGate)
+    await act(async () => {
+      await fireEvent.press(view.getByTestId('signoff-approve'))
+    })
+    expect(mockAnswerPermission).toHaveBeenCalledWith(expect.objectContaining({ gateId: 'gate-1', optionIndex: 1 }))
+  })
+
+  it('takes the sign-off card down when the gate closes', async () => {
+    const view = await renderView()
+    await emit('prompt_snapshot', { schemaVersion: 1, sessionId: 'sess-ma', sequence: 0, prompts: [] })
+    await emit('permission', signoffGate)
+    expect(view.getByTestId('signoff-approve')).toBeTruthy()
+    await emit('permission_cancelled', { sessionId: 'sess-ma' })
+    expect(view.queryByTestId('signoff-approve')).toBeNull()
   })
 })
