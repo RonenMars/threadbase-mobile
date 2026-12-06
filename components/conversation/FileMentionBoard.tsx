@@ -300,6 +300,7 @@ function makeStyles(theme: Theme, rtl: RtlStyleKit) {
       flex: 1,
       color: theme.text.secondary,
       fontSize: font.xs,
+      fontWeight: '600',
       fontFamily: 'monospace',
     },
     // About five rows; the composer must stay on screen above the keyboard.
@@ -321,6 +322,7 @@ function makeStyles(theme: Theme, rtl: RtlStyleKit) {
       flex: 1,
       color: theme.text.primary,
       fontSize: font.sm,
+      fontWeight: '600',
     },
     skillText: { flex: 1, paddingVertical: spacing.xs },
     // PeerRow's own pair, so its layout holds whatever the file and skill row styles carry.
@@ -360,6 +362,7 @@ function makeStyles(theme: Theme, rtl: RtlStyleKit) {
       ...rtl.copy,
       color: theme.text.secondary,
       fontSize: font.sm,
+      fontWeight: '600',
     },
   })
 }
