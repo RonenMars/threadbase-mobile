@@ -153,6 +153,63 @@ describe('AuthGate session_ready broadcast', () => {
   })
 })
 
+// A multi-agent stage frame is a session_update without a `session` object. The
+// global listener must skip it rather than throw or overwrite the cached row.
+describe('AuthGate session_update without a session object', () => {
+  type OnAllHandler = Parameters<typeof wsManager.onAll>[1]
+  const key = ['session', 'server-1', 'sess_ma']
+  const cached = { id: 'sess_ma', status: 'waiting_input', ptyAttached: false } as Session
+
+  beforeEach(() => {
+    jest.clearAllMocks()
+    ;(AsyncStorage.getItem as jest.Mock).mockResolvedValue(null)
+    queryClient.setQueryData(key, cached)
+  })
+
+  afterEach(() => {
+    queryClient.removeQueries({ queryKey: key })
+  })
+
+  function capturedSessionUpdateHandler(): OnAllHandler {
+    const call = (wsManager.onAll as jest.Mock).mock.calls.find(([type]) => type === 'session_update')
+    if (!call) throw new Error('AuthGate did not subscribe to session_update')
+    return call[1] as OnAllHandler
+  }
+
+  it('ignores a stage frame and leaves the cached session row unchanged', async () => {
+    await render(<AuthGate><></></AuthGate>)
+    const onSessionUpdate = capturedSessionUpdateHandler()
+
+    expect(() =>
+      onSessionUpdate({
+        type: 'session_update',
+        serverId: 'server-1',
+        sessionId: 'sess_ma',
+        turnId: 'turn_1',
+        stage: 'worker',
+        stalledSinceMs: 0,
+      }),
+    ).not.toThrow()
+
+    expect(queryClient.getQueryData(key)).toBe(cached)
+  })
+
+  it('positive control: a session_update with a session still merges into the row', async () => {
+    await render(<AuthGate><></></AuthGate>)
+    const onSessionUpdate = capturedSessionUpdateHandler()
+
+    await act(async () => {
+      onSessionUpdate({
+        type: 'session_update',
+        serverId: 'server-1',
+        session: { id: 'sess_ma', status: 'running' } as Session,
+      })
+    })
+
+    expect(queryClient.getQueryData<Session>(key)).toEqual({ ...cached, status: 'running' })
+  })
+})
+
 // A 200 served from cached rows during the startup scan keeps the indexing
 // banner up; cache_ready is the signal that ends it.
 describe('AuthGate cache_ready', () => {

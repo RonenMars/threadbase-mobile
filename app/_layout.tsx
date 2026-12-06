@@ -220,7 +220,7 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
     }
 
     const unsubUpdate = wsManager.onAll('session_update', (msg) => {
-      if (msg.type !== 'session_update') return
+      if (msg.type !== 'session_update' || !msg.session) return
       if (__DEV__) {
         console.log(`[session_update] id=${msg.session.id} status=${msg.session.status} pty=${msg.session.ptyAttached} prompts=${msg.session.promptCount}`)
       }

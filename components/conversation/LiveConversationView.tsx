@@ -247,7 +247,7 @@ export function LiveConversationView({
     const client = wsManager.getClient(serverId)
     if (!client) return
     return client.on('session_update', (msg) => {
-      if (msg.type !== 'session_update' || msg.session.id !== sessionId) return
+      if (msg.type !== 'session_update' || msg.session?.id !== sessionId) return
       // Merge, never replace: effort/permissionMode/model are REST-only and absent from
       // every frame. Merging also makes a field latch when a frame omits it, so a field
       // that must clear needs an explicit null from the server (threadbase-streamer#538).

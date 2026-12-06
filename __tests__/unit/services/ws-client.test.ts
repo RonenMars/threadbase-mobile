@@ -205,6 +205,30 @@ describe('WSClient – message handling', () => {
     unsub()
   })
 
+  // A multi-agent streamer broadcasts stage changes as a session_update with no
+  // `session` object. It reaches listeners untouched and never throws.
+  it('passes a session_update without a session object through untouched', () => {
+    const update = jest.fn()
+    const unsub = wsClient.on('session_update', update)
+    const stageFrame = {
+      type: 'session_update',
+      sessionId: 'sess_ma',
+      turnId: 'turn_1',
+      stage: 'worker',
+      reworkAttempt: 0,
+      stalledSinceMs: 0,
+    }
+
+    wsClient.connect('http://test.local', 'key')
+    mockSocket.onopen!()
+    expect(() => mockSocket.onmessage!({ data: JSON.stringify(stageFrame) })).not.toThrow()
+    mockSocket.onmessage!({ data: JSON.stringify({ type: 'session_update', session: { id: '1', status: 'running' } }) })
+
+    expect(update).toHaveBeenNthCalledWith(1, stageFrame)
+    expect(update).toHaveBeenNthCalledWith(2, { type: 'session_update', session: { id: '1', status: 'running' } })
+    unsub()
+  })
+
   it('narrows an unknown session status to idle before dispatching it', () => {
     const update = jest.fn()
     const ready = jest.fn()
