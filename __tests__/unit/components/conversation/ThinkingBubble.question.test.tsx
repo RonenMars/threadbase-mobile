@@ -70,40 +70,42 @@ describe('ThinkingBubble full-screen question', () => {
     const { getByTestId } = await render(
       <ThinkingBubble lines={[]} activeQuestion={aq} onAnswer={jest.fn()} />,
     )
+    await fireEvent.press(getByTestId('question-open-fullscreen'))
     expect(getByTestId('modal-safe-area-provider')).toContainElement(getByTestId('question-fullscreen'))
   })
 
-  it('opens full screen, minimizes into the transcript, and re-opens', async () => {
+  it('starts inline, opens full screen on tap, and minimizes back', async () => {
     const { getByTestId, queryByTestId } = await render(
       <ThinkingBubble lines={[]} activeQuestion={aq} onAnswer={jest.fn()} />,
     )
+    expect(queryByTestId('question-fullscreen')).toBeNull()
+    expect(getByTestId('question-card')).toBeTruthy()
+
+    await fireEvent.press(getByTestId('question-open-fullscreen'))
     expect(getByTestId('question-fullscreen')).toBeTruthy()
 
     await fireEvent.press(getByTestId('question-fullscreen-minimize'))
     expect(queryByTestId('question-fullscreen')).toBeNull()
     expect(getByTestId('question-card')).toBeTruthy()
-    await finishDismiss()
-
-    await fireEvent.press(getByTestId('question-open-fullscreen'))
-    expect(getByTestId('question-fullscreen')).toBeTruthy()
   })
 
-  it('re-opens full screen for the next prompt after one was minimized', async () => {
-    const { getByTestId, rerender } = await render(
+  // Permission gates repeat word for word, so the content key alone is not enough.
+  it('starts the next prompt inline, even one identical to a prompt that was expanded', async () => {
+    const { getByTestId, queryByTestId, rerender } = await render(
       <ThinkingBubble lines={[]} activeQuestion={aq} onAnswer={jest.fn()} />,
     )
-    await fireEvent.press(getByTestId('question-fullscreen-minimize'))
-    await finishDismiss()
+    await fireEvent.press(getByTestId('question-open-fullscreen'))
     const next: QuestionBlock = { ...aq, toolUseId: 't2', questions: [{ ...aq.questions[0], question: 'Next?' }] }
     await rerender(<ThinkingBubble lines={[]} activeQuestion={next} onAnswer={jest.fn()} />)
-    expect(getByTestId('question-fullscreen')).toBeTruthy()
+    expect(queryByTestId('question-fullscreen')).toBeNull()
+    await finishDismiss()
+    await rerender(<ThinkingBubble lines={[]} activeQuestion={aq} onAnswer={jest.fn()} />)
+    expect(queryByTestId('question-fullscreen')).toBeNull()
   })
 
-  // The full-screen key is the card's content, so a scraped card whose option
-  // list changes between repaints is a "new prompt" every time and re-opens
-  // after a minimize. The echoed numbered user message (#1424) was such a card:
-  // the agent's "Ran 1 shell command" row came and went under it.
-  it('never opens a full-screen card for an echoed numbered message while agent chrome repaints under it', async () => {
+  // The echoed numbered user message (#1424) was scraped as a card whose option
+  // list changed as the agent's "Ran 1 shell command" row came and went under it.
+  it('never opens a card for an echoed numbered message while agent chrome repaints under it', async () => {
     const echo = [
       '✻ Churned for 1m 56s · done 3:57 PM',
       '',

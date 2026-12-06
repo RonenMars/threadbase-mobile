@@ -575,11 +575,11 @@ export function LiveConversationView({
     requestAnimationFrame(follow)
   }, [stickToEnd])
   useEffect(() => {
-    const hasQuestion = activeQuestion !== null
+    const hasQuestion = activeQuestion !== null || scrapedCardShown
     const arrived = hasQuestion && !hadQuestionRef.current
     hadQuestionRef.current = hasQuestion
     if (arrived && followingTailRef.current) repin()
-  }, [activeQuestion, repin])
+  }, [activeQuestion, scrapedCardShown, repin])
 
   // The keyboard changes layout; it never decides scroll position. Only a reader
   // who was already at the tail is carried along, and only when the keyboard is
