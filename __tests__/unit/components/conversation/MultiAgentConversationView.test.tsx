@@ -15,6 +15,7 @@ interface RawMsg {
   timestamp: string
   text: string
   content: { type: 'text'; text: string }[]
+  failed?: boolean
 }
 
 const mockHandlers: Record<string, Handler[]> = {}
@@ -94,8 +95,9 @@ import { __resetTriggerGuardForTests } from '@/hooks/conversationCursor'
 // eslint-disable-next-line import/first
 import { NetworkError } from '@/services/api-client'
 
-function raw(turnId: string, role: RawMsg['role'], text: string, index: number): RawMsg {
+function raw(turnId: string, role: RawMsg['role'], text: string, index: number, failed?: boolean): RawMsg {
   return {
+    ...(failed ? { failed } : {}),
     message_index: index,
     uuid: `${turnId}-${role}`,
     role,
@@ -430,6 +432,84 @@ describe('MultiAgentConversationView', () => {
     const again = await renderView()
     await waitFor(() => expect(again.getByText('reviewer rejected twice')).toBeTruthy())
     expect(order(again, ['q1', 'q2', 'a2'])).toEqual(['q1', 'This turn failed', 'q2', 'a2'])
+  })
+
+  it('renders a failed history row as the failure row, not an assistant bubble', async () => {
+    mockConversation = [raw('t1', 'user', 'q1', 0), raw('t1', 'assistant', 'reviewer rejected twice', 1, true)]
+    const view = await renderView()
+    await waitFor(() => expect(view.getByTestId('multi-agent-turn-failure')).toBeTruthy())
+    expect(view.getAllByTestId('multi-agent-turn-failure')).toHaveLength(1)
+    expect(view.getAllByText('reviewer rejected twice')).toHaveLength(1)
+    expect(view.getByText('This turn failed')).toBeTruthy()
+    expect(view.queryByText('This turn ended without an answer.')).toBeNull()
+    expect(order(view, ['q1'])).toEqual(['q1', 'This turn failed'])
+  })
+
+  it('renders a failed row with no prompt before it (paged history)', async () => {
+    mockConversation = [raw('t1', 'assistant', 'lost the prompt page', 5, true), raw('t2', 'user', 'q2', 6), raw('t2', 'assistant', 'a2', 7)]
+    const view = await renderView()
+    await waitFor(() => expect(view.getByText('a2')).toBeTruthy())
+    expect(view.getAllByTestId('multi-agent-turn-failure')).toHaveLength(1)
+    expect(view.getByText('lost the prompt page')).toBeTruthy()
+  })
+
+  it('shows one failure row when the refetch brings the failed row for a live turn_failure', async () => {
+    mockPost.mockResolvedValue({ turnId: 't1', status: 'queued' })
+    mockSession.status = 'running'
+    mockConversation = []
+    const view = await renderView()
+    await send(view, 'hello')
+    mockConversation = [raw('t1', 'user', 'hello', 0)]
+    await emit('turn_failure', { sessionId: 'sess-ma', turnId: 't1', reason: 'live reason' })
+    expect(view.getAllByTestId('multi-agent-turn-failure')).toHaveLength(1)
+    expect(view.getByText('live reason')).toBeTruthy()
+
+    mockConversation = [raw('t1', 'user', 'hello', 0), raw('t1', 'assistant', 'stored reason', 1, true)]
+    mockSession.status = 'waiting_input'
+    await emit('turn_failure', { sessionId: 'sess-ma', turnId: 't1', reason: 'live reason' })
+    await waitFor(() => expect(view.getByText('stored reason')).toBeTruthy())
+    expect(view.getAllByTestId('multi-agent-turn-failure')).toHaveLength(1)
+    expect(view.queryByText('live reason')).toBeNull()
+    expect(order(view, ['hello'])).toEqual(['hello', 'This turn failed'])
+  })
+
+  it('keeps a failed row right after its own prompt, ahead of a later answered turn', async () => {
+    mockConversation = [
+      raw('t1', 'user', 'q1', 0),
+      raw('t1', 'assistant', 'why it failed', 1, true),
+      raw('t2', 'user', 'q2', 2),
+      raw('t2', 'assistant', 'a2', 3),
+    ]
+    const view = await renderView()
+    await waitFor(() => expect(view.getByText('a2')).toBeTruthy())
+    expect(order(view, ['q1', 'q2', 'a2'])).toEqual(['q1', 'This turn failed', 'q2', 'a2'])
+    expect(view.getAllByTestId('multi-agent-turn-failure')).toHaveLength(1)
+    expect(view.getByText('why it failed')).toBeTruthy()
+  })
+
+  it('does not add the generic ended-without-answer row for a turn that has a failed row', async () => {
+    mockConversation = [raw('t1', 'user', 'q1', 0), raw('t1', 'assistant', 'boom', 1, true)]
+    const view = await renderView()
+    await waitFor(() => expect(view.getByText('boom')).toBeTruthy())
+    expect(view.queryByText('This turn ended without an answer.')).toBeNull()
+    expect(view.getAllByTestId('multi-agent-turn-failure')).toHaveLength(1)
+  })
+
+  it.each(['running', 'waiting_input'])('does not read a trailing failed row as an open turn at status %s', async (status) => {
+    mockConversation = [raw('t1', 'user', 'q1', 0), raw('t1', 'assistant', 'boom', 1, true)]
+    mockSession.status = status
+    const view = await renderView()
+    await waitFor(() => expect(view.getByText('boom')).toBeTruthy())
+    expect(view.queryByTestId('multi-agent-working')).toBeNull()
+    await fireEvent.changeText(view.getByTestId('multi-agent-input'), 'retry')
+    expect(sendDisabled(view)).toBe(false)
+  })
+
+  it('treats a history row without the failed flag as a normal assistant bubble', async () => {
+    mockConversation = [raw('t1', 'user', 'q1', 0), raw('t1', 'assistant', 'plain answer', 1)]
+    const view = await renderView()
+    await waitFor(() => expect(view.getByText('plain answer')).toBeTruthy())
+    expect(view.queryByTestId('multi-agent-turn-failure')).toBeNull()
   })
 
   it('re-derives the turn from history and session state on reconnect', async () => {

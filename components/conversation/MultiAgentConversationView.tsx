@@ -252,10 +252,14 @@ export function MultiAgentConversationView({ serverId, sessionId }: Props) {
   const rows = useMemo<Row[]>(() => {
     const out: Row[] = []
     messageRows.forEach((row, i) => {
+      // A persisted failure is the failure row; it already follows its own prompt.
+      if (row.message.failed === true) {
+        out.push({ kind: 'failure', id: `failure-${row.id}`, reason: messageText(row.message) || null })
+        return
+      }
       out.push(row)
       if (row.message.role !== 'user') return
-      // A streamer that persists failures will send an assistant row carrying
-      // `failed: true` here; read the flag on `next` once that row exists.
+      // An assistant row after the prompt (answer or failed) means no live or generic row.
       const next = messageRows[i + 1]
       if (next && next.message.role !== 'user') return
       const reason = row.turnId ? failureReasons.get(row.turnId) : undefined
