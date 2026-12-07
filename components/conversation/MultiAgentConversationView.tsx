@@ -197,16 +197,23 @@ export function MultiAgentConversationView({ serverId, sessionId }: Props) {
   )
   const last = messageRows.at(-1)
   const lastPrompt = last?.message.role === 'user' ? last : undefined
-  // Late join: the stage frames so far were missed, so an unanswered last prompt
-  // counts as open while the session is not at rest. The sign-off card sets status
-  // waiting_input while the streamer still holds the turn lock.
+  // The session's own turn lock, when the streamer sends it: a turn id while a turn
+  // holds the lock (the sign-off card included), null when none is in flight.
+  // undefined means no field (older streamer), and the derivation below applies.
+  const lock = session?.currentTurnId
+  // Late join without the field: the stage frames so far were missed, so an
+  // unanswered last prompt counts as open while the session is not at rest. The
+  // sign-off card sets status waiting_input while the streamer still holds the lock.
   const joinedOpen =
-    lastPrompt != null &&
-    !isEnded(lastPrompt.turnId) &&
-    (session?.status === 'running' || activeQuestion != null)
+    lock !== undefined
+      ? typeof lock === 'string' && !isEnded(lock)
+      : lastPrompt != null &&
+        !isEnded(lastPrompt.turnId) &&
+        (session?.status === 'running' || activeQuestion != null)
   const turnOpen = open != null || joinedOpen
-  const currentTurnId = open?.turnId ?? (joinedOpen ? lastPrompt?.turnId : undefined) ?? null
-  const atRest = session?.status === 'waiting_input' && !turnOpen
+  const currentTurnId =
+    open?.turnId ?? (joinedOpen ? (typeof lock === 'string' ? lock : lastPrompt?.turnId) : undefined) ?? null
+  const atRest = (lock !== undefined || session?.status === 'waiting_input') && !turnOpen && activeQuestion == null
   const busy = turnOpen || activeQuestion != null
 
   const turnRef = useRef({ currentTurnId, isEnded })

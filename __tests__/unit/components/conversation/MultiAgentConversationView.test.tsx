@@ -1,3 +1,5 @@
+import React from 'react'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, fireEvent, render, cleanup, waitFor } from '@testing-library/react-native'
 import { createWrapper } from '@/test-utils'
 
@@ -25,7 +27,7 @@ const mockPush = jest.fn()
 const mockAcquire = jest.fn()
 const mockRelease = jest.fn()
 let mockConversation: RawMsg[] = []
-let mockSession: { id: string; status: string; multiAgent: boolean } = {
+let mockSession: { id: string; status: string; multiAgent: boolean; currentTurnId?: string | null } = {
   id: 'sess-ma',
   status: 'waiting_input',
   multiAgent: true,
@@ -399,6 +401,135 @@ describe('MultiAgentConversationView', () => {
     expect(view.queryByTestId('multi-agent-working')).toBeNull()
     await fireEvent.changeText(view.getByTestId('multi-agent-input'), 'more')
     expect(sendDisabled(view)).toBe(true)
+  })
+
+  describe('currentTurnId on the session', () => {
+    it('shows no failure row and a disabled send at the card when the history lands before the card', async () => {
+      mockConversation = [raw('t1', 'user', 'q', 0)]
+      mockSession = { ...mockSession, status: 'waiting_input', currentTurnId: 't1' }
+      const view = await renderView()
+      // History and session are in; the replayed permission frame has not arrived.
+      expect(view.queryByText('This turn ended without an answer.')).toBeNull()
+      expect(view.queryByText('This turn failed')).toBeNull()
+      expect(view.getByTestId('multi-agent-working')).toBeTruthy()
+      await fireEvent.changeText(view.getByTestId('multi-agent-input'), 'more')
+      expect(sendDisabled(view)).toBe(true)
+
+      await emit('prompt_snapshot', { schemaVersion: 1, sessionId: 'sess-ma', sequence: 0, prompts: [] })
+      await emit('permission', signoffGate)
+      expect(view.getByText('Approve')).toBeTruthy()
+      expect(view.queryByTestId('multi-agent-working')).toBeNull()
+      expect(view.queryByText('This turn failed')).toBeNull()
+      expect(sendDisabled(view)).toBe(true)
+    })
+
+    it('treats a null currentTurnId with an unanswered last prompt as a failed turn, even at status running', async () => {
+      mockConversation = [raw('t1', 'user', 'q', 0)]
+      mockSession = { ...mockSession, status: 'running', currentTurnId: null }
+      const view = await renderView()
+      await waitFor(() => expect(view.getByText('This turn ended without an answer.')).toBeTruthy())
+      expect(view.queryByTestId('multi-agent-working')).toBeNull()
+      await fireEvent.changeText(view.getByTestId('multi-agent-input'), 'retry')
+      expect(sendDisabled(view)).toBe(false)
+    })
+
+    it('shows nothing open for a null currentTurnId at rest after an answer', async () => {
+      mockConversation = [raw('t1', 'user', 'q', 0), raw('t1', 'assistant', 'a', 1)]
+      mockSession = { ...mockSession, currentTurnId: null }
+      const view = await renderView()
+      await waitFor(() => expect(view.getByText('a')).toBeTruthy())
+      expect(view.queryByText('This turn failed')).toBeNull()
+      expect(view.queryByTestId('multi-agent-working')).toBeNull()
+      await fireEvent.changeText(view.getByTestId('multi-agent-input'), 'next')
+      expect(sendDisabled(view)).toBe(false)
+    })
+
+    it('opens the indicator for a turn that holds the lock, with no history row for it yet', async () => {
+      mockSession = { ...mockSession, status: 'running', currentTurnId: 't1' }
+      const view = await renderView()
+      expect(view.getByTestId('multi-agent-working')).toBeTruthy()
+      // A frame for another turn is ignored even before this turn's first frame.
+      await emit('session_update', { sessionId: 'sess-ma', turnId: 't0', stage: 'rework', reworkAttempt: 1 })
+      expect(view.queryByText(/Reworking/)).toBeNull()
+      expect(view.getByText('Working…')).toBeTruthy()
+      await emit('session_update', { sessionId: 'sess-ma', turnId: 't1', stage: 'review', stalledSinceMs: 0 })
+      expect(view.getByText('Reviewing…')).toBeTruthy()
+    })
+
+    it('clears the turn on done while the cached session still carries the lock', async () => {
+      mockConversation = [raw('t1', 'user', 'q', 0)]
+      mockSession = { ...mockSession, status: 'running', currentTurnId: 't1' }
+      const view = await renderView()
+      expect(view.getByTestId('multi-agent-working')).toBeTruthy()
+      await emit('agent_output', { sessionId: 'sess-ma', turnId: 't1', role: 'signoff', content: 'a', stage: 'done' })
+      expect(view.queryByTestId('multi-agent-working')).toBeNull()
+      await fireEvent.changeText(view.getByTestId('multi-agent-input'), 'next')
+      expect(sendDisabled(view)).toBe(false)
+    })
+
+    it('clears the turn on turn_failure while the cached session still carries the lock', async () => {
+      mockConversation = [raw('t1', 'user', 'q', 0)]
+      mockSession = { ...mockSession, status: 'running', currentTurnId: 't1' }
+      const view = await renderView()
+      expect(view.getByTestId('multi-agent-working')).toBeTruthy()
+      await emit('turn_failure', { sessionId: 'sess-ma', turnId: 't1', reason: 'boom' })
+      expect(view.queryByTestId('multi-agent-working')).toBeNull()
+      expect(order(view, ['q'])).toEqual(['q', 'This turn failed'])
+      expect(view.getByText('boom')).toBeTruthy()
+    })
+
+    it('does not show a failure row while the card is up and the lock reads null', async () => {
+      mockConversation = [raw('t1', 'user', 'q', 0)]
+      mockSession = { ...mockSession, currentTurnId: null }
+      const view = await renderView()
+      await emit('prompt_snapshot', { schemaVersion: 1, sessionId: 'sess-ma', sequence: 0, prompts: [] })
+      await emit('permission', signoffGate)
+      expect(view.getByText('Approve')).toBeTruthy()
+      expect(view.queryByText('This turn failed')).toBeNull()
+    })
+
+    it('follows a session_update frame that sets and then clears the lock', async () => {
+      // A frame is merged into the ['session', serverId, id] cache by the app layout.
+      const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+      const wrapper = ({ children }: { children: React.ReactNode }) => (
+        <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+      )
+      mockConversation = [raw('t1', 'user', 'q', 0), raw('t1', 'assistant', 'a', 1)]
+      mockSession = { ...mockSession, currentTurnId: null }
+      const view = await render(<MultiAgentConversationView serverId="srv1" sessionId="sess-ma" />, { wrapper })
+      await waitFor(() => expect(view.getByText('a')).toBeTruthy())
+      // Let the mount refetch land first, or it would overwrite the merged frame.
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 0))
+      })
+      expect(view.queryByTestId('multi-agent-working')).toBeNull()
+
+      const merge = (patch: object) =>
+        act(async () => {
+          queryClient.setQueryData(['session', 'srv1', 'sess-ma'], (prev: object) => ({ ...prev, ...patch }))
+        })
+      await merge({ status: 'running', currentTurnId: 't2' })
+      await waitFor(() => expect(view.getByTestId('multi-agent-working')).toBeTruthy())
+      await fireEvent.changeText(view.getByTestId('multi-agent-input'), 'more')
+      expect(sendDisabled(view)).toBe(true)
+
+      await merge({ status: 'waiting_input', currentTurnId: null })
+      await waitFor(() => expect(view.queryByTestId('multi-agent-working')).toBeNull())
+      expect(sendDisabled(view)).toBe(false)
+    })
+
+    it('re-derives from the session on reconnect when the lock was released while the socket was down', async () => {
+      mockConversation = [raw('t1', 'user', 'q', 0)]
+      mockSession = { ...mockSession, status: 'running', currentTurnId: 't1' }
+      const view = await renderView()
+      expect(view.getByTestId('multi-agent-working')).toBeTruthy()
+      mockConversation = [raw('t1', 'user', 'q', 0), raw('t1', 'assistant', 'a', 1)]
+      mockSession = { ...mockSession, status: 'waiting_input', currentTurnId: null }
+      await reconnect()
+      await waitFor(() => expect(view.getByText('a')).toBeTruthy())
+      expect(view.queryByTestId('multi-agent-working')).toBeNull()
+      expect(view.queryByText('This turn failed')).toBeNull()
+    })
   })
 
   it('shows a failure row for a turn that ended without an answer before the phone joined', async () => {

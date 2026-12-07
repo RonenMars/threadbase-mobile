@@ -122,6 +122,12 @@ export interface Session {
    */
   multiAgent?: boolean
   /**
+   * Multi-agent only: the turn holding the streamer's turn lock, or null when no
+   * turn is in flight. Stays set while a sign-off card is up (status is then
+   * waiting_input). Absent for a PTY session and on a streamer without the field.
+   */
+  currentTurnId?: string | null
+  /**
    * Codex only: the rollout UUID discovered after the CLI creates its JSONL.
    * Distinct from `conversationId` (stable live-session / deep-link alias ===
    * session.id). Prefer this for REST conversation history when present.
