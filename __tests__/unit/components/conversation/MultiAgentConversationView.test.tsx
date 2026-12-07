@@ -1,116 +1,179 @@
-import React from 'react'
-import { act, fireEvent, render, cleanup } from '@testing-library/react-native'
-import type { Message } from '@/types/api'
+import { act, fireEvent, render, cleanup, waitFor } from '@testing-library/react-native'
+import { createWrapper } from '@/test-utils'
+
+// Only the HTTP layer and the WS client are fake. useConversation, useSessionDetail,
+// useSessionActions, useQuestionAnswer and useActiveQuestion all run for real: a
+// mocked useActiveQuestion once hid a bug (#1719).
 
 type Handler = (msg: Record<string, unknown>) => void
+type StatusListener = (serverId: string, status: string) => void
+
+interface RawMsg {
+  message_index: number
+  uuid: string
+  role: 'user' | 'assistant'
+  timestamp: string
+  text: string
+  content: { type: 'text'; text: string }[]
+}
 
 const mockHandlers: Record<string, Handler[]> = {}
+const mockStatusListeners: StatusListener[] = []
 const mockPost = jest.fn()
 const mockPush = jest.fn()
-const mockInvalidate = jest.fn()
-const mockAnswerPermission = jest.fn()
-const mockUseConversation = jest.fn()
 const mockAcquire = jest.fn()
 const mockRelease = jest.fn()
-let mockHistory: Message[] = []
+let mockConversation: RawMsg[] = []
+let mockSession: { id: string; status: string; multiAgent: boolean } = {
+  id: 'sess-ma',
+  status: 'waiting_input',
+  multiAgent: true,
+}
 
-jest.mock('@/hooks/useConversations', () => ({
-  useConversation: (serverId: string, conversationId: string) => {
-    mockUseConversation(serverId, conversationId)
-    return { data: { messages: mockHistory }, fetchNextPage: jest.fn(), hasNextPage: false, isFetchingNextPage: false }
+// While set, every GET waits on it: the window between a mount or reconnect and
+// the fresh state arriving is where a stale flag would show.
+let mockHold: Promise<void> | null = null
+
+async function mockGet(path: string) {
+  if (mockHold) await mockHold
+  if (path.startsWith('/api/conversations/sess-ma')) {
+    return { meta: { id: 'sess-ma', project_name: 'p' }, messages: mockConversation }
+  }
+  if (path === '/api/sessions/sess-ma') return { ...mockSession }
+  throw new Error(`unexpected GET ${path}`)
+}
+
+function holdGets(): () => void {
+  let release = () => {}
+  mockHold = new Promise<void>((resolve) => {
+    release = () => {
+      mockHold = null
+      resolve()
+    }
+  })
+  return release
+}
+
+const mockClient = {
+  send: jest.fn(),
+  on: (type: string, handler: Handler) => {
+    ;(mockHandlers[type] ??= []).push(handler)
+    return () => {
+      mockHandlers[type] = mockHandlers[type].filter((h) => h !== handler)
+    }
   },
-}))
-// useQuestionAnswer and useActiveQuestion run for real: the sign-off card's
-// fate is decided by which WS frames that reducer honours.
-jest.mock('@/hooks/useSessionActions', () => ({
-  useSessionActions: () => ({
-    respondToQuestion: { isPending: false },
-    answerPermission: { mutateAsync: mockAnswerPermission, isPending: false },
-    answerPrompt: { isPending: false },
-  }),
-}))
-jest.mock('@/hooks/useKeyboardInset', () => ({ useKeyboardInset: () => ({}) }))
-jest.mock('@/components/conversation/MessageItem', () => {
-  const { Text } = require('react-native')
-  return {
-    MessageItem: ({ message }: { message: Message }) => (
-      <Text testID={`msg-${message.role}`}>
-        {message.content.map((c) => (c.type === 'text' ? c.text : '')).join('')}
-      </Text>
-    ),
-  }
-})
-jest.mock('@/components/conversation/HistoryLoadBoundary', () => ({ HistoryLoadBoundary: () => null }))
-jest.mock('@/components/terminal/QuestionCard', () => {
-  const { Text } = require('react-native')
-  return {
-    QuestionCard: ({ onSelect }: { onSelect: (q: number, o: number) => void }) => (
-      <Text testID="signoff-approve" onPress={() => onSelect(0, 1)}>
-        card
-      </Text>
-    ),
-  }
-})
+}
+
 jest.mock('@/services/ws-client', () => ({
   wsManager: {
     acquireSession: (...args: string[]) => mockAcquire(...args),
-    onAnyStatusChange: () => () => {},
     releaseSession: (...args: string[]) => mockRelease(...args),
-    getClient: () => ({
-      send: jest.fn(),
-      on: (type: string, handler: Handler) => {
-        ;(mockHandlers[type] ??= []).push(handler)
-        return () => {
-          mockHandlers[type] = mockHandlers[type].filter((h) => h !== handler)
-        }
-      },
-    }),
+    onAnyStatusChange: (listener: StatusListener) => {
+      mockStatusListeners.push(listener)
+      return () => {
+        mockStatusListeners.splice(mockStatusListeners.indexOf(listener), 1)
+      }
+    },
+    getClient: () => mockClient,
   },
 }))
 jest.mock('@/services/api-client', () => ({
   ...jest.requireActual('@/services/api-client'),
-  createApiForServer: () => ({ post: mockPost }),
+  createApiForServer: () => ({
+    get: (path: string) => mockGet(path),
+    getWithMeta: async (path: string) => ({ status: 200, body: await mockGet(path), etag: null }),
+    post: (...args: [string, object]) => mockPost(...args),
+  }),
 }))
 jest.mock('expo-router', () => ({ useRouter: () => ({ push: mockPush }) }))
-jest.mock('@tanstack/react-query', () => ({
-  ...jest.requireActual('@tanstack/react-query'),
-  useQueryClient: () => ({ invalidateQueries: mockInvalidate }),
-}))
 
 // eslint-disable-next-line import/first
-import { MultiAgentConversationView } from '@/components/conversation/MultiAgentConversationView'
+import { MultiAgentConversationView, __resetFailureReasonsForTests } from '@/components/conversation/MultiAgentConversationView'
+// eslint-disable-next-line import/first
+import { __resetTriggerGuardForTests } from '@/hooks/conversationCursor'
 // eslint-disable-next-line import/first
 import { NetworkError } from '@/services/api-client'
 
-function msg(id: string, role: Message['role'], text: string, messageIndex: number): Message {
-  return { id, role, messageIndex, content: [{ type: 'text', text }], timestamp: '2026-12-06T00:00:00Z' }
+function raw(turnId: string, role: RawMsg['role'], text: string, index: number): RawMsg {
+  return {
+    message_index: index,
+    uuid: `${turnId}-${role}`,
+    role,
+    timestamp: '2026-12-06T00:00:00Z',
+    text,
+    content: [{ type: 'text', text }],
+  }
 }
 
-async function emit(type: string, payload: Record<string, unknown>) {
+async function emit(type: string, payload: Record<string, string | number | object[]>) {
   await act(async () => {
-    for (const h of mockHandlers[type] ?? []) h({ type, ...payload })
+    for (const h of [...(mockHandlers[type] ?? [])]) h({ type, ...payload })
   })
 }
 
-function renderView() {
-  return render(<MultiAgentConversationView serverId="srv1" sessionId="sess-ma" />)
+async function reconnect() {
+  await act(async () => {
+    for (const l of [...mockStatusListeners]) l('srv1', 'connected')
+  })
 }
 
-function texts(view: Awaited<ReturnType<typeof render>>, testID: string): string[] {
-  return view.queryAllByTestId(testID).map((n) => n.props.children)
+type View = Awaited<ReturnType<typeof render>>
+
+async function renderView(): Promise<View> {
+  const view = await render(<MultiAgentConversationView serverId="srv1" sessionId="sess-ma" />, {
+    wrapper: createWrapper(),
+  })
+  // Mount fetches history and session state, then refetches both once more.
+  await waitFor(() => expect(view.queryByTestId('multi-agent-conversation-list')).toBeTruthy())
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 0))
+  })
+  return view
+}
+
+async function send(view: View, text: string) {
+  await fireEvent.changeText(view.getByTestId('multi-agent-input'), text)
+  await act(async () => {
+    await fireEvent.press(view.getByTestId('multi-agent-send'))
+  })
+}
+
+function sendDisabled(view: View): boolean {
+  return view.getByTestId('multi-agent-send').props.accessibilityState?.disabled === true
+}
+
+/** Message texts and failure rows, in render order. */
+function order(view: View, texts: string[]): string[] {
+  const wanted = [...texts, 'This turn failed']
+  return view
+    .queryAllByText(new RegExp(`^(${wanted.join('|')})$`))
+    .map((n) => wanted.find((w) => view.queryAllByText(w).includes(n)) ?? '?')
+}
+
+const signoffGate = {
+  sessionId: 'sess-ma',
+  prompt: 'Release this answer?',
+  options: [
+    { index: 1, label: 'Approve' },
+    { index: 2, label: 'Request changes' },
+  ],
+  contentKey: 'ck-1',
+  gateId: 'gate-1',
 }
 
 describe('MultiAgentConversationView', () => {
   beforeEach(() => {
     for (const k of Object.keys(mockHandlers)) delete mockHandlers[k]
+    mockStatusListeners.length = 0
     mockPost.mockReset()
     mockPush.mockReset()
-    mockInvalidate.mockReset()
-    mockAnswerPermission.mockReset()
-    mockUseConversation.mockReset()
     mockAcquire.mockReset()
     mockRelease.mockReset()
-    mockHistory = []
+    mockConversation = []
+    mockHold = null
+    mockSession = { id: 'sess-ma', status: 'waiting_input', multiAgent: true }
+    __resetTriggerGuardForTests()
+    __resetFailureReasonsForTests()
   })
   afterEach(() => {
     cleanup()
@@ -118,11 +181,15 @@ describe('MultiAgentConversationView', () => {
   })
 
   it('renders the saved conversation for a phone that joins after the turn ended', async () => {
-    mockHistory = [msg('a', 'assistant', 'the answer', 1), msg('u', 'user', 'the question', 0)]
+    mockConversation = [raw('t1', 'user', 'the question', 0), raw('t1', 'assistant', 'the answer', 1)]
     const view = await renderView()
-    expect(texts(view, 'msg-user')).toEqual(['the question'])
-    expect(texts(view, 'msg-assistant')).toEqual(['the answer'])
-    expect(mockUseConversation).toHaveBeenCalledWith('srv1', 'sess-ma')
+    await waitFor(() => expect(view.getByText('the answer')).toBeTruthy())
+    expect(view.getByText('the question')).toBeTruthy()
+    expect(view.queryByText('This turn failed')).toBeNull()
+    expect(view.queryByTestId('multi-agent-working')).toBeNull()
+    expect(sendDisabled(view)).toBe(true) // empty draft
+    await fireEvent.changeText(view.getByTestId('multi-agent-input'), 'next')
+    expect(sendDisabled(view)).toBe(false)
   })
 
   it('holds the session subscription so a late join gets the open sign-off card replayed', async () => {
@@ -135,54 +202,298 @@ describe('MultiAgentConversationView', () => {
 
   it('shows the done answer live and ignores drafts and other sessions', async () => {
     const view = await renderView()
-    await emit('agent_output', { sessionId: 'sess-ma', turnId: 't1', role: 'worker', content: 'draft', stage: 'working' })
+    await emit('agent_output', { sessionId: 'sess-ma', turnId: 't1', role: 'worker', content: 'draft', stage: 'processing' })
     await emit('agent_output', { sessionId: 'other', turnId: 't9', role: 'signoff', content: 'not mine', stage: 'done' })
-    expect(texts(view, 'msg-assistant')).toEqual([])
-    expect(mockInvalidate).not.toHaveBeenCalled()
+    expect(view.queryByText('draft')).toBeNull()
+    expect(view.queryByText('not mine')).toBeNull()
 
     await emit('agent_output', { sessionId: 'sess-ma', turnId: 't1', role: 'signoff', content: 'final', stage: 'done' })
-    expect(texts(view, 'msg-assistant')).toEqual(['final'])
-    expect(mockInvalidate).toHaveBeenCalledWith({ queryKey: ['conversation', 'srv1', 'sess-ma'] })
+    expect(view.getByText('final')).toBeTruthy()
   })
 
   it('shows the live answer once when the history refetch carries it', async () => {
+    mockConversation = [raw('t1', 'user', 'q', 0)]
+    mockSession.status = 'running'
     const view = await renderView()
+    mockConversation = [raw('t1', 'user', 'q', 0), raw('t1', 'assistant', 'final', 1)]
     await emit('agent_output', { sessionId: 'sess-ma', turnId: 't1', role: 'signoff', content: 'final', stage: 'done' })
-    mockHistory = [msg('h1', 'assistant', 'final', 0)]
-    await view.rerender(<MultiAgentConversationView serverId="srv1" sessionId="sess-ma" />)
-    expect(texts(view, 'msg-assistant')).toEqual(['final'])
+    await waitFor(() => expect(view.getAllByText('final')).toHaveLength(1))
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0))
+    })
+    expect(view.getAllByText('final')).toHaveLength(1)
   })
 
-  it('shows a failed turn with its reason', async () => {
+  it('shows the indicator after a send and drops it on done', async () => {
+    mockPost.mockResolvedValue({ turnId: 't1', status: 'queued' })
     const view = await renderView()
+    await send(view, '  hello  ')
+    expect(mockPost).toHaveBeenCalledWith('/api/sessions/sess-ma/input', { text: 'hello' })
+    expect(view.getByText('hello')).toBeTruthy()
+    expect(view.getByTestId('multi-agent-working')).toBeTruthy()
+    expect(view.getByText('Working…')).toBeTruthy()
+    expect(view.queryByText('This turn failed')).toBeNull()
+
+    await emit('agent_output', { sessionId: 'sess-ma', turnId: 't1', role: 'signoff', content: 'hi back', stage: 'done' })
+    expect(view.queryByTestId('multi-agent-working')).toBeNull()
+    await fireEvent.changeText(view.getByTestId('multi-agent-input'), 'again')
+    expect(sendDisabled(view)).toBe(false)
+  })
+
+  it('labels the stage from frames for the current turn only', async () => {
+    mockPost.mockResolvedValue({ turnId: 't1', status: 'queued' })
+    const view = await renderView()
+    await send(view, 'hello')
+    await emit('session_update', { sessionId: 'sess-ma', turnId: 't1', stage: 'queued', stalledSinceMs: 0 })
+    expect(view.getByText('Queued…')).toBeTruthy()
+    await emit('session_update', { sessionId: 'sess-ma', turnId: 't1', stage: 'rework', reworkAttempt: 2, stalledSinceMs: 0 })
+    expect(view.getByText('Reworking, attempt 2…')).toBeTruthy()
+
+    // Another session, and another turn of this one, change nothing.
+    await emit('session_update', { sessionId: 'other', turnId: 't1', stage: 'queued', stalledSinceMs: 0 })
+    await emit('session_update', { sessionId: 'sess-ma', turnId: 't0', stage: 'review', stalledSinceMs: 0 })
+    expect(view.getByText('Reworking, attempt 2…')).toBeTruthy()
+
+    // An unknown stage degrades to the generic label.
+    await emit('session_update', { sessionId: 'sess-ma', turnId: 't1', stage: 'brand-new-stage', stalledSinceMs: 0 })
+    expect(view.getByText('Working…')).toBeTruthy()
+
+    await emit('agent_output', { sessionId: 'sess-ma', turnId: 't1', role: 'signoff', content: 'done', stage: 'done' })
+    // A late frame for the finished turn does not bring the indicator back.
+    await emit('session_update', { sessionId: 'sess-ma', turnId: 't1', stage: 'review', stalledSinceMs: 0 })
+    expect(view.queryByTestId('multi-agent-working')).toBeNull()
+  })
+
+  it('keeps the indicator when a late done for an earlier turn arrives', async () => {
+    mockPost.mockResolvedValue({ turnId: 't1', status: 'queued' })
+    const view = await renderView()
+    await send(view, 'hello')
+    await emit('agent_output', { sessionId: 'sess-ma', turnId: 't0', role: 'signoff', content: 'old answer', stage: 'done' })
+    expect(view.getByTestId('multi-agent-working')).toBeTruthy()
+  })
+
+  it('opens the indicator for a turn another device started', async () => {
+    const view = await renderView()
+    await emit('session_update', { sessionId: 'sess-ma', turnId: 't7', stage: 'queued', stalledSinceMs: 0 })
+    expect(view.getByText('Queued…')).toBeTruthy()
+    await emit('turn_failure', { sessionId: 'sess-ma', turnId: 't7', reason: 'gone' })
+    expect(view.queryByTestId('multi-agent-working')).toBeNull()
+  })
+
+  it('drops the indicator on turn_failure and shows the reason after the prompt', async () => {
+    mockPost.mockResolvedValue({ turnId: 't1', status: 'queued' })
+    const view = await renderView()
+    await send(view, 'hello')
     await emit('turn_failure', { sessionId: 'other', turnId: 't9', reason: 'not mine' })
-    expect(view.queryByTestId('multi-agent-turn-failure')).toBeNull()
+    expect(view.getByTestId('multi-agent-working')).toBeTruthy()
+    expect(view.queryByText('not mine')).toBeNull()
+
     await emit('turn_failure', { sessionId: 'sess-ma', turnId: 't1', reason: 'reviewer rejected twice' })
-    expect(view.getByTestId('multi-agent-turn-failure')).toBeTruthy()
+    expect(view.queryByTestId('multi-agent-working')).toBeNull()
     expect(view.getByText('reviewer rejected twice')).toBeTruthy()
+    expect(order(view, ['hello'])).toEqual(['hello', 'This turn failed'])
+    await fireEvent.changeText(view.getByTestId('multi-agent-input'), 'retry')
+    expect(sendDisabled(view)).toBe(false)
   })
 
-  it('posts the draft as {text} to the session input endpoint', async () => {
-    mockPost.mockResolvedValue({})
+  it('keeps the send disabled through the turn and at the sign-off card, and never sends twice', async () => {
+    mockPost.mockResolvedValue({ turnId: 't1', status: 'queued' })
     const view = await renderView()
-    await fireEvent.changeText(view.getByTestId('multi-agent-input'), '  hello  ')
+    await send(view, 'first')
+    expect(view.getByTestId('multi-agent-input').props.placeholder).toBe('Wait for the agents to finish…')
+    await fireEvent.changeText(view.getByTestId('multi-agent-input'), 'second')
+    expect(sendDisabled(view)).toBe(true)
     await act(async () => {
       await fireEvent.press(view.getByTestId('multi-agent-send'))
     })
-    expect(mockPost).toHaveBeenCalledWith('/api/sessions/sess-ma/input', { text: 'hello' })
-    expect(texts(view, 'msg-user')).toEqual(['hello'])
+    expect(mockPost).toHaveBeenCalledTimes(1)
+
+    // The gate sets status waiting_input while the streamer still holds the turn.
+    await emit('prompt_snapshot', { schemaVersion: 1, sessionId: 'sess-ma', sequence: 0, prompts: [] })
+    await emit('permission', signoffGate)
+    expect(view.getByText('Approve')).toBeTruthy()
+    expect(view.queryByTestId('multi-agent-working')).toBeNull()
+    expect(sendDisabled(view)).toBe(true)
+
+    await emit('permission_cancelled', { sessionId: 'sess-ma' })
+    expect(view.queryByText('Approve')).toBeNull()
+    expect(view.getByTestId('multi-agent-working')).toBeTruthy()
+    expect(sendDisabled(view)).toBe(true)
+  })
+
+  it('shows the indicator for a phone that joins mid-turn', async () => {
+    mockConversation = [raw('t1', 'user', 'old q', 0), raw('t1', 'assistant', 'old a', 1), raw('t2', 'user', 'new q', 2)]
+    mockSession.status = 'running'
+    const view = await renderView()
+    await waitFor(() => expect(view.getByTestId('multi-agent-working')).toBeTruthy())
+    expect(view.queryByText('This turn failed')).toBeNull()
+    await fireEvent.changeText(view.getByTestId('multi-agent-input'), 'more')
+    expect(sendDisabled(view)).toBe(true)
+
+    // The joined turn's own frames move the label; it ends on done.
+    await emit('session_update', { sessionId: 'sess-ma', turnId: 't2', stage: 'review', stalledSinceMs: 0 })
+    expect(view.getByText('Reviewing…')).toBeTruthy()
+    await emit('agent_output', { sessionId: 'sess-ma', turnId: 't2', role: 'signoff', content: 'new a', stage: 'done' })
+    expect(view.queryByTestId('multi-agent-working')).toBeNull()
+  })
+
+  it('drops the indicator on a failure while the cached status still says running', async () => {
+    mockConversation = [raw('t1', 'user', 'q', 0)]
+    mockSession.status = 'running'
+    const view = await renderView()
+    await waitFor(() => expect(view.getByTestId('multi-agent-working')).toBeTruthy())
+    await emit('turn_failure', { sessionId: 'sess-ma', turnId: 't1', reason: 'boom' })
+    expect(view.queryByTestId('multi-agent-working')).toBeNull()
+    expect(order(view, ['q'])).toEqual(['q', 'This turn failed'])
+    expect(view.getByText('boom')).toBeTruthy()
+  })
+
+  it('marks a skipped prompt failed while a later turn runs', async () => {
+    mockConversation = [raw('t0', 'user', 'lost q', 0), raw('t1', 'user', 'new q', 1)]
+    mockSession.status = 'running'
+    const view = await renderView()
+    await waitFor(() => expect(view.getByTestId('multi-agent-working')).toBeTruthy())
+    expect(order(view, ['lost q', 'new q'])).toEqual(['lost q', 'This turn failed', 'new q'])
+  })
+
+  it('disables send at a sign-off card that arrives before the history', async () => {
+    const release = holdGets()
+    const view = await render(<MultiAgentConversationView serverId="srv1" sessionId="sess-ma" />, {
+      wrapper: createWrapper(),
+    })
+    await emit('prompt_snapshot', { schemaVersion: 1, sessionId: 'sess-ma', sequence: 0, prompts: [] })
+    await emit('permission', signoffGate)
+    await fireEvent.changeText(view.getByTestId('multi-agent-input'), 'more')
+    expect(sendDisabled(view)).toBe(true)
+    await act(async () => release())
+  })
+
+  it('shows no failure row from a stale cache until the refetch confirms it', async () => {
+    const wrapper = createWrapper()
+    mockConversation = [raw('t1', 'user', 'q1', 0)]
+    const first = await render(<MultiAgentConversationView serverId="srv1" sessionId="sess-ma" />, { wrapper })
+    await waitFor(() => expect(first.getByText('This turn ended without an answer.')).toBeTruthy())
+    await first.unmount()
+
+    // The turn was answered while the screen was closed; the cache still says otherwise.
+    mockConversation = [raw('t1', 'user', 'q1', 0), raw('t1', 'assistant', 'a1', 1)]
+    __resetTriggerGuardForTests()
+    const release = holdGets()
+    const again = await render(<MultiAgentConversationView serverId="srv1" sessionId="sess-ma" />, { wrapper })
+    await waitFor(() => expect(again.getByText('q1')).toBeTruthy())
+    expect(again.queryByText('This turn failed')).toBeNull()
+    await act(async () => release())
+    await waitFor(() => expect(again.getByText('a1')).toBeTruthy())
+    expect(again.queryByText('This turn failed')).toBeNull()
+  })
+
+  it('shows the sign-off card, not a failure, for a phone that joins at the card', async () => {
+    mockConversation = [raw('t1', 'user', 'q', 0)]
+    const view = await renderView()
+    await emit('prompt_snapshot', { schemaVersion: 1, sessionId: 'sess-ma', sequence: 0, prompts: [] })
+    await emit('permission', signoffGate)
+    expect(view.getByText('Approve')).toBeTruthy()
+    expect(view.queryByText('This turn failed')).toBeNull()
+    expect(view.queryByTestId('multi-agent-working')).toBeNull()
+    await fireEvent.changeText(view.getByTestId('multi-agent-input'), 'more')
+    expect(sendDisabled(view)).toBe(true)
+  })
+
+  it('shows a failure row for a turn that ended without an answer before the phone joined', async () => {
+    mockConversation = [raw('t1', 'user', 'q1', 0), raw('t1', 'assistant', 'a1', 1), raw('t2', 'user', 'q2', 2)]
+    const view = await renderView()
+    await waitFor(() => expect(view.getByText('This turn ended without an answer.')).toBeTruthy())
+    expect(order(view, ['q1', 'a1', 'q2'])).toEqual(['q1', 'a1', 'q2', 'This turn failed'])
+    expect(view.queryByTestId('multi-agent-working')).toBeNull()
+    await fireEvent.changeText(view.getByTestId('multi-agent-input'), 'retry')
+    expect(sendDisabled(view)).toBe(false)
+  })
+
+  it('places each failure row after its own prompt, not after newer answers', async () => {
+    mockConversation = [raw('t1', 'user', 'q1', 0), raw('t2', 'user', 'q2', 1), raw('t2', 'assistant', 'a2', 2)]
+    const view = await renderView()
+    await waitFor(() => expect(view.getByText('a2')).toBeTruthy())
+    expect(order(view, ['q1', 'q2', 'a2'])).toEqual(['q1', 'This turn failed', 'q2', 'a2'])
+  })
+
+  it('keeps a live failure reason after a remount, beside its own prompt', async () => {
+    mockPost.mockResolvedValueOnce({ turnId: 't1', status: 'queued' }).mockResolvedValueOnce({ turnId: 't2', status: 'queued' })
+    const view = await renderView()
+    await send(view, 'q1')
+    await emit('turn_failure', { sessionId: 'sess-ma', turnId: 't1', reason: 'reviewer rejected twice' })
+    await send(view, 'q2')
+    await emit('agent_output', { sessionId: 'sess-ma', turnId: 't2', role: 'signoff', content: 'a2', stage: 'done' })
+    expect(order(view, ['q1', 'q2', 'a2'])).toEqual(['q1', 'This turn failed', 'q2', 'a2'])
+    await view.unmount()
+
+    mockConversation = [raw('t1', 'user', 'q1', 0), raw('t2', 'user', 'q2', 1), raw('t2', 'assistant', 'a2', 2)]
+    const again = await renderView()
+    await waitFor(() => expect(again.getByText('reviewer rejected twice')).toBeTruthy())
+    expect(order(again, ['q1', 'q2', 'a2'])).toEqual(['q1', 'This turn failed', 'q2', 'a2'])
+  })
+
+  it('re-derives the turn from history and session state on reconnect', async () => {
+    mockPost.mockResolvedValue({ turnId: 't1', status: 'queued' })
+    const view = await renderView()
+    await send(view, 'hello')
+    expect(view.getByTestId('multi-agent-working')).toBeTruthy()
+
+    // The done frame was lost while the socket was down.
+    mockConversation = [raw('t1', 'user', 'hello', 0), raw('t1', 'assistant', 'answer', 1)]
+    mockSession.status = 'waiting_input'
+    await reconnect()
+    await waitFor(() => expect(view.getByText('answer')).toBeTruthy())
+    expect(view.queryByTestId('multi-agent-working')).toBeNull()
+    expect(view.queryByText('This turn failed')).toBeNull()
+  })
+
+  it('keeps the indicator while the reconnect resync is in flight', async () => {
+    mockPost.mockResolvedValue({ turnId: 't1', status: 'queued' })
+    const view = await renderView()
+    await send(view, 'hello')
+    // The cached status is the pre-send waiting_input; clearing the turn before the
+    // refetch lands would read as at rest.
+    const release = holdGets()
+    await reconnect()
+    expect(view.getByTestId('multi-agent-working')).toBeTruthy()
+    expect(view.queryByText('This turn failed')).toBeNull()
+    expect(sendDisabled(view)).toBe(true)
+    mockConversation = [raw('t1', 'user', 'hello', 0)]
+    mockSession.status = 'running'
+    await act(async () => release())
+    await waitFor(() => expect(view.getAllByText('hello')).toHaveLength(1))
+    expect(view.getByTestId('multi-agent-working')).toBeTruthy()
+  })
+
+  it('keeps the indicator through a reconnect while the turn is still running', async () => {
+    mockPost.mockResolvedValue({ turnId: 't1', status: 'queued' })
+    const view = await renderView()
+    await send(view, 'hello')
+    mockConversation = [raw('t1', 'user', 'hello', 0)]
+    mockSession.status = 'running'
+    await reconnect()
+    await waitFor(() => expect(view.getAllByText('hello')).toHaveLength(1))
+    expect(view.getByTestId('multi-agent-working')).toBeTruthy()
+  })
+
+  it('does not get stuck when no stage frame ever arrives (older streamer)', async () => {
+    mockPost.mockResolvedValue({})
+    const view = await renderView()
+    await send(view, 'hello')
+    expect(view.getByText('Working…')).toBeTruthy()
+    await emit('agent_output', { sessionId: 'sess-ma', turnId: 'unknown-turn', role: 'signoff', content: 'hi', stage: 'done' })
+    expect(view.queryByTestId('multi-agent-working')).toBeNull()
   })
 
   it('retries once after retryAfterMs when the session is busy', async () => {
     jest.useFakeTimers()
     const busy = new NetworkError('busy', 'SESSION_BUSY', undefined, 429)
     busy.retryAfterMs = 1500
-    mockPost.mockRejectedValueOnce(busy).mockResolvedValueOnce({})
-    const view = await renderView()
-    await fireEvent.changeText(view.getByTestId('multi-agent-input'), 'hello')
-    await act(async () => {
-      await fireEvent.press(view.getByTestId('multi-agent-send'))
+    mockPost.mockRejectedValueOnce(busy).mockResolvedValueOnce({ turnId: 't1', status: 'queued' })
+    const view = await render(<MultiAgentConversationView serverId="srv1" sessionId="sess-ma" />, {
+      wrapper: createWrapper(),
     })
+    await send(view, 'hello')
     expect(mockPost).toHaveBeenCalledTimes(1)
     await act(async () => {
       await jest.advanceTimersByTimeAsync(1499)
@@ -193,50 +504,58 @@ describe('MultiAgentConversationView', () => {
     })
     expect(mockPost).toHaveBeenCalledTimes(2)
     expect(view.queryByTestId('multi-agent-send-error')).toBeNull()
+    expect(view.getByTestId('multi-agent-working')).toBeTruthy()
+  })
+
+  it('shows the busy error without crashing when the retry is refused too', async () => {
+    jest.useFakeTimers()
+    const busy = new NetworkError('busy', 'SESSION_BUSY', undefined, 429)
+    busy.retryAfterMs = 10
+    mockPost.mockRejectedValue(busy)
+    const view = await render(<MultiAgentConversationView serverId="srv1" sessionId="sess-ma" />, {
+      wrapper: createWrapper(),
+    })
+    await send(view, 'hello')
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(10)
+    })
+    expect(view.getByTestId('multi-agent-send-error')).toBeTruthy()
+    expect(view.queryByTestId('multi-agent-working')).toBeNull()
   })
 
   it('offers a new conversation when the history is full', async () => {
     mockPost.mockRejectedValue(new NetworkError('full', 'SESSION_HISTORY_FULL', undefined, 413))
     const view = await renderView()
-    await fireEvent.changeText(view.getByTestId('multi-agent-input'), 'hello')
-    await act(async () => {
-      await fireEvent.press(view.getByTestId('multi-agent-send'))
-    })
+    await send(view, 'hello')
     expect(view.getByTestId('multi-agent-send-error')).toBeTruthy()
+    expect(view.queryByTestId('multi-agent-working')).toBeNull()
     await fireEvent.press(view.getByTestId('multi-agent-new-conversation'))
     expect(mockPush).toHaveBeenCalledWith('/browse')
   })
 
   // The streamer keeps multi-agent gates out of its prompt registry, so the
   // subscribe's prompt_snapshot is always empty and the gate only ever arrives
-  // as a legacy permission frame. Same order whether the gate was already open
-  // when the view mounted (replay) or opens while it is up (broadcast).
-  const signoffGate = {
-    sessionId: 'sess-ma',
-    prompt: 'Release this answer?',
-    options: [{ index: 1, label: 'Approve' }, { index: 2, label: 'Request changes' }],
-    contentKey: 'ck-1',
-    gateId: 'gate-1',
-  }
-
-  it('shows the sign-off card after an empty prompt snapshot, and answers it', async () => {
-    mockAnswerPermission.mockResolvedValue({})
+  // as a legacy permission frame.
+  it('answers the sign-off card with the gateId it carries', async () => {
+    mockPost.mockResolvedValue({})
     const view = await renderView()
     await emit('prompt_snapshot', { schemaVersion: 1, sessionId: 'sess-ma', sequence: 0, prompts: [] })
-    expect(view.queryByTestId('signoff-approve')).toBeNull()
     await emit('permission', signoffGate)
     await act(async () => {
-      await fireEvent.press(view.getByTestId('signoff-approve'))
+      await fireEvent.press(view.getByText('Approve'))
     })
-    expect(mockAnswerPermission).toHaveBeenCalledWith(expect.objectContaining({ gateId: 'gate-1', optionIndex: 1 }))
+    expect(mockPost).toHaveBeenCalledWith(
+      '/api/sessions/sess-ma/permission/answer',
+      expect.objectContaining({ gateId: 'gate-1', optionIndex: 0 }),
+    )
   })
 
   it('takes the sign-off card down when the gate closes', async () => {
     const view = await renderView()
     await emit('prompt_snapshot', { schemaVersion: 1, sessionId: 'sess-ma', sequence: 0, prompts: [] })
     await emit('permission', signoffGate)
-    expect(view.getByTestId('signoff-approve')).toBeTruthy()
+    expect(view.getByText('Approve')).toBeTruthy()
     await emit('permission_cancelled', { sessionId: 'sess-ma' })
-    expect(view.queryByTestId('signoff-approve')).toBeNull()
+    expect(view.queryByText('Approve')).toBeNull()
   })
 })

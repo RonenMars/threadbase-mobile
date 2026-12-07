@@ -1,5 +1,5 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react'
-import { StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native'
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { ActivityIndicator, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native'
 import Reanimated from 'react-native-reanimated'
 import { FlashList } from '@shopify/flash-list'
 import { useQueryClient } from '@tanstack/react-query'
@@ -8,6 +8,7 @@ import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
 import { PaperPlaneRight } from 'phosphor-react-native'
 import { useConversation } from '@/hooks/useConversations'
+import { useSessionDetail } from '@/hooks/useSession'
 import { useSessionActions } from '@/hooks/useSessionActions'
 import { useQuestionAnswer } from '@/hooks/useQuestionAnswer'
 import { useKeyboardInset } from '@/hooks/useKeyboardInset'
@@ -27,20 +28,60 @@ interface Props {
   sessionId: string
 }
 
-type Row =
-  | { kind: 'message'; id: string; message: Message }
-  | { kind: 'failure'; id: string; reason: string }
+type MessageRow = { kind: 'message'; id: string; message: Message; turnId?: string }
+type Row = MessageRow | { kind: 'failure'; id: string; reason: string | null }
+
+/** A turn this view saw start: from our own accepted POST, or a stage frame. */
+interface OpenTurn {
+  turnId: string | null
+  stage?: string
+  reworkAttempt?: number
+}
 
 type SendError = 'busy' | 'historyFull' | 'failed'
 
 const DEFAULT_RETRY_AFTER_MS = 1000
 
+// Live failure reasons by `${serverId}:${sessionId}`, outside the component so a
+// remount still shows them. The streamer does not persist them, so an app reload
+// falls back to the generic "ended without an answer" row.
+const failureReasonsBySession = new Map<string, ReadonlyMap<string, string>>()
+
+export function __resetFailureReasonsForTests() {
+  failureReasonsBySession.clear()
+}
+
+// The streamer writes each message uuid as `${turnId}-${role}`; Message has no turnId field.
+function turnIdOf(message: Message): string | undefined {
+  return message.uuid?.match(/^(.+)-(?:user|assistant)$/)?.[1]
+}
+
 function textMessage(id: string, role: Message['role'], text: string): Message {
   return { id, role, content: [{ type: 'text', text }], timestamp: new Date().toISOString() }
 }
 
+function stageLabel(turn: OpenTurn | null, t: TFunction<'conversation'>): string {
+  switch (turn?.stage) {
+    case 'queued':
+      return t('multiAgent.stage.queued')
+    case 'review':
+      return t('multiAgent.stage.review')
+    case 'rework':
+      return typeof turn.reworkAttempt === 'number'
+        ? t('multiAgent.stage.reworkAttempt', { attempt: turn.reworkAttempt })
+        : t('multiAgent.stage.rework')
+    default:
+      // thinking, processing, sign-off, and any stage this build does not know.
+      return t('multiAgent.stage.working')
+  }
+}
+
 function messageText(message: Message): string {
   return message.content.map((c) => (c.type === 'text' ? c.text : '')).join('')
+}
+
+function closeTurn(prev: OpenTurn | null, turnId: string): OpenTurn | null {
+  return prev && (prev.turnId == null || prev.turnId === turnId) ? null : prev
 }
 
 function sendErrorText(error: SendError, t: TFunction<'conversation'>): string {
@@ -78,11 +119,51 @@ export function MultiAgentConversationView({ serverId, sessionId }: Props) {
   const { onStartReached } = useVirtualizedMessageList({
     older: { hasMore: Boolean(hasNextPage), isFetching: isFetchingNextPage, fetch: fetchNextPage },
   })
-  const [live, setLive] = useState<Row[]>([])
+  const { data: session } = useSessionDetail(serverId, sessionId)
+  const [live, setLive] = useState<MessageRow[]>([])
+  const [open, setOpen] = useState<OpenTurn | null>(null)
+  const sessionKey = `${serverId}:${sessionId}`
+  const [failureReasons, setFailureReasons] = useState<ReadonlyMap<string, string>>(
+    () => failureReasonsBySession.get(sessionKey) ?? new Map(),
+  )
+  useEffect(() => {
+    failureReasonsBySession.set(sessionKey, failureReasons)
+  }, [sessionKey, failureReasons])
+  // False until history and session state were fetched after mount: the persisted
+  // history may predate an answer, which would read as a turn that ended without one.
+  const [fresh, setFresh] = useState(false)
 
   const refetchHistory = useCallback(() => {
     void qc.invalidateQueries({ queryKey: ['conversation', serverId, sessionId] })
   }, [qc, serverId, sessionId])
+
+  const resync = useCallback(
+    () =>
+      Promise.all([
+        qc.invalidateQueries({ queryKey: ['conversation', serverId, sessionId] }),
+        qc.invalidateQueries({ queryKey: ['session', serverId, sessionId] }),
+      ]),
+    [qc, serverId, sessionId],
+  )
+
+  // A reconnect may have dropped the done/turn_failure frame, so the local flag is
+  // dropped and the turn re-derived from fresh history and session state.
+  useEffect(() => {
+    let alive = true
+    void resync().finally(() => {
+      if (alive) setFresh(true)
+    })
+    const unsub = wsManager.onAnyStatusChange((id, status) => {
+      if (id !== serverId || status !== 'connected') return
+      // Cleared only once fresh state is in: clearing first lets the stale cached
+      // status read as at rest, flashing a failure row and re-enabling send.
+      void resync().finally(() => setOpen(null))
+    })
+    return () => {
+      alive = false
+      unsub()
+    }
+  }, [serverId, resync])
 
   // There is no PTY, so useTerminalStream never subscribes; without this, a late
   // join never gets the open sign-off gate replayed and the card stays hidden.
@@ -91,38 +172,99 @@ export function MultiAgentConversationView({ serverId, sessionId }: Props) {
     return () => wsManager.releaseSession(serverId, sessionId)
   }, [serverId, sessionId])
 
+
+  const messageRows = useMemo<MessageRow[]>(() => {
+    const history = [...(data?.messages ?? [])].sort(
+      (a, b) => (a.messageIndex ?? Number.MAX_SAFE_INTEGER) - (b.messageIndex ?? Number.MAX_SAFE_INTEGER),
+    )
+    // ponytail: dedupe by role+text, so a repeated identical prompt hides its echo until the refetch lands.
+    const seen = new Set(history.map((m) => `${m.role}:${messageText(m)}`))
+    const pending = live.filter((r) => !seen.has(`${r.message.role}:${messageText(r.message)}`))
+    return [...history.map((m): MessageRow => ({ kind: 'message', id: m.id, message: m, turnId: turnIdOf(m) })), ...pending]
+  }, [data?.messages, live])
+
+  const { respondToQuestion, answerPermission, answerPrompt } = useSessionActions(serverId, sessionId)
+  const { activeQuestion, answerBusy, handleAnswerPermission, handleAnswerQuestion, answerErrorMessage } =
+    useQuestionAnswer({ serverId, sessionId, respondToQuestion, answerPermission, answerPrompt, ignorePromptContract: true })
+
+  const answeredTurns = useMemo(
+    () => new Set(messageRows.flatMap((r) => (r.message.role !== 'user' && r.turnId ? [r.turnId] : []))),
+    [messageRows],
+  )
+  const isEnded = useCallback(
+    (turnId: string | undefined) => turnId != null && (answeredTurns.has(turnId) || failureReasons.has(turnId)),
+    [answeredTurns, failureReasons],
+  )
+  const last = messageRows.at(-1)
+  const lastPrompt = last?.message.role === 'user' ? last : undefined
+  // Late join: the stage frames so far were missed, so an unanswered last prompt
+  // counts as open while the session is not at rest. The sign-off card sets status
+  // waiting_input while the streamer still holds the turn lock.
+  const joinedOpen =
+    lastPrompt != null &&
+    !isEnded(lastPrompt.turnId) &&
+    (session?.status === 'running' || activeQuestion != null)
+  const turnOpen = open != null || joinedOpen
+  const currentTurnId = open?.turnId ?? (joinedOpen ? lastPrompt?.turnId : undefined) ?? null
+  const atRest = session?.status === 'waiting_input' && !turnOpen
+  const busy = turnOpen || activeQuestion != null
+
+  const turnRef = useRef({ currentTurnId, isEnded })
+  useEffect(() => {
+    turnRef.current = { currentTurnId, isEnded }
+  })
+
   useEffect(() => {
     const client = wsManager.getClient(serverId)
     if (!client) return
     const unsubOutput = client.on('agent_output', (msg) => {
       // Worker drafts and reviewer notes are internal; only the done answer is the reply.
       if (msg.type !== 'agent_output' || msg.sessionId !== sessionId || msg.stage !== 'done') return
-      setLive((prev) => [
-        ...prev,
-        { kind: 'message', id: `live-${msg.turnId}`, message: textMessage(`live-${msg.turnId}`, 'assistant', msg.content) },
-      ])
+      const id = `live-${msg.turnId}`
+      setLive((prev) => [...prev, { kind: 'message', id, turnId: msg.turnId, message: textMessage(id, 'assistant', msg.content) }])
+      setOpen((prev) => closeTurn(prev, msg.turnId))
       refetchHistory()
     })
     const unsubFailure = client.on('turn_failure', (msg) => {
       if (msg.type !== 'turn_failure' || msg.sessionId !== sessionId) return
-      setLive((prev) => [...prev, { kind: 'failure', id: `failure-${msg.turnId}`, reason: msg.reason }])
+      setFailureReasons((prev) => new Map(prev).set(msg.turnId, msg.reason))
+      setOpen((prev) => closeTurn(prev, msg.turnId))
       refetchHistory()
+    })
+    // Stage frames carry no session object. Only the current turn moves the label;
+    // a frame for a turn that already ended changes nothing.
+    const unsubStage = client.on('session_update', (msg) => {
+      if (msg.type !== 'session_update' || msg.session || msg.sessionId !== sessionId) return
+      if (typeof msg.turnId !== 'string' || typeof msg.stage !== 'string' || msg.stage === 'done') return
+      const { currentTurnId, isEnded } = turnRef.current
+      if (isEnded(msg.turnId) || (currentTurnId != null && msg.turnId !== currentTurnId)) return
+      setOpen({ turnId: msg.turnId, stage: msg.stage, reworkAttempt: msg.reworkAttempt })
     })
     return () => {
       unsubOutput()
       unsubFailure()
+      unsubStage()
     }
   }, [serverId, sessionId, refetchHistory])
 
+  // Each failure sits right after its own prompt. Position decides which prompt
+  // went unanswered; the turnId (from the uuid) only looks up a live reason.
   const rows = useMemo<Row[]>(() => {
-    const history = [...(data?.messages ?? [])].sort(
-      (a, b) => (a.messageIndex ?? Number.MAX_SAFE_INTEGER) - (b.messageIndex ?? Number.MAX_SAFE_INTEGER),
-    )
-    // ponytail: dedupe by role+text, so a repeated identical prompt hides its echo until the refetch lands.
-    const seen = new Set(history.map((m) => `${m.role}:${messageText(m)}`))
-    const pending = live.filter((r) => r.kind === 'failure' || !seen.has(`${r.message.role}:${messageText(r.message)}`))
-    return [...history.map((m): Row => ({ kind: 'message', id: m.id, message: m })), ...pending]
-  }, [data?.messages, live])
+    const out: Row[] = []
+    messageRows.forEach((row, i) => {
+      out.push(row)
+      if (row.message.role !== 'user') return
+      // A streamer that persists failures will send an assistant row carrying
+      // `failed: true` here; read the flag on `next` once that row exists.
+      const next = messageRows[i + 1]
+      if (next && next.message.role !== 'user') return
+      const reason = row.turnId ? failureReasons.get(row.turnId) : undefined
+      if (next || reason != null || (atRest && fresh)) {
+        out.push({ kind: 'failure', id: `failure-${row.id}`, reason: reason ?? null })
+      }
+    })
+    return out
+  }, [messageRows, failureReasons, atRest, fresh])
 
   const [draft, setDraft] = useState('')
   const [sending, setSending] = useState(false)
@@ -134,18 +276,21 @@ export function MultiAgentConversationView({ serverId, sessionId }: Props) {
     setSending(true)
     setSendError(null)
     const api = createApiForServer(serverId)
-    const post = () => api.post(`/api/sessions/${sessionId}/input`, { text })
+    const post = () => api.post<{ turnId?: string } | undefined>(`/api/sessions/${sessionId}/input`, { text })
     try {
+      let res
       try {
-        await post()
+        res = await post()
       } catch (err) {
         if (!(err instanceof NetworkError && err.code === 'SESSION_BUSY')) throw err
         await new Promise((resolve) => setTimeout(resolve, err.retryAfterMs ?? DEFAULT_RETRY_AFTER_MS))
-        await post()
+        res = await post()
       }
       setDraft('')
-      const id = `sent-${Date.now()}`
-      setLive((prev) => [...prev, { kind: 'message', id, message: textMessage(id, 'user', text) }])
+      const turnId = typeof res?.turnId === 'string' ? res.turnId : null
+      setOpen({ turnId })
+      const id = turnId ? `${turnId}-user` : `sent-${Date.now()}`
+      setLive((prev) => [...prev, { kind: 'message', id, turnId: turnId ?? undefined, message: textMessage(id, 'user', text) }])
       refetchHistory()
     } catch (err) {
       const code = err instanceof NetworkError ? err.code : undefined
@@ -155,9 +300,6 @@ export function MultiAgentConversationView({ serverId, sessionId }: Props) {
     }
   }, [draft, sending, serverId, sessionId, refetchHistory])
 
-  const { respondToQuestion, answerPermission, answerPrompt } = useSessionActions(serverId, sessionId)
-  const { activeQuestion, answerBusy, handleAnswerPermission, handleAnswerQuestion, answerErrorMessage } =
-    useQuestionAnswer({ serverId, sessionId, respondToQuestion, answerPermission, answerPrompt, ignorePromptContract: true })
 
   const selectOption = useCallback(
     (questionIndex: number, optionIndex: number) => {
@@ -178,13 +320,24 @@ export function MultiAgentConversationView({ serverId, sessionId }: Props) {
       item.kind === 'failure' ? (
         <View style={styles.failure} testID="multi-agent-turn-failure">
           <Text style={styles.failureTitle}>{t('multiAgent.turnFailed')}</Text>
-          <Text style={styles.failureReason}>{item.reason}</Text>
+          <Text style={styles.failureReason}>{item.reason ?? t('multiAgent.turnEndedWithoutAnswer')}</Text>
         </View>
       ) : (
         <MessageItem message={item.message} isLast={false} />
       ),
     [styles, t],
   )
+
+  const footer = activeQuestion ? (
+    <QuestionCard block={activeQuestion} onSelect={selectOption} busy={answerBusy} />
+  ) : turnOpen ? (
+    <View style={styles.working} testID="multi-agent-working">
+      <ActivityIndicator size="small" color={theme.text.secondary} />
+      <Text style={styles.workingText}>{stageLabel(open, t)}</Text>
+    </View>
+  ) : null
+  const placeholder = busy ? t('multiAgent.waitForTurn') : t('multiAgent.placeholder')
+  const sendDisabled = sending || busy || !draft.trim()
 
   const errorText = sendError ? sendErrorText(sendError, t) : (answerErrorMessage ?? null)
 
@@ -201,9 +354,7 @@ export function MultiAgentConversationView({ serverId, sessionId }: Props) {
         keyboardShouldPersistTaps="handled"
         onStartReached={onStartReached}
         ListHeaderComponent={<HistoryLoadBoundary hasOlder={Boolean(hasNextPage)} isFetching={isFetchingNextPage} />}
-        ListFooterComponent={
-          activeQuestion ? <QuestionCard block={activeQuestion} onSelect={selectOption} busy={answerBusy} /> : null
-        }
+        ListFooterComponent={footer}
       />
       {errorText ? (
         <View style={styles.errorRow}>
@@ -220,17 +371,17 @@ export function MultiAgentConversationView({ serverId, sessionId }: Props) {
           style={styles.input}
           value={draft}
           onChangeText={setDraft}
-          placeholder={t('multiAgent.placeholder')}
+          placeholder={placeholder}
           placeholderTextColor={theme.text.secondary}
           multiline
           testID="multi-agent-input"
         />
         <TouchableOpacity
           onPress={() => void send()}
-          disabled={sending || !draft.trim()}
+          disabled={sendDisabled}
           accessibilityRole="button"
           accessibilityLabel={t('multiAgent.send')}
-          style={[styles.sendButton, (sending || !draft.trim()) && styles.sendDisabled]}
+          style={[styles.sendButton, sendDisabled && styles.sendDisabled]}
           testID="multi-agent-send"
         >
           <PaperPlaneRight size={20} color={theme.text.onAccent} weight="fill" />
@@ -253,6 +404,14 @@ function makeStyles(theme: Theme) {
     },
     failureTitle: { color: theme.text.danger, fontSize: font.sm, fontWeight: '600' },
     failureReason: { color: theme.text.secondary, fontSize: font.sm, marginTop: spacing.xs },
+    working: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.sm,
+      marginHorizontal: spacing.md,
+      marginVertical: spacing.sm,
+    },
+    workingText: { color: theme.text.secondary, fontSize: font.sm },
     errorRow: { paddingHorizontal: spacing.md, paddingTop: spacing.sm, gap: spacing.xs },
     errorText: { color: theme.text.danger, fontSize: font.sm },
     errorAction: { color: theme.text.accent, fontSize: font.sm, fontWeight: '600' },

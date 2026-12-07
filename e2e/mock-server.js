@@ -715,7 +715,8 @@ async function handleRequest(req, res) {
     }
     inputLog.push({ sessionId, ...body })
     const text = typeof body?.input === 'string' ? body.input : (body?.text ?? '')
-    json(res, 200, { ok: true })
+    // A multi-agent streamer accepts the prompt as a queued turn; the app opens its indicator on it.
+    json(res, 200, sessionId === 'session-multi-agent' ? { turnId: 'turn-2', status: 'queued' } : { ok: true })
 
     // Echo on a later tick: the app is still processing the 200 when this runs,
     // and a real PTY never answers inside the request either.
