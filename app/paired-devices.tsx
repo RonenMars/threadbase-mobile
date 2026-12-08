@@ -18,6 +18,7 @@ import { type Theme, font, radius, spacing } from '@/constants/theme'
 import { MIN_TOUCH_TARGET } from '@/constants/a11y'
 import { useServersStore } from '@/stores/servers'
 import { useDevices, useRevokeDevice } from '@/hooks/useDevices'
+import { NetworkError } from '@/services/api-client'
 import { formatDeviceEpoch } from '@/services/devices'
 import { deviceHasCapability, type DeviceCapability, type DeviceView } from '@/types/devices'
 
@@ -68,26 +69,38 @@ export default function PairedDevicesScreen() {
             name: device.name?.trim() || device.deviceId.slice(0, 8),
           })
 
-      Alert.alert(title, message, [
-        { text: t('common:button.cancel'), style: 'cancel' },
-        {
-          text: t('pairedDevices.revokeConfirm'),
-          style: 'destructive',
-          onPress: () => {
-            revoke.mutate(device.deviceId, {
-              onSuccess: (res) => {
+      const run = (rotateApiKey: boolean) =>
+        revoke.mutate(
+          { deviceId: device.deviceId, rotateApiKey },
+          {
+            onSuccess: (res) => {
+              if (!rotateApiKey) {
                 setActionMsg(
                   res.alreadyRevoked
                     ? t('pairedDevices.alreadyRevoked')
                     : t('pairedDevices.revoked'),
                 )
-              },
-              onError: () => {
-                setActionMsg(t('pairedDevices.revokeFailed'))
-              },
-            })
+              } else if (res.apiKeyRotated !== true) {
+                // An older server ignores the query param: it revoked, but the shared key is unchanged.
+                setActionMsg(t('pairedDevices.rotateUnsupported'))
+              } else if (res.persisted === false) {
+                setActionMsg(t('pairedDevices.rotatedNotPersisted'))
+              } else {
+                setActionMsg(t('pairedDevices.revokedAndRotated'))
+              }
+            },
+            onError: (err) => {
+              // The server refuses rotation (localNoAuth) before it revokes anything.
+              const refused = rotateApiKey && err instanceof NetworkError && err.status === 403
+              setActionMsg(refused ? t('pairedDevices.rotateForbidden') : t('pairedDevices.revokeFailed'))
+            },
           },
-        },
+        )
+
+      Alert.alert(title, `${message}\n\n${t('pairedDevices.revokeRotateNote')}`, [
+        { text: t('common:button.cancel'), style: 'cancel' },
+        { text: t('pairedDevices.revokeConfirm'), style: 'destructive', onPress: () => run(false) },
+        { text: t('pairedDevices.revokeRotateConfirm'), style: 'destructive', onPress: () => run(true) },
       ])
     },
     [revoke, selectedId, t, thisDeviceId],

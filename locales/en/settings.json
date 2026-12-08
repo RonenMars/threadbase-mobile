@@ -224,6 +224,12 @@
     "revoked": "Device revoked.",
     "alreadyRevoked": "Device was already revoked.",
     "revokeFailed": "Could not revoke device.",
+    "revokeRotateNote": "Revoke and rotate key also replaces the shared key: phones paired without encryption lose access and must pair again.",
+    "revokeRotateConfirm": "Revoke and rotate key",
+    "revokedAndRotated": "Device revoked and shared key rotated.",
+    "rotatedNotPersisted": "Device revoked and shared key rotated, but only until the streamer restarts: it was started with --api-key, which brings the old key back.",
+    "rotateUnsupported": "Device revoked, but this streamer is too old to rotate the shared key. Update it and try again.",
+    "rotateForbidden": "This streamer does not allow rotating the shared key, so nothing was revoked.",
     "capability": {
       "historyRead": "Read history",
       "sessionControl": "Session control",
