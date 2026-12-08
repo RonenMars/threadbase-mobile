@@ -265,6 +265,8 @@ interface RawMessage {
   // Only on a compaction summary row (streamer #1190).
   is_compact_summary?: boolean
   compaction?: { trigger: string | null; pre_tokens: number | null; post_tokens: number | null } | null
+  // Only on a failed multi-agent turn row.
+  failed?: boolean
 }
 
 export interface ConversationMessagePagination {
@@ -375,6 +377,7 @@ function adaptRawMessage(m: RawMessage, convId: string, fallbackIndex: number): 
     is_sidechain: m.is_sidechain,
     is_tool_result: m.is_tool_result,
     attachment: m.attachment,
+    ...(m.failed === true ? { failed: true } : {}),
     ...(m.is_compact_summary
       ? {
           is_compact_summary: true,

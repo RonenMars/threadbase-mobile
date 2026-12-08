@@ -159,6 +159,15 @@
     "busy": "The agents are still working. Try again in a moment.",
     "historyFull": "This conversation is full.",
     "newConversation": "Start a new conversation",
-    "sendFailed": "Couldn't send your message."
+    "sendFailed": "Couldn't send your message.",
+    "waitForTurn": "Wait for the agents to finish…",
+    "turnEndedWithoutAnswer": "This turn ended without an answer.",
+    "stage": {
+      "working": "Working…",
+      "queued": "Queued…",
+      "review": "Reviewing…",
+      "rework": "Reworking…",
+      "reworkAttempt": "Reworking, attempt {{attempt}}…"
+    }
   }
 }

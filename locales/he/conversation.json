@@ -162,6 +162,15 @@
     "busy": "הסוכנים עדיין עובדים. נסה שוב בעוד רגע.",
     "historyFull": "השיחה הזו מלאה.",
     "newConversation": "התחל שיחה חדשה",
-    "sendFailed": "לא ניתן לשלוח את ההודעה."
+    "sendFailed": "לא ניתן לשלוח את ההודעה.",
+    "waitForTurn": "המתן שהסוכנים יסיימו…",
+    "turnEndedWithoutAnswer": "הסבב הזה הסתיים ללא תשובה.",
+    "stage": {
+      "working": "עובדים…",
+      "queued": "בתור…",
+      "review": "בבדיקה…",
+      "rework": "בתיקון…",
+      "reworkAttempt": "בתיקון, ניסיון {{attempt}}…"
+    }
   }
 }

@@ -1,7 +1,8 @@
 # Maestro E2E — multi-agent session (#1629)
 # With the multiAgentSessions setting on, a session the streamer marks
 # `multiAgent: true` opens as its conversation: saved history first (late
-# join), then the live `done` answer layered on top. A worker draft never shows.
+# join), then a sent prompt shows the working row until the live `done` answer
+# lands on top. A worker draft never shows.
 #
 # Requires: mock server running on localhost:7071
 # Usage: node e2e/run-maestro.js test e2e/multi_agent_session.yaml (or via npm run test:e2e:mock)
@@ -56,6 +57,17 @@ appId: com.ronenmars.threadbase
 - assertNotVisible:
     id: "chat-message-input"
 
+# A sent prompt opens the turn: the working row shows until the done answer.
+- tapOn:
+    id: "multi-agent-input"
+- inputText: "Are both fixed?"
+- tapOn:
+    id: "multi-agent-send"
+- extendedWaitUntil:
+    visible:
+      id: "multi-agent-working"
+    timeout: 8000
+
 # A worker draft is internal and never shows.
 - runScript:
     file: scripts/trigger-agent-output.js
@@ -76,5 +88,7 @@ appId: com.ronenmars.threadbase
     timeout: 8000
 - assertNotVisible:
     text: ".*DRAFT should not appear.*"
+- assertNotVisible:
+    id: "multi-agent-working"
 
 - takeScreenshot: e2e/_artifacts/screenshots/multi-agent-01-conversation

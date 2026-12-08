@@ -368,6 +368,8 @@ export interface Message {
    */
   is_compact_summary?: boolean
   compaction?: { trigger: string | null; preTokens: number | null; postTokens: number | null } | null
+  /** Multi-agent: this assistant row is a failed turn, and its text is the reason. */
+  failed?: boolean
 }
 
 export type MessageContent =
