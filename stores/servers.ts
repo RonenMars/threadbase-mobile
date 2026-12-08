@@ -102,6 +102,11 @@ interface ServersStore {
   forgetDevice: (serverId: string) => Promise<void>
   setDisplayedServerIds: (ids: string[]) => void
   updateServerLabel: (serverId: string, label: string) => void
+  /**
+   * The server rotated its shared key and handed this phone the new one. Unlike
+   * `editServer`, the pairing is unchanged, so the device token and pin stay.
+   */
+  replaceApiKey: (serverId: string, apiKey: string) => Promise<void>
   setRequireEncryption: (serverId: string, requireEncryption: boolean) => void
   setRelayDisabled: (serverId: string, relayDisabled: boolean) => void
   setConnected: (serverId: string, connected: boolean, info?: ServerInfo) => void
@@ -407,6 +412,16 @@ export const useServersStore = create<ServersStore>((set, get) => ({
       const servers = { ...state.servers, [serverId]: { ...server, label } }
       persistServerList(servers, state.activeServerIds, state.displayedServerIds, state.hasEverHadServer)
       return { servers }
+    })
+  },
+
+  replaceApiKey: async (serverId: string, apiKey: string) => {
+    if (!get().servers[serverId]) return
+    await SecureStore.setItemAsync(secureKeyForServer(serverId), apiKey)
+    set((state) => {
+      const server = state.servers[serverId]
+      if (!server) return state
+      return { servers: { ...state.servers, [serverId]: { ...server, apiKey } } }
     })
   },
 

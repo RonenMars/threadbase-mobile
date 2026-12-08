@@ -28,6 +28,12 @@ export interface DevicesResponse {
 export interface DeviceRevokeResponse {
   ok: true
   alreadyRevoked: boolean
+  /** Absent when the server predates `?rotateApiKey=1`: it revoked but did not rotate. */
+  apiKeyRotated?: true
+  /** False when the server was started with `--api-key`, so a restart restores the old key. */
+  persisted?: boolean
+  /** The new shared key, sent only to a caller that authenticated with the old one. */
+  apiKey?: string
 }
 
 const CAPS: ReadonlySet<string> = new Set([
@@ -87,7 +93,13 @@ export function parseDeviceRevokeResponse(body: object): DeviceRevokeResponse | 
   if (!isRecord(body)) return null
   if (body.ok !== true) return null
   if (typeof body.alreadyRevoked !== 'boolean') return null
-  return { ok: true, alreadyRevoked: body.alreadyRevoked }
+  return {
+    ok: true,
+    alreadyRevoked: body.alreadyRevoked,
+    ...(body.apiKeyRotated === true && { apiKeyRotated: true }),
+    ...(typeof body.persisted === 'boolean' && { persisted: body.persisted }),
+    ...(typeof body.apiKey === 'string' && body.apiKey !== '' && { apiKey: body.apiKey }),
+  }
 }
 
 export function deviceHasCapability(

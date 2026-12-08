@@ -14,7 +14,8 @@ export function useDevices(serverId: string | null) {
 export function useRevokeDevice(serverId: string | null) {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: (deviceId: string) => revokeDevice(serverId!, deviceId),
+    mutationFn: ({ deviceId, rotateApiKey }: { deviceId: string; rotateApiKey: boolean }) =>
+      revokeDevice(serverId!, deviceId, rotateApiKey),
     onSuccess: () => {
       if (serverId) void qc.invalidateQueries({ queryKey: ['devices', serverId] })
     },
