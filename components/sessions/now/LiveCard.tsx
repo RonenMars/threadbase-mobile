@@ -27,6 +27,8 @@ interface Props {
   accessibilityLabel: string
   testID?: string
   isFirst?: boolean
+  /** Open in the web split's right pane. */
+  selected?: boolean
   children: ReactNode
 }
 
@@ -47,15 +49,17 @@ export function LiveCard({
   accessibilityLabel,
   testID,
   isFirst,
+  selected,
   children,
 }: Props) {
   const theme = useTheme()
   const { t } = useTranslation('sessions')
   const styles = makeStyles(theme)
-  const borderColor = emphasis === 'solid' ? `${color}80` : `${theme.text.accent}2e`
+  const borderColor = selected ? theme.text.accent : emphasis === 'solid' ? `${color}80` : `${theme.text.accent}2e`
+  const cardTestID = isFirst ? 'first-session-card' : selected ? 'now-row-selected' : undefined
 
   return (
-    <View style={[styles.card, { borderColor }]} testID={isFirst ? 'first-session-card' : undefined}>
+    <View style={[styles.card, { borderColor }, selected && styles.selected]} testID={cardTestID}>
       <TouchableOpacity
         testID={testID}
         onPress={onPress}
@@ -105,6 +109,7 @@ function makeStyles(theme: Theme) {
       overflow: 'hidden',
       marginBottom: spacing.sm - 1,
     },
+    selected: { borderWidth: 2 },
     row: { flexDirection: 'row', alignItems: 'stretch' },
     rail: { width: 3 },
     body: {

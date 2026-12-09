@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { View, Text, Pressable, StyleSheet } from 'react-native'
 import { useTranslation } from 'react-i18next'
+import { ArrowRight } from 'phosphor-react-native'
 import { font, radius, spacing, type Theme } from '@/constants/theme'
 import { MONO_FONT } from '@/constants/mono'
 import { useTheme } from '@/contexts/ThemeContext'
@@ -15,6 +16,7 @@ import type { MultiSession } from '@/types/api'
 import { SwipeableRow } from '@/components/sessions/shared/SwipeableRow'
 import { SessionQuestionModal } from '@/components/sessions/shared/SessionQuestionModal'
 import { LiveCard } from './LiveCard'
+import { isSplitSelected, useSplitSelectedId } from '@/lib/webModal'
 
 /** Wait stamps are fixed, so the card ticks locally or the number freezes. */
 function useNow(enabled: boolean): number {
@@ -46,6 +48,7 @@ interface Props {
 export function NeedsYouCard({ session, title, serverLabel, serverColor, dominantProvider, isFirst, onPromptsChanged }: Props) {
   const theme = useTheme()
   const { t } = useTranslation('sessions')
+  const selected = isSplitSelected(useSplitSelectedId(), session)
   const styles = makeStyles(theme)
   const { handlePress, handleLongPress, handleMenuPress, overlays, endStatus, swipe } = useSessionRowActions(session, title)
   const stamp = waitSinceIso(session)
@@ -61,6 +64,7 @@ export function NeedsYouCard({ session, title, serverLabel, serverColor, dominan
   return (
     <SwipeableRow leading={swipe.leading} trailing={swipe.trailing}>
       <LiveCard
+        selected={selected}
         title={title}
         color={theme.status.waiting}
         emphasis="solid"
@@ -97,7 +101,10 @@ export function NeedsYouCard({ session, title, serverLabel, serverColor, dominan
               <Text style={styles.footerMono} numberOfLines={1}>{session.branch}</Text>
             </>
           ) : null}
-          <Text style={styles.open}>{t('row.open')} →</Text>
+          <View style={styles.open}>
+            <Text style={styles.openText}>{t('row.open')}</Text>
+            <ArrowRight size={12} color={theme.text.accent} weight="bold" />
+          </View>
         </View>
         <EndSessionStatus {...endStatus} />
         {overlays}
@@ -142,6 +149,12 @@ function makeStyles(theme: Theme) {
     footerSep: { color: theme.text.secondary, opacity: 0.45, fontSize: font.xs },
     open: {
       marginStart: 'auto',
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 3,
+      flexShrink: 0,
+    },
+    openText: {
       color: theme.text.accent,
       fontSize: font.xs,
       fontWeight: '600',

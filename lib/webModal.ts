@@ -1,4 +1,5 @@
 import { Platform, useWindowDimensions, type ViewStyle } from 'react-native'
+import { usePathname } from 'expo-router'
 
 // Web only: the layout is phone-first, so on a wide browser window it keeps a
 // tablet-width card centered instead of stretching rows and the FAB edge to edge.
@@ -12,6 +13,23 @@ export const WEB_SPLIT_LIST_WIDTH = 400
 export function useWebSplit(): boolean {
   const { width } = useWindowDimensions()
   return Platform.OS === 'web' && width >= WEB_SPLIT_MIN_WIDTH
+}
+
+/** The session or conversation open in the right pane, so the docked list can mark its row. */
+export function useSplitSelectedId(): string | null {
+  const split = useWebSplit()
+  const pathname = usePathname()
+  if (!split) return null
+  return /^\/(?:session|conversation)\/([^/?]+)/.exec(pathname)?.[1] ?? null
+}
+
+/** Whether a list row is the one open in the right pane; a session also matches its bound conversation. */
+export function isSplitSelected(
+  selectedId: string | null,
+  item: { id: string; boundConversationId?: string | null; conversationId?: string | null },
+): boolean {
+  if (selectedId == null) return false
+  return item.id === selectedId || item.boundConversationId === selectedId || item.conversationId === selectedId
 }
 
 /**

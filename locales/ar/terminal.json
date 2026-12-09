@@ -82,6 +82,7 @@
     "counter": "{{current}} من {{total}}"
   },
   "session": {
+    "infoMenu": "معلومات",
     "infoTitle": "معلومات الجلسة",
     "renameLabel": "إعادة تسمية الجلسة",
     "notFound": "الجلسة غير موجودة",

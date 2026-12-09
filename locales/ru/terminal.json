@@ -82,6 +82,7 @@
     "counter": "{{current}} из {{total}}"
   },
   "session": {
+    "infoMenu": "Информация",
     "infoTitle": "Информация о сессии",
     "renameLabel": "Переименовать сессию",
     "notFound": "Сессия не найдена",

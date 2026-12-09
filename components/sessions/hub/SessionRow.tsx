@@ -1,4 +1,5 @@
 import { useCallback } from 'react'
+import { View } from 'react-native'
 import { useRouter } from 'expo-router'
 import { useTranslation } from 'react-i18next'
 import * as Haptics from 'expo-haptics'
@@ -11,6 +12,8 @@ import { SwipeableRow } from '@/components/sessions/shared/SwipeableRow'
 import { ConversationListItem } from '@/components/sessions/shared/ConversationListItem'
 import { sessionRowTitle } from '@/components/sessions/shared/rowTitle'
 import { conversationHref } from '@/lib/conversationHref'
+import { isSplitSelected, useSplitSelectedId } from '@/lib/webModal'
+import { useTheme } from '@/contexts/ThemeContext'
 import { isExternalSession } from '@/lib/externalSession'
 import { deriveSessionPresentation, sessionMessageCount } from '@/lib/sessionPresentation'
 import type { MessagePreviewMode } from '@/components/sessions/shared/MessagePreview'
@@ -18,7 +21,9 @@ import type { SessionRowProps } from './types'
 
 export function SessionRow({ session, forceServerChip = false }: SessionRowProps) {
   const router = useRouter()
+  const theme = useTheme()
   const { t } = useTranslation('sessions')
+  const selected = isSplitSelected(useSplitSelectedId(), session)
   const activeServerCount = useServersStore((s) => s.activeServerIds.length)
   const serverColor = useServersStore((s) => s.servers[session.serverId]?.color)
   const storedName = useSessionNamesStore((s) => s.getName(session.serverId, session.id))
@@ -52,6 +57,10 @@ export function SessionRow({ session, forceServerChip = false }: SessionRowProps
 
   return (
     <>
+      <View
+        style={selected ? { backgroundColor: `${theme.text.accent}1f`, borderStartWidth: 3, borderStartColor: theme.text.accent } : undefined}
+        testID={selected ? 'session-row-selected' : undefined}
+      >
       <SwipeableRow leading={rowActions.swipe.leading} trailing={rowActions.swipe.trailing} compact>
       <ConversationListItem
         title={title}
@@ -74,6 +83,7 @@ export function SessionRow({ session, forceServerChip = false }: SessionRowProps
         testID={`session-row-${session.id}`}
       />
       </SwipeableRow>
+      </View>
       {rowActions.overlays}
     </>
   )

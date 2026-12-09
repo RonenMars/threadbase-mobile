@@ -82,6 +82,7 @@
     "counter": "{{current}} מתוך {{total}}"
   },
   "session": {
+    "infoMenu": "מידע",
     "infoTitle": "פרטי הסשן",
     "renameLabel": "שנה את שם הסשן",
     "notFound": "סשן לא נמצא",

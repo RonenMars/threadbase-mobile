@@ -28,6 +28,7 @@ import { useSessionNamesStore } from '@/stores/sessionNames'
 import { isServerFetchErrorVisible, useServerFetchStatusStore } from '@/stores/serverFetchStatus'
 import { useViewPrefsStore } from '@/stores/viewPrefs'
 import { useSessionRowActions } from '@/hooks/useSessionRowActions'
+import { isSplitSelected, useSplitSelectedId } from '@/lib/webModal'
 import type { MultiConversation, MultiSession } from '@/types/api'
 import type { SortBy, SortOrder } from '@/types/ui'
 import { CantResumeRow } from './CantResumeRow'
@@ -297,7 +298,7 @@ export const NowList = React.memo(function NowList({
     onPromptsChanged()
   }, [refetchKey, onPromptsChanged])
 
-  const renderItem = useCallback(({ item }: { item: FlatItem }) => {
+  const renderEntry = useCallback(({ item }: { item: FlatItem }) => {
     switch (item.kind) {
       case 'eyebrow':
         return (
@@ -384,6 +385,22 @@ export const NowList = React.memo(function NowList({
       }
     }
   }, [collapsedServers, toggleServer, dayBucketOpen, toggleDayBucket, isBackgroundRefreshing, multiServer, servers, highlight, dominantProvider, fetchStatuses, onRetryServer, onOpenStatus, onPromptsChanged, dismissFailure])
+
+  const selectedId = useSplitSelectedId()
+  const renderItem = useCallback(({ item }: { item: FlatItem }) => {
+    const el = renderEntry({ item })
+    if (item.kind !== 'row' || !isSplitSelected(selectedId, item.entry.item.item)) return el
+    // Live cards outline themselves; the tint only reads on the flat rows below them.
+    if (item.entry.tier === 'needsYou' || item.entry.tier === 'working') return el
+    return (
+      <View
+        style={{ backgroundColor: `${theme.text.accent}1f`, borderStartWidth: 3, borderStartColor: theme.text.accent }}
+        testID="now-row-selected"
+      >
+        {el}
+      </View>
+    )
+  }, [renderEntry, selectedId, theme])
 
   return (
     <View style={{ flex: 1 }} testID="now-list">

@@ -82,6 +82,7 @@
     "counter": "{{current}} of {{total}}"
   },
   "session": {
+    "infoMenu": "Info",
     "infoTitle": "Session Info",
     "renameLabel": "Rename session",
     "notFound": "Session not found",
