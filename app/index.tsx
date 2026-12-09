@@ -328,7 +328,6 @@ export function ProjectsHub() {
   const isStillFetching =
     !sessionsDone ||
     (isGroupedLayout ? summariesLoading : needsClassicConversations && convPages.isLoading)
-  const showLoadingModal = !hasCachedData && isStillFetching
   const isBackgroundRefreshing =
     hasCachedData &&
     (!sessionsDone ||
@@ -344,6 +343,16 @@ export function ProjectsHub() {
         isServerFetchErrorVisible(s.statuses[serverId], s.dismissedFailureAt[serverId]),
       ),
   )
+  // Dismissing the banner hides the error, not the failure: the blocking modal
+  // must stay closed either way, or it spins over an empty list while the
+  // conversations query works through its retries.
+  const everyServerErrored = useServerFetchStatusStore(
+    (s) =>
+      activeServerIds.length > 0 &&
+      sessionsDone &&
+      activeServerIds.every((serverId) => s.statuses[serverId]?.status === 'error'),
+  )
+  const showLoadingModal = !hasCachedData && isStillFetching && !everyServerErrored
 
   // Sessions cluster to the top of the merged list under the LIVE header
   // (running / waiting_input first, then idle), regardless of conversation
