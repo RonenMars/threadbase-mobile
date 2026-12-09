@@ -267,6 +267,8 @@ interface RawMessage {
   compaction?: { trigger: string | null; pre_tokens: number | null; post_tokens: number | null } | null
   // Only on a failed multi-agent turn row.
   failed?: boolean
+  // Only on a prompt sent with a clientMessageId.
+  client_message_id?: string
 }
 
 export interface ConversationMessagePagination {
@@ -378,6 +380,7 @@ function adaptRawMessage(m: RawMessage, convId: string, fallbackIndex: number): 
     is_tool_result: m.is_tool_result,
     attachment: m.attachment,
     ...(m.failed === true ? { failed: true } : {}),
+    ...(m.client_message_id ? { clientMessageId: m.client_message_id } : {}),
     ...(m.is_compact_summary
       ? {
           is_compact_summary: true,
