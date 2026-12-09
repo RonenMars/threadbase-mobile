@@ -1,6 +1,6 @@
 import React from 'react'
 import { fireEvent, render, waitFor } from '@testing-library/react-native'
-import ProjectsHub from '@/app/index'
+import { ProjectsHub } from '@/app/index'
 import { useServersStore } from '@/stores/servers'
 import { useSettingsStore } from '@/stores/settings'
 import { createWrapper } from '@/test-utils'

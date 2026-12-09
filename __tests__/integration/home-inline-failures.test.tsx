@@ -1,6 +1,6 @@
 import React from 'react'
 import { act, fireEvent, render } from '@testing-library/react-native'
-import ProjectsHub from '@/app/index'
+import { ProjectsHub } from '@/app/index'
 import { useAlertStore } from '@/stores/alerts'
 import { useErrorSheetStore } from '@/stores/errorSheet'
 import { useServerFetchStatusStore } from '@/stores/serverFetchStatus'
