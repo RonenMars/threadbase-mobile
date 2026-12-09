@@ -3,7 +3,8 @@ import { Linking, StyleSheet, Text, View, type TextProps } from 'react-native'
 import { HighlightText, type HighlightLayoutHandle, type MatchLayout } from 'one-more-highlight/native'
 import { font, spacing, type Theme } from '@/constants/theme'
 import { useThemedStyles } from '@/hooks/useThemedStyles'
-import type { RtlStyleKit } from '@/lib/rtl'
+import { layoutDirectionStyle, messageLineDirection, textDirectionStyle, type Direction, type RtlStyleKit } from '@/lib/rtl'
+import { useSettingsStore } from '@/stores/settings'
 import { isOpenableLinkUrl } from '@/lib/isOpenableLinkUrl'
 import { spanSource, type InlineSpan, type MarkdownBlock } from '@/lib/markdown'
 import { CodeBlock } from '@/components/conversation/CodeBlock'
@@ -118,7 +119,11 @@ function Spans({ spans, styles, isUser }: { spans: InlineSpan[]; styles: ReturnT
 }
 
 export function ChatMarkdown({ blocks, isUser, highlight, matchAnchor, activeMatch, selectable = true }: Props) {
-  const { styles, theme } = useThemedStyles(makeStyles)
+  const { styles, theme, rtl } = useThemedStyles(makeStyles)
+  const messageDirection = useSettingsStore((st) => st.messageDirection)
+  // 'app' is what makeStyles already applies, so only the other modes add a per-line override.
+  const lineDirection = (block: MarkdownBlock): Direction | null =>
+    messageDirection === 'app' ? null : messageLineDirection(messageDirection, rtl.direction, renderedText(block))
   const textRef = useRef<HighlightLayoutHandle>(null)
   const needle = highlight && highlight.length > 0 ? highlight : undefined
 
@@ -146,7 +151,8 @@ export function ChatMarkdown({ blocks, isUser, highlight, matchAnchor, activeMat
     index: number,
     extraStyle?: TextProps['style'],
   ) => {
-    const style = extraStyle ? [baseStyle, extraStyle] : baseStyle
+    const dir = lineDirection(block)
+    const style = [baseStyle, extraStyle, dir && textDirectionStyle(dir)]
     const match = needle ? matchTextFor(block, needle) : null
     if (match !== null) {
       const isAnchor = index === anchorIndex
@@ -188,7 +194,7 @@ export function ChatMarkdown({ blocks, isUser, highlight, matchAnchor, activeMat
 
           case 'quote':
             return (
-              <View key={i} style={styles.quoteRow}>
+              <View key={i} style={[styles.quoteRow, rowDirection(lineDirection(block))]}>
                 <View style={[styles.quoteRule, isUser && styles.quoteRuleUser]} />
                 <View testID="quote-body" style={styles.quoteBody}>
                   {renderLine(block, i, isUser ? styles.quoteTextUser : styles.quoteText)}
@@ -198,7 +204,7 @@ export function ChatMarkdown({ blocks, isUser, highlight, matchAnchor, activeMat
 
           case 'listItem':
             return (
-              <View key={i} style={[styles.itemRow, { paddingStart: block.depth * spacing.md }]}>
+              <View key={i} style={[styles.itemRow, { paddingStart: block.depth * spacing.md }, rowDirection(lineDirection(block))]}>
                 <Text style={[baseStyle, styles.marker, isUser && { color: theme.text.onAccent }]}>
                   {block.marker}
                 </Text>
@@ -219,6 +225,10 @@ export function ChatMarkdown({ blocks, isUser, highlight, matchAnchor, activeMat
       })}
     </View>
   )
+}
+
+function rowDirection(dir: Direction | null) {
+  return dir ? layoutDirectionStyle(dir) : null
 }
 
 function headingStyleFor(level: number, styles: ReturnType<typeof makeStyles>) {

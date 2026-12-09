@@ -22,7 +22,7 @@ import i18n from '@/lib/i18n'
 import { getSupportedLocaleLabel, SUPPORTED_LOCALES, type SupportedLocale } from '@/lib/locale'
 import { useQuickAccessStore } from '@/stores/quickAccess'
 import { useServersStore } from '@/stores/servers'
-import { useSettingsStore, type AddServerAction, type SessionLeaveAction } from '@/stores/settings'
+import { useSettingsStore, type AddServerAction, type MessageDirection, type SessionLeaveAction } from '@/stores/settings'
 import { DisplayedServersList } from '@/components/servers/DisplayedServersList'
 import { ServerListCard } from '@/components/servers/ServerListCard'
 import { ServerErrorModal } from '@/components/servers/ServerErrorModal'
@@ -58,6 +58,21 @@ function getAddServerActionLabel(action: AddServerAction, t: TFunction<'settings
       return t('addServer.actionReplace')
     case 'keep':
       return t('addServer.actionKeep')
+  }
+}
+
+const MESSAGE_DIRECTIONS: readonly MessageDirection[] = ['app', 'ltr', 'rtl', 'auto']
+
+function getMessageDirectionLabel(direction: MessageDirection, t: TFunction<'settings'>): string {
+  switch (direction) {
+    case 'app':
+      return t('appearance.messageDirectionApp')
+    case 'ltr':
+      return t('appearance.messageDirectionLtr')
+    case 'rtl':
+      return t('appearance.messageDirectionRtl')
+    case 'auto':
+      return t('appearance.messageDirectionAuto')
   }
 }
 
@@ -267,6 +282,8 @@ export default function SettingsScreen() {
     setNotifications,
     historyMessageDisplay,
     setHistoryMessageDisplay,
+    messageDirection,
+    setMessageDirection,
     addServerAction,
     setAddServerAction,
     sessionLeaveAction,
@@ -572,6 +589,24 @@ await refreshServerInfo(serverId)
               ))}
             </View>
           </View>
+          <View style={s.row}>
+            <Text style={s.rowLabel}>{t('appearance.messageDirection')}</Text>
+            <View style={[s.segmentedControl, isGlass && s.segmentedControlGlass]}>
+              {MESSAGE_DIRECTIONS.map((direction) => (
+                <TouchableOpacity
+                  key={direction}
+                  testID={`settings-message-direction-${direction}`}
+                  style={[s.segmentBtn, messageDirection === direction && s.segmentBtnActive]}
+                  onPress={() => setMessageDirection(direction)}
+                >
+                  <Text style={[s.segmentBtnText, isGlass && s.segmentBtnTextGlass, messageDirection === direction && s.segmentBtnTextActive]}>
+                    {getMessageDirectionLabel(direction, t)}
+                  </Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+          </View>
+          <Text style={s.rowNote}>{t('appearance.messageDirectionNote')}</Text>
           <View style={{ borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: theme.border }}>
             <View style={[s.row, { borderBottomWidth: 0, paddingBottom: 0 }]}>
               <Text style={s.rowLabel}>{t('appearance.theme')}</Text>

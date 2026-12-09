@@ -53,7 +53,13 @@
     "dark": "כהה",
     "light": "בהיר",
     "savedChatsBubble": "בועת שיחות שמורות",
-    "savedChatsBubbleNote": "הבועה הצפה של השיחות השמורות שלך. הסתרתה משאירה את השיחות השמורות."
+    "savedChatsBubbleNote": "הבועה הצפה של השיחות השמורות שלך. הסתרתה משאירה את השיחות השמורות.",
+    "messageDirection": "כיוון הודעות",
+    "messageDirectionApp": "אפליקציה",
+    "messageDirectionLtr": "LTR",
+    "messageDirectionRtl": "RTL",
+    "messageDirectionAuto": "אוטומטי",
+    "messageDirectionNote": "אפליקציה לפי שפת האפליקציה. אוטומטי לפי הטקסט של כל שורה."
   },
   "notifications": {
     "whenAddingServer": "בעת הוספת שרת חדש",

@@ -48,6 +48,8 @@ export type { SessionLeaveAction }
 const ASYNC_KEY_SETTINGS = 'threadbase_settings'
 const DEFAULT_LOCALE = resolveSupportedLocale(getLocales())
 
+/** How chat message text is laid out: the app language's direction, a fixed one, or each line's own. */
+export type MessageDirection = 'app' | 'ltr' | 'rtl' | 'auto'
 export type RowPreviewMode = 'first' | 'last' | 'auto' | 'off'
 export type RowPathDisplay = 'smart' | 'full' | 'last-segment'
 export type RowServerIndicator = 'auto' | 'always' | 'never'
@@ -137,6 +139,8 @@ interface SettingsStore {
   setAutoNameFromMessage: (v: boolean) => void
   sessionView: 'chat' | 'terminal'
   setSessionView: (v: 'chat' | 'terminal') => void
+  messageDirection: MessageDirection
+  setMessageDirection: (v: MessageDirection) => void
   hydrate: () => Promise<void>
 }
 
@@ -180,12 +184,25 @@ interface PersistedSettings {
   rowPreviewModalCount: RowPreviewModalCount
   autoNameFromMessage: boolean
   sessionView: 'chat' | 'terminal'
+  messageDirection: MessageDirection
 }
 
 // Tree and Hub folded into Projects; Classic became Now. A persisted value
 // from before that split still has to land on a view that exists.
 function coerceSessionsLayout(value: string | undefined): SessionsLayout {
   return value === 'projects' || value === 'hub' || value === 'tree' ? 'projects' : 'now'
+}
+
+function coerceMessageDirection(value: string | undefined): MessageDirection | null {
+  switch (value) {
+    case 'app':
+    case 'ltr':
+    case 'rtl':
+    case 'auto':
+      return value
+    default:
+      return null
+  }
 }
 
 // The board column was persisted as 'observed' before it was renamed 'external'.
@@ -229,6 +246,7 @@ export const useSettingsStore = create<SettingsStore>((set) => ({
   postFeedbackDiagnosticsSuggestionImpressions: [],
   autoNameFromMessage: true,
   sessionView: 'chat',
+  messageDirection: 'app',
 
   // Conversation row defaults (locked in plan §13).
   rowPreviewMode: 'auto',
@@ -271,6 +289,7 @@ export const useSettingsStore = create<SettingsStore>((set) => ({
     })),
   setAutoNameFromMessage: (autoNameFromMessage) => set({ autoNameFromMessage }),
   setSessionView: (sessionView) => set({ sessionView }),
+  setMessageDirection: (messageDirection) => set({ messageDirection }),
   setRowPreviewMode: (rowPreviewMode) => set({ rowPreviewMode }),
   setRowPathDisplay: (rowPathDisplay) => set({ rowPathDisplay }),
   setRowServerIndicator: (rowServerIndicator) => set({ rowServerIndicator }),
@@ -334,6 +353,7 @@ export const useSettingsStore = create<SettingsStore>((set) => ({
           parsed.sessionView === 'chat' || parsed.sessionView === 'terminal'
             ? parsed.sessionView
             : state.sessionView,
+        messageDirection: coerceMessageDirection(parsed.messageDirection) ?? state.messageDirection,
         rowPreviewMode: parsed.rowPreviewMode ?? state.rowPreviewMode,
         rowPathDisplay: parsed.rowPathDisplay ?? state.rowPathDisplay,
         rowServerIndicator: parsed.rowServerIndicator ?? state.rowServerIndicator,
@@ -372,6 +392,7 @@ export function persistSettingsNow(): Promise<void> {
     postFeedbackDiagnosticsSuggestionImpressions: state.postFeedbackDiagnosticsSuggestionImpressions,
     autoNameFromMessage: state.autoNameFromMessage,
     sessionView: state.sessionView,
+    messageDirection: state.messageDirection,
     rowPreviewMode: state.rowPreviewMode,
     rowPathDisplay: state.rowPathDisplay,
     rowServerIndicator: state.rowServerIndicator,

@@ -53,7 +53,13 @@
     "dark": "Тёмная",
     "light": "Светлая",
     "savedChatsBubble": "Пузырь сохранённых чатов",
-    "savedChatsBubbleNote": "Плавающий пузырь с вашими сохранёнными чатами. Если скрыть его, сами чаты останутся."
+    "savedChatsBubbleNote": "Плавающий пузырь с вашими сохранёнными чатами. Если скрыть его, сами чаты останутся.",
+    "messageDirection": "Направление сообщений",
+    "messageDirectionApp": "Как в приложении",
+    "messageDirectionLtr": "LTR",
+    "messageDirectionRtl": "RTL",
+    "messageDirectionAuto": "Авто",
+    "messageDirectionNote": "«Как в приложении» следует языку приложения. «Авто» следует тексту каждой строки."
   },
   "notifications": {
     "whenAddingServer": "При добавлении нового сервера",

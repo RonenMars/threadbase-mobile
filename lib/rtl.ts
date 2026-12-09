@@ -168,3 +168,31 @@ export function directionEnd(isRTL: boolean): 'Left' | 'Right' {
 export function rtlMultiplier(isRTL: boolean): 1 | -1 {
   return isRTL ? -1 : 1;
 }
+
+// First strong letter wins, as in the Unicode bidi algorithm's paragraph rule. Covers the scripts the
+// app ships (Latin, Greek, Cyrillic, Hebrew, Arabic); text with neither reads in the fallback direction.
+const STRONG_LETTER = /[֐-ࣿיִ-﷿ﹰ-﻿]|[A-Za-zÀ-ʯͰ-ԯḀ-῿]/;
+const RTL_LETTER = /[֐-ࣿיִ-﷿ﹰ-﻿]/;
+
+export function firstStrongDirection(text: string): Direction | null {
+  const match = STRONG_LETTER.exec(text);
+  if (!match) return null;
+  return RTL_LETTER.test(match[0]) ? 'rtl' : 'ltr';
+}
+
+/** The direction one line of message text reads in, for the Message direction setting. */
+export function messageLineDirection(
+  mode: 'app' | 'ltr' | 'rtl' | 'auto',
+  appDirection: Direction,
+  text: string,
+): Direction {
+  switch (mode) {
+    case 'app':
+      return appDirection;
+    case 'ltr':
+    case 'rtl':
+      return mode;
+    case 'auto':
+      return firstStrongDirection(text) ?? appDirection;
+  }
+}
