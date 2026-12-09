@@ -326,5 +326,9 @@
   "tour": {
     "skip": "Skip tour",
     "gotIt": "Got it →"
+  },
+  "splitPane": {
+    "placeholder": "Select a session",
+    "placeholderSubtitle": "Pick a session from the list to open it here."
   }
 }

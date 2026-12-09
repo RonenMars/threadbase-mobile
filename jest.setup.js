@@ -42,6 +42,7 @@ jest.mock('expo-router', () => {
     useGlobalSearchParams: jest.fn(() => ({})),
     useNavigation: jest.fn(() => ({ setOptions: jest.fn(), addListener: jest.fn(() => jest.fn()) })),
     useSegments: jest.fn(() => []),
+    usePathname: jest.fn(() => '/'),
     // Screens are always focused under test — run the effect on mount and
     // return its cleanup so blur/unmount tears the interval down.
     useFocusEffect: (cb) => {

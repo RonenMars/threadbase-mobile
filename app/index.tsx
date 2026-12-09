@@ -12,7 +12,7 @@ import {
   type HostInstance,
   } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import { useFocusEffect, useRouter } from 'expo-router'
+import { usePathname, useRouter } from 'expo-router'
 import { useEagerSessions } from '@/hooks/useSession'
 import { dedupeByServerAndId, useConversations, useConversationSearch } from '@/hooks/useConversations'
 import { useProjectSummaries } from '@/hooks/useProjectSummaries'
@@ -31,6 +31,7 @@ import { HeaderBrandMark } from '@/components/shared/HeaderBrandMark'
 import { makeStyles as makeSearchStyles } from '@/components/sessions/SearchStyles'
 import { FilterPresets } from '@/components/servers/FilterPresets'
 import { useAppDirection } from '@/lib/rtl'
+import { useWebSplit } from '@/lib/webModal'
 import type { MergedItem } from '@/components/sessions/now/mergedItems'
 import { FilterSortSheet } from '@/components/servers/FilterSortSheet'
 import { isPresentationLive } from '@/lib/sessionPresentation'
@@ -122,7 +123,26 @@ function InlineFailureClaims({ activeServerIds, suppressed }: { activeServerIds:
   return null
 }
 
-export default function ProjectsHub() {
+// With the list docked beside the stack on wide web, the hub route only fills
+// the right pane until a session opens.
+export default function HubRoute() {
+  const split = useWebSplit()
+  if (split) return <SplitPlaceholder />
+  return <ProjectsHub />
+}
+
+function SplitPlaceholder() {
+  const theme = useTheme()
+  const { t } = useTranslation('sessions')
+  return (
+    <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: spacing.sm, backgroundColor: theme.bg.primary }}>
+      <Text style={{ color: theme.text.primary, fontSize: font.lg, fontWeight: '600' }}>{t('splitPane.placeholder')}</Text>
+      <Text style={{ color: theme.text.secondary, fontSize: font.base }}>{t('splitPane.placeholderSubtitle')}</Text>
+    </View>
+  )
+}
+
+export function ProjectsHub() {
   useLiveInstanceCount('ProjectsHub')
   const theme = useTheme()
   const styles = makeStyles(theme)
@@ -391,13 +411,13 @@ export default function ProjectsHub() {
   }
 
   // A second tap lands before the modal's transition has taken focus away from
-  // this screen, so it would push a second Browse. Cleared when focus returns.
+  // this screen, so it would push a second Browse. Cleared once Browse is left;
+  // keyed on the path, not focus, because the docked web list never loses focus.
   const browseOpening = useRef(false)
-  useFocusEffect(
-    useCallback(() => {
-      browseOpening.current = false
-    }, []),
-  )
+  const pathname = usePathname()
+  useEffect(() => {
+    if (!pathname.startsWith('/browse')) browseOpening.current = false
+  }, [pathname])
 
   // Every route into Browse goes through here, not just the picker: a single
   // active server skips the picker entirely, and it can be just as dead. Browse

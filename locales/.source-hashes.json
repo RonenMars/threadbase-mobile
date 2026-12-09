@@ -982,6 +982,8 @@
   "sessions.json:boardTab.emptyEarlier": "d4163cdf563f",
   "sessions.json:tour.skip": "57bc79e3c907",
   "sessions.json:tour.gotIt": "a53fb7e22353",
+  "sessions.json:splitPane.placeholder": "2f0b7413c9c9",
+  "sessions.json:splitPane.placeholderSubtitle": "bcedcab11b49",
   "settings.json:header.title": "c7f73bb54d92",
   "settings.json:section.appearance": "41def7a0febe",
   "settings.json:section.servers": "acca64b83535",
