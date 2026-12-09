@@ -53,7 +53,13 @@
     "dark": "Dark",
     "light": "Light",
     "savedChatsBubble": "Saved-chats bubble",
-    "savedChatsBubbleNote": "The floating bubble for your saved chats. Hiding it keeps your saved chats."
+    "savedChatsBubbleNote": "The floating bubble for your saved chats. Hiding it keeps your saved chats.",
+    "messageDirection": "Message direction",
+    "messageDirectionApp": "App",
+    "messageDirectionLtr": "LTR",
+    "messageDirectionRtl": "RTL",
+    "messageDirectionAuto": "Auto",
+    "messageDirectionNote": "App follows the app language. Auto follows each line's own text."
   },
   "notifications": {
     "whenAddingServer": "When Adding A New Server",

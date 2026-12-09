@@ -14,6 +14,7 @@ import type { ProviderName } from '@/constants/providers'
 import type { MultiSession } from '@/types/api'
 import { SwipeableRow } from '@/components/sessions/shared/SwipeableRow'
 import { LiveCard } from './LiveCard'
+import { isSplitSelected, useSplitSelectedId } from '@/lib/webModal'
 
 interface Props {
   session: MultiSession
@@ -73,6 +74,7 @@ const sweepStyles = StyleSheet.create({
 export function WorkingCard({ session, title, serverLabel, serverColor, dominantProvider, isFirst }: Props) {
   const theme = useTheme()
   const { t } = useTranslation('sessions')
+  const selected = isSplitSelected(useSplitSelectedId(), session)
   const { handlePress, handleLongPress, handleMenuPress, overlays, endStatus, swipe } = useSessionRowActions(session, title)
   const { subStatus } = deriveSessionPresentation(session)
   const phase = subStatus ? getAgentPhaseLabel(subStatus, t) : null
@@ -83,6 +85,7 @@ export function WorkingCard({ session, title, serverLabel, serverColor, dominant
   return (
     <SwipeableRow leading={swipe.leading} trailing={swipe.trailing}>
       <LiveCard
+        selected={selected}
         title={title}
         color={theme.status.running}
         emphasis="faint"

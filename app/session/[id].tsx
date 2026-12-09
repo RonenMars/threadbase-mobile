@@ -1245,7 +1245,7 @@ export default function SessionDetailScreen() {
         items={[
           {
             key: 'info',
-            label: 'Info',
+            label: t('terminal:session.infoMenu'),
             icon: InfoIcon,
             onPress: () => setInfoVisible(true),
             testID: 'session-info-button',

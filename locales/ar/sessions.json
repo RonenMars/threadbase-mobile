@@ -382,5 +382,9 @@
   "tour": {
     "skip": "تخطي الجولة",
     "gotIt": "فهمت ←"
+  },
+  "splitPane": {
+    "placeholder": "اختر جلسة",
+    "placeholderSubtitle": "اختر جلسة من القائمة لفتحها هنا."
   }
 }

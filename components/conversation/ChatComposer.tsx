@@ -10,11 +10,11 @@ import {
   TouchableOpacity,
   ScrollView,
   Image,
-  Modal,
   Platform,
   ActivityIndicator,
   StyleSheet,
 } from 'react-native'
+import { PaneModal } from '@/components/ui/PaneModal'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useReanimatedKeyboardAnimation } from 'react-native-keyboard-controller'
 import Reanimated, { useAnimatedStyle } from 'react-native-reanimated'
@@ -601,7 +601,7 @@ export function ChatComposer({
       </View>
       {accessory}
 
-      <Modal
+      <PaneModal
         testID="expanded-composer-modal"
         visible={expanded}
         animationType="slide"
@@ -706,7 +706,7 @@ export function ChatComposer({
           </View>
         </Reanimated.View>
         {expanded ? preview : null}
-      </Modal>
+      </PaneModal>
       {expanded ? null : preview}
     </Reanimated.View>
   )

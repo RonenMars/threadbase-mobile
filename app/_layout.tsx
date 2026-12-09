@@ -69,7 +69,8 @@ import { recordDiagnosticEvent } from '@/services/diagnostic-events'
 import { ONBOARDING_RESUME_KEY, parseOnboardingResume } from '@/lib/onboarding-resume'
 import { useAppDirection } from '@/lib/rtl'
 import { DirectionRoot } from '@/lib/direction-root'
-import { WEB_FRAME_GUTTER, WEB_MAX_CONTENT_WIDTH } from '@/lib/webModal'
+import { WEB_FRAME_GUTTER, WEB_MAX_CONTENT_WIDTH, WEB_SPLIT_LIST_WIDTH, useWebSplit } from '@/lib/webModal'
+import { ProjectsHub } from './index'
 
 /** Read at tap time, not render time: the store may have changed since the push arrived. */
 const isKnownServer = (serverId: string) => useServersStore.getState().getServer(serverId) !== undefined
@@ -572,6 +573,7 @@ export function ThemedStack({ router }: { router: ReturnType<typeof useRouter> }
 function WebFrame({ children }: { children: React.ReactNode }) {
   const theme = useTheme()
   const { width } = useWindowDimensions()
+  const split = useWebSplit()
   if (Platform.OS !== 'web') return <>{children}</>
   const framed = width > WEB_MAX_CONTENT_WIDTH
   return (
@@ -581,13 +583,14 @@ function WebFrame({ children }: { children: React.ReactNode }) {
         alignItems: 'center',
         backgroundColor: theme.bg.secondary,
         paddingVertical: framed ? WEB_FRAME_GUTTER : 0,
+        paddingHorizontal: split ? WEB_FRAME_GUTTER : 0,
       }}
     >
       <View
         style={{
           flex: 1,
           width: '100%',
-          maxWidth: WEB_MAX_CONTENT_WIDTH,
+          maxWidth: split ? undefined : WEB_MAX_CONTENT_WIDTH,
           backgroundColor: theme.bg.primary,
           borderWidth: framed ? StyleSheet.hairlineWidth : 0,
           borderColor: theme.border,
@@ -597,6 +600,31 @@ function WebFrame({ children }: { children: React.ReactNode }) {
       >
         {children}
       </View>
+    </View>
+  )
+}
+
+// Wide web windows keep the session list docked on the left. It lives outside
+// the stack, so opening a session replaces only the right pane. Onboarding and
+// pairing are full-screen flows and hide the list.
+function WebSplit({ children }: { children: React.ReactNode }) {
+  const theme = useTheme()
+  const split = useWebSplit()
+  const segments = useSegments()
+  const showList = split && segments[0] !== 'onboarding' && segments[0] !== 'pair'
+  if (!showList) return <>{children}</>
+  return (
+    <View style={{ flex: 1, flexDirection: 'row' }}>
+      <View
+        style={{
+          width: WEB_SPLIT_LIST_WIDTH,
+          borderEndWidth: StyleSheet.hairlineWidth,
+          borderColor: theme.border,
+        }}
+      >
+        <ProjectsHub />
+      </View>
+      <View style={{ flex: 1 }}>{children}</View>
     </View>
   )
 }
@@ -668,7 +696,9 @@ function RootLayout() {
             <AuthGate>
               <BiometricLockGate>
                 <ThemedStatusBar />
-                <ThemedStack router={router} />
+                <WebSplit>
+                  <ThemedStack router={router} />
+                </WebSplit>
                 <ChatShelf />
                 <AlertHost />
                 <NavigationLockOverlay />

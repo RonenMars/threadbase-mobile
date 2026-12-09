@@ -1,6 +1,6 @@
 import React from 'react'
 import { act, fireEvent, render } from '@testing-library/react-native'
-import ProjectsHub from '@/app/index'
+import { ProjectsHub } from '@/app/index'
 import { useAlertStore } from '@/stores/alerts'
 import { useErrorSheetStore } from '@/stores/errorSheet'
 import { useServerFetchStatusStore } from '@/stores/serverFetchStatus'
@@ -14,6 +14,8 @@ let mockWsStatus = 'disconnected'
 // ProjectsHub calls useLiveInstanceCount unconditionally in its body, so this
 // counts renders of the root component and nothing below it.
 let mockHubRenders = 0
+let mockNoSessions = false
+let mockConversationsLoading = false
 
 jest.mock('@/lib/openTrace', () => ({
   ...jest.requireActual('@/lib/openTrace'),
@@ -50,8 +52,8 @@ jest.mock('@/hooks/useConversations', () => ({
     hasNextPage: false,
     isFetchingNextPage: false,
     fetchNextPage: jest.fn(),
-    isLoading: false,
-    isFetching: false,
+    isLoading: mockConversationsLoading,
+    isFetching: mockConversationsLoading,
   }),
   useConversationSearch: () => ({ data: undefined }),
 }))
@@ -74,7 +76,7 @@ jest.mock('@/hooks/useSession', () => {
   })
   return {
     useEagerSessions: () => ({
-      sessions: [session('a1', 'srv-1'), session('b1', 'srv-2')],
+      sessions: mockNoSessions ? [] : [session('a1', 'srv-1'), session('b1', 'srv-2')],
       isDone: true,
       loaded: 2,
       total: 2,
@@ -106,6 +108,8 @@ describe('home inline-first failures', () => {
     useErrorSheetStore.setState({ open: false, serversStatusOpen: false })
     mockWsStatus = 'disconnected'
     mockHubRenders = 0
+    mockNoSessions = false
+    mockConversationsLoading = false
     seedTwoServers()
   })
 
@@ -203,6 +207,21 @@ describe('home inline-first failures', () => {
     })
 
     expect(mockHubRenders).toBe(baseline)
+  })
+
+  // Conversations retry an unreachable server for a long time; the blocking
+  // modal must not wait them out once every server has already failed.
+  it('drops the blocking loader once every server has failed', async () => {
+    mockNoSessions = true
+    mockConversationsLoading = true
+    seedServerFailure('srv-1')
+    const { getByTestId, queryByTestId } = await render(<ProjectsHub />, { wrapper: createWrapper() })
+    expect(getByTestId('sessions-loading-overlay')).toBeTruthy()
+
+    await act(async () => {
+      seedServerFailure('srv-2')
+    })
+    expect(queryByTestId('sessions-loading-overlay')).toBeNull()
   })
 
   it('hides the New session FAB while the server picker is open', async () => {

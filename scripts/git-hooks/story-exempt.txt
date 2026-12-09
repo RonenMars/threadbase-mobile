@@ -36,3 +36,5 @@ components/conversation/MessageContextMenu.tsx
 components/conversation/MessageContextMenu.web.tsx
 # Screen-sized composition over the WebSocket, router and react-query — its rows render through MessageBubble and QuestionCard, which have stories.
 components/conversation/MultiAgentConversationView.tsx
+# Web-only layout wrapper around RN Modal: renders the caller's children, nothing of its own to show outside the app frame.
+components/ui/PaneModal.tsx

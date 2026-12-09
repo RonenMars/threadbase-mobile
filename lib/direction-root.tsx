@@ -1,5 +1,5 @@
 import React, { useMemo } from 'react'
-import { StyleSheet, View } from 'react-native'
+import { Platform, StyleSheet, View, type ViewProps } from 'react-native'
 import { IconContext } from 'phosphor-react-native'
 import { layoutDirectionStyle, useAppDirection } from '@/lib/rtl'
 
@@ -12,9 +12,12 @@ import { layoutDirectionStyle, useAppDirection } from '@/lib/rtl'
 export function DirectionRoot({ children }: { children: React.ReactNode }) {
   const { direction, isRTL } = useAppDirection()
   const iconDefaults = useMemo(() => ({ mirrored: isRTL }), [isRTL])
+  // RNW resolves start/end (marginStart, Switch's thumb) from its own `dir` context, not from CSS
+  // `direction`; without it every start style lands on the left in Hebrew and Arabic.
+  const webDir = Platform.OS === 'web' ? ({ dir: direction } as ViewProps) : null
   return (
     <IconContext.Provider value={iconDefaults}>
-      <View style={[styles.flex, layoutDirectionStyle(direction)]}>{children}</View>
+      <View {...webDir} style={[styles.flex, layoutDirectionStyle(direction)]}>{children}</View>
     </IconContext.Provider>
   )
 }

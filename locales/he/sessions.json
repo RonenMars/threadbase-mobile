@@ -340,5 +340,9 @@
   "tour": {
     "skip": "דלג על הסיור",
     "gotIt": "הבנתי ←"
+  },
+  "splitPane": {
+    "placeholder": "בחרו סשן",
+    "placeholderSubtitle": "בחרו סשן מהרשימה כדי לפתוח אותו כאן."
   }
 }

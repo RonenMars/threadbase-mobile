@@ -1,10 +1,12 @@
 import React, { useRef, useCallback, useEffect, memo, useMemo, useState } from 'react'
 import {
+  Platform,
   Text,
   View,
   TouchableOpacity,
   StyleSheet,
   type LayoutChangeEvent,
+  type TextStyle,
   type NativeSyntheticEvent,
   type NativeScrollEvent,
 } from 'react-native'
@@ -58,27 +60,37 @@ function isUserLine(clean: string, userMessageTexts?: Set<string>): boolean {
   return userMessageTexts.has(m[1].trim())
 }
 
+// The PTY hard-wraps at its own width (about 120 columns), so on a wide web pane a fixed 12px font
+// leaves its rows in a narrow strip. Scale them so that width spans the pane; never below the base size.
+const PTY_COLUMNS = 120
+const MONO_ADVANCE = 0.6
+const LINE_BASE_FONT = 12
+const LINE_MAX_FONT = 18
+
+export function ptyLineFontSize(paneWidth: number): number {
+  const fit = (paneWidth - 2 * 8) / (PTY_COLUMNS * MONO_ADVANCE)
+  return Math.min(LINE_MAX_FONT, Math.max(LINE_BASE_FONT, Math.floor(fit * 2) / 2))
+}
+
 interface LineRowProps {
   line: string
   runs?: readonly TerminalRun[]
   userMessageTexts?: Set<string>
+  fontStyle?: TextStyle | null
 }
 
 const LineText = memo(function LineText({
   line,
   runs,
   userMessageTexts,
-}: {
-  line: string
-  runs?: readonly TerminalRun[]
-  userMessageTexts?: Set<string>
-}) {
+  fontStyle,
+}: LineRowProps) {
   const { styles: chrome } = useThemedStyles(makeChromeStyles)
   const clean = stripAnsi(line)
   const userOwned = isUserLine(clean, userMessageTexts)
   return (
     <Text
-      style={userOwned ? [styles.lineText, chrome.lineText, styles.lineTextUser, chrome.lineTextUser] : [styles.lineText, chrome.lineText]}
+      style={userOwned ? [styles.lineText, chrome.lineText, styles.lineTextUser, chrome.lineTextUser, fontStyle] : [styles.lineText, chrome.lineText, fontStyle]}
       selectable
       maxFontSizeMultiplier={MAX_FONT_SIZE_MULTIPLIER_MONO}
     >
@@ -87,7 +99,7 @@ const LineText = memo(function LineText({
   )
 })
 
-const LineRow = memo(function LineRow({ line, runs, userMessageTexts }: LineRowProps) {
+const LineRow = memo(function LineRow({ line, runs, userMessageTexts, fontStyle }: LineRowProps) {
   const clean = stripAnsi(line)
   return (
     <RenderErrorBoundary tag="terminal_line" rawFallback={clean}>
@@ -95,7 +107,7 @@ const LineRow = memo(function LineRow({ line, runs, userMessageTexts }: LineRowP
         style={styles.lineRow}
         testID="terminal-line-row"
       >
-        <LineText line={line} runs={runs} userMessageTexts={userMessageTexts} />
+        <LineText line={line} runs={runs} userMessageTexts={userMessageTexts} fontStyle={fontStyle} />
       </View>
     </RenderErrorBoundary>
   )
@@ -276,7 +288,15 @@ export function TerminalOutput({
     if (firstContent) stickToBottom()
   }, [rows.length, stickToBottom])
 
+  const [paneWidth, setPaneWidth] = useState(0)
+  const lineFontSize = Platform.OS === 'web' ? ptyLineFontSize(paneWidth) : LINE_BASE_FONT
+  const lineFontStyle = useMemo<TextStyle | null>(
+    () => (lineFontSize === LINE_BASE_FONT ? null : { fontSize: lineFontSize, lineHeight: Math.round(lineFontSize * 1.5) }),
+    [lineFontSize],
+  )
+
   const handleContainerLayout = useCallback((e: LayoutChangeEvent) => {
+    if (Platform.OS === 'web') setPaneWidth(e.nativeEvent.layout.width)
     const height = e.nativeEvent.layout.height
     const prevHeight = viewportHeightRef.current
     viewportHeightRef.current = height
@@ -338,9 +358,9 @@ export function TerminalOutput({
           </View>
         )
       case 'line':
-        return <LineRow line={item.line} runs={lineStyles?.get(item.line)} userMessageTexts={userMessageTexts} />
+        return <LineRow line={item.line} runs={lineStyles?.get(item.line)} userMessageTexts={userMessageTexts} fontStyle={lineFontStyle} />
     }
-  }, [chrome, lineStyles, liveDividerLabel, renderMarkdown, userMessageTexts])
+  }, [chrome, lineFontStyle, lineStyles, liveDividerLabel, renderMarkdown, userMessageTexts])
 
   // Stable keys: a message by id; a PTY row by content + per-content occurrence.
   // Positional keys broke memoisation: every WS frame's `.slice(-maxLines)`

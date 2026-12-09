@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Animated, Modal, Platform, ScrollView, type ScrollViewInstance, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
+import { Animated, Platform, ScrollView, type ScrollViewInstance, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
+import { PaneModal } from '@/components/ui/PaneModal'
 import { SafeAreaProvider, SafeAreaView, initialWindowMetrics } from 'react-native-safe-area-context'
 import { ArrowsOut, CaretDown, Question } from 'phosphor-react-native'
 import { useTranslation } from 'react-i18next'
@@ -224,7 +225,7 @@ export function ThinkingBubble({ lines, mirroredLines = [], fadingOut = false, o
       : null
 
   const modal = (
-    <Modal
+    <PaneModal
       visible={modalVisible}
       animationType="slide"
       presentationStyle="fullScreen"
@@ -252,7 +253,7 @@ export function ThinkingBubble({ lines, mirroredLines = [], fadingOut = false, o
         </ScrollView>
       </SafeAreaView>
       </SafeAreaProvider>
-    </Modal>
+    </PaneModal>
   )
 
   // Once a card is showing, hide the live-terminal text + dots entirely and

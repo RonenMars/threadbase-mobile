@@ -53,7 +53,13 @@
     "dark": "داكن",
     "light": "فاتح",
     "savedChatsBubble": "فقاعة المحادثات المحفوظة",
-    "savedChatsBubbleNote": "الفقاعة العائمة لمحادثاتك المحفوظة. إخفاؤها يُبقي محادثاتك المحفوظة."
+    "savedChatsBubbleNote": "الفقاعة العائمة لمحادثاتك المحفوظة. إخفاؤها يُبقي محادثاتك المحفوظة.",
+    "messageDirection": "اتجاه الرسائل",
+    "messageDirectionApp": "التطبيق",
+    "messageDirectionLtr": "LTR",
+    "messageDirectionRtl": "RTL",
+    "messageDirectionAuto": "تلقائي",
+    "messageDirectionNote": "التطبيق يتبع لغة التطبيق. تلقائي يتبع نص كل سطر."
   },
   "notifications": {
     "whenAddingServer": "عند إضافة خادم جديد",
