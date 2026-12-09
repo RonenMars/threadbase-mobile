@@ -1,6 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react'
 import {
-  Modal,
   View,
   Text,
   TextInput,
@@ -8,6 +7,7 @@ import {
   StyleSheet,
   FlatList,
 } from 'react-native'
+import { PaneModal } from '@/components/ui/PaneModal'
 import { useTranslation } from 'react-i18next'
 import { ClockCounterClockwise, CaretRight, MagnifyingGlass, X } from 'phosphor-react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
@@ -54,7 +54,7 @@ export function RecentDirsModal({ visible, dirs, onClose, onSelect, disabled }: 
   }, [dirs, query])
 
   return (
-    <Modal
+    <PaneModal
       visible={visible}
       animationType="slide"
       presentationStyle="pageSheet"
@@ -118,7 +118,7 @@ export function RecentDirsModal({ visible, dirs, onClose, onSelect, disabled }: 
           )}
         />
       </SafeAreaView>
-    </Modal>
+    </PaneModal>
   )
 }
 

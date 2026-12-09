@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useMemo, useState } from 'react'
-import { Modal, Pressable, StyleSheet, Text, TextInput, View, type StyleProp, type ViewStyle } from 'react-native'
+import { Pressable, StyleSheet, Text, TextInput, View, type StyleProp, type ViewStyle } from 'react-native'
+import { PaneModal } from '@/components/ui/PaneModal'
 import ContextMenu, { type ContextMenuAction } from 'react-native-context-menu-view'
 import * as Clipboard from 'expo-clipboard'
 import * as Haptics from 'expo-haptics'
@@ -76,7 +77,7 @@ export function MessageContextMenu({ message, style, children }: Props) {
       >
         {children}
       </ContextMenu>
-      <Modal visible={selecting} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setSelecting(false)}>
+      <PaneModal visible={selecting} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setSelecting(false)}>
         <View style={styles.sheet} testID="message-select-sheet">
           <View style={styles.header}>
             <Text style={styles.title}>{t('messageMenu.selectTitle')}</Text>
@@ -94,7 +95,7 @@ export function MessageContextMenu({ message, style, children }: Props) {
             showSoftInputOnFocus={false}
           />
         </View>
-      </Modal>
+      </PaneModal>
     </>
   )
 }

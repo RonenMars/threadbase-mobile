@@ -1,6 +1,5 @@
 import React, { useMemo, useState } from 'react'
 import {
-  Modal,
   View,
   Text,
   TouchableOpacity,
@@ -10,6 +9,7 @@ import {
   Alert,
   ActivityIndicator,
 } from 'react-native'
+import { PaneModal } from '@/components/ui/PaneModal'
 import { FlashList } from '@shopify/flash-list'
 import { useTranslation } from 'react-i18next'
 import { FileCode, CopySimple, PaperPlaneTilt, X } from 'phosphor-react-native'
@@ -99,7 +99,7 @@ export function ReviewSheet({
   }
 
   return (
-    <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
+    <PaneModal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
       <View style={styles.root} testID="review-sheet">
         <View style={styles.header}>
           <Text style={[styles.title]}>{t('review.title')}</Text>
@@ -225,7 +225,7 @@ export function ReviewSheet({
           ) : null}
         </View>
       </View>
-    </Modal>
+    </PaneModal>
   )
 }
 
