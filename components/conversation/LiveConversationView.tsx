@@ -52,6 +52,7 @@ import { RenderErrorBoundary } from '@/components/RenderErrorBoundary'
 import { SESSION_HISTORY_MAX_BYTES } from '@/constants/sessionHistory'
 import { useInitialScrollToEnd } from '@/hooks/useInitialScrollToEnd'
 import { CHAT_ANCHOR, MESSAGE_LIST_PROPS, useVirtualizedMessageList } from '@/hooks/useVirtualizedMessageList'
+import { generateUUID } from '@/services/device-id'
 import { CaretDown, Question } from 'phosphor-react-native'
 
 interface Props {
@@ -85,9 +86,10 @@ function userMessageText(m: Message): string {
 // caption alone, but a send with an attachment echoes back as `@path/to/file
 // caption` — strip the @refs so both sides compare on the same substance, and
 // collapse whitespace so incidental differences don't strand the bubble.
-// ponytail: still exact-text matching under the hood, so a normalization this
-// doesn't anticipate can still leave a pending bubble stuck; upgrade path is
-// tying removal to a confirmed turn boundary (session status) instead of text.
+// Fallback only: a streamer that echoes clientMessageId matches by id first.
+// ponytail: exact-text matching, so on an older server a normalization this
+// doesn't anticipate (e.g. leftover input-box text in front of the prompt) can
+// still leave a pending bubble stuck until reload.
 function echoMatchKey(m: Message): string {
   return userMessageText(m)
     .replace(/@\S+\s*/g, '')
@@ -113,6 +115,7 @@ function makeOptimisticMessage(text: string): Message {
   optimisticSeq += 1
   return {
     id: `optimistic-${optimisticSeq}`,
+    clientMessageId: generateUUID(),
     uuid: null,
     role: 'user',
     content: [{ type: 'text', text }],
@@ -208,14 +211,22 @@ export function LiveConversationView({
     // (id never matches across REST/WS: REST uses index-based ids, WS uses uuid/timestamp).
     const newLive = dropSeenLive(orderedHistorical, liveMessages)
 
-    // Drop optimistic turns whose echo has landed — matched one-for-one by text.
+    // Drop optimistic turns whose echo has landed, one-for-one: by the
+    // clientMessageId the streamer echoes back, else by text (older servers,
+    // and providers whose lines the streamer does not tag).
     const allStreamed = [...orderedHistorical, ...newLive]
     const liveAssistantLines = turnInFlight ? newLive.flatMap(assistantTextLines) : []
-    const echoedUserTexts = allStreamed.filter((m) => m.role === 'user').map((m) => echoMatchKey(m))
+    const echoes = allStreamed.filter((m) => m.role === 'user')
     const stillPending = (() => {
       const remaining = [...pendingSends]
-      for (const echoText of echoedUserTexts) {
-        const idx = remaining.findIndex((m) => echoMatchKey(m) === echoText)
+      for (const echo of echoes) {
+        let idx = echo.clientMessageId
+          ? remaining.findIndex((m) => m.clientMessageId === echo.clientMessageId)
+          : -1
+        if (idx === -1) {
+          const key = echoMatchKey(echo)
+          idx = remaining.findIndex((m) => echoMatchKey(m) === key)
+        }
         if (idx !== -1) remaining.splice(idx, 1)
       }
       return remaining
@@ -423,16 +434,18 @@ export function LiveConversationView({
     repin()
     jumpToLatest()
     let optimisticId: string | undefined
+    let clientMessageId: string | undefined
     if (optimisticText) {
       const msg = makeOptimisticMessage(optimisticText)
       optimisticId = msg.id
+      clientMessageId = msg.clientMessageId
       setPendingSends((prev) => [...prev, msg])
       if (turnInFlight) setQueuedSendIds((prev) => [...prev, msg.id])
       sawRunning.current = false
       setAwaitingTurn(true)
     }
     try {
-      await sendInput.mutateAsync(payload)
+      await sendInput.mutateAsync(clientMessageId ? { input: payload, clientMessageId } : payload)
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success)
     } catch (err) {
       if (optimisticId) {

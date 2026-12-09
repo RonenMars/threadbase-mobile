@@ -376,6 +376,12 @@ export interface Message {
   compaction?: { trigger: string | null; preTokens: number | null; postTokens: number | null } | null
   /** Multi-agent: this assistant row is a failed turn, and its text is the reason. */
   failed?: boolean
+  /**
+   * The id this client sent with the prompt (POST /input `clientMessageId`),
+   * echoed back by the streamer on the saved line. Absent on older servers and
+   * on Codex, Cursor and Copilot lines.
+   */
+  clientMessageId?: string
 }
 
 export type MessageContent =
