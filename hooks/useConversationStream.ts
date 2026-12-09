@@ -68,6 +68,7 @@ function parseLineToMessage(line: string, seq?: number | null): Message | null {
       isCompactSummary?: boolean
       parentUuid?: string | null
       payload?: unknown
+      clientMessageId?: string
     }
 
     // Codex rollout shape (raw) — normalize before the Claude path rejects it.
@@ -82,6 +83,7 @@ function parseLineToMessage(line: string, seq?: number | null): Message | null {
     // Token stats live on the preceding compact_boundary line; the card renders
     // without them until the REST load fills them in.
     const compact = entry.isCompactSummary ? { is_compact_summary: true, compaction: null } : {}
+    const clientId = typeof entry.clientMessageId === 'string' ? { clientMessageId: entry.clientMessageId } : {}
 
     // Claude Code writes a typed user prompt with `content` as a bare string,
     // not an array of blocks. Normalize it to a single text block (mirrors the
@@ -99,6 +101,7 @@ function parseLineToMessage(line: string, seq?: number | null): Message | null {
         is_sidechain: entry.isSidechain ?? false,
         parent_uuid: entry.parentUuid ?? null,
         ...compact,
+        ...clientId,
       }
     }
     const rawContent: unknown[] = rawContentValue
@@ -141,6 +144,7 @@ function parseLineToMessage(line: string, seq?: number | null): Message | null {
       parent_uuid: entry.parentUuid ?? null,
       messageIndex: typeof seq === 'number' ? seq : undefined,
       ...compact,
+      ...clientId,
     }
   } catch {
     return null

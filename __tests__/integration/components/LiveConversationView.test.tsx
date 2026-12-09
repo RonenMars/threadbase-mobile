@@ -424,7 +424,7 @@ describe('LiveConversationView — optimistic sent message', () => {
     await fireEvent.press(screen.getByTestId('chat-send-button'))
 
     // It still fires the send mutation with the typed text as the payload…
-    expect(mockMutate).toHaveBeenCalledWith('hello there', expect.anything())
+    expect(mockMutate).toHaveBeenCalledWith({ input: 'hello there', clientMessageId: expect.any(String) }, expect.anything())
     // …and the user's text shows up right away as a bubble, with no live echo.
     expect(screen.getByText('hello there')).toBeTruthy()
     expect(input.props.value).toBe('')
@@ -557,7 +557,7 @@ describe('LiveConversationView — optimistic sent message', () => {
     await fireEvent.changeText(input, 'keep this')
     await fireEvent.press(screen.getByTestId('chat-send-button'))
 
-    expect(mockMutateAsync).toHaveBeenCalledWith('keep this')
+    expect(mockMutateAsync).toHaveBeenCalledWith({ input: 'keep this', clientMessageId: expect.any(String) })
     expect(input.props.value).toBe('keep this')
     expect(screen.queryByTestId('message-text')).toBeNull()
   })
@@ -616,6 +616,49 @@ describe('LiveConversationView — optimistic sent message', () => {
 
     expect(screen.getAllByTestId('message-text').map((n) => n.props.children)).toEqual([
       '@uploads/photo.png check this out',
+    ])
+  })
+
+  // Regression: after an interrupt Claude puts the cancelled prompt back in its
+  // input box, so the next send lands appended to it ("connected" + "I connected
+  // to the server"). Text matching never cleared the optimistic bubble, which
+  // then sat below every later reply. The streamer echoes the send's
+  // clientMessageId on the saved line, and that id drops the bubble.
+  const sendAndEcho = async (echoClientId: (sentId: string) => string | undefined) => {
+    const { rerender } = await renderView()
+    await fireEvent.changeText(screen.getByTestId('chat-message-input'), 'I connected to the server')
+    await fireEvent.press(screen.getByTestId('chat-send-button'))
+
+    const sent = mockMutateAsync.mock.calls.at(-1)?.[0] as unknown as { input: string; clientMessageId: string }
+    expect(sent.input).toBe('I connected to the server')
+    const clientMessageId = echoClientId(sent.clientMessageId)
+    mockLive = [
+      {
+        id: 'echo-3',
+        uuid: 'echo-3',
+        role: 'user',
+        content: [{ type: 'text', text: 'connectedI connected to the server' }],
+        timestamp: '2026-06-18T10:00:00Z',
+        is_sidechain: false,
+        parent_uuid: null,
+        ...(clientMessageId ? { clientMessageId } : {}),
+      },
+    ]
+    await act(async () => {
+      rerender(<LiveConversationView serverId="srv1" sessionId="sess1" conversationId="conv1" />)
+    })
+    return screen.getAllByTestId('message-text').map((n) => n.props.children)
+  }
+
+  it('drops the optimistic bubble by clientMessageId when the echo text differs', async () => {
+    expect(await sendAndEcho((id) => id)).toEqual(['connectedI connected to the server'])
+  })
+
+  it('keeps the optimistic bubble when the differing echo carries no id', async () => {
+    // Optimistic bubbles render before live messages.
+    expect(await sendAndEcho(() => undefined)).toEqual([
+      'I connected to the server',
+      'connectedI connected to the server',
     ])
   })
 
@@ -930,7 +973,7 @@ describe('LiveConversationView — text refused while a prompt is open', () => {
 
     const input = await dragThenSend('keep me')
 
-    expect(mockMutateAsync).toHaveBeenCalledWith('keep me')
+    expect(mockMutateAsync).toHaveBeenCalledWith({ input: 'keep me', clientMessageId: expect.any(String) })
     expect(input.props.value).toBe('keep me')
     // No optimistic bubble is left behind for the refused text.
     expect(screen.queryByText('keep me')).toBeNull()
@@ -1079,7 +1122,7 @@ describe('LiveConversationView — send while a scraped card is on screen', () =
     mockPtyLines = []
     await act(async () => rerender(<LiveConversationView serverId="srv1" sessionId="sess1" conversationId="conv1" />))
     await typeAndSend('hello there')
-    expect(mockMutate).toHaveBeenCalledWith('hello there', expect.anything())
+    expect(mockMutate).toHaveBeenCalledWith({ input: 'hello there', clientMessageId: expect.any(String) }, expect.anything())
   })
 })
 

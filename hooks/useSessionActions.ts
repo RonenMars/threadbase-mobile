@@ -34,8 +34,10 @@ export function useSessionActions(serverId: string, sessionId: string) {
     // refusal back from the user for the backoff window.
     retry: (count: number, err: Error) =>
       err instanceof NetworkError && !isPromptPendingError(err) && count < 2,
-    mutationFn: (input: string) =>
-      api.post(`/api/sessions/${sessionId}/input`, { input }),
+    // clientMessageId lets the streamer tag the saved prompt line, so the
+    // optimistic bubble is dropped by id rather than by text.
+    mutationFn: (vars: string | { input: string; clientMessageId?: string }) =>
+      api.post(`/api/sessions/${sessionId}/input`, typeof vars === 'string' ? { input: vars } : vars),
     onSuccess: () => {
       // Session status is updated via WS session_update in _layout.tsx — no invalidate needed.
       // Catch up on any terminal_output the WS missed while connecting/reconnecting.
