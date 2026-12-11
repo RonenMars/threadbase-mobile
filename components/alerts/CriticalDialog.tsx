@@ -101,7 +101,7 @@ export function CriticalDialog({
           {busy ? (
             <View style={styles.busyRow}>
               <ActivityIndicator color={theme.text.accent} />
-              {message ? <Text style={[styles.message, copyStyle]}>{message}</Text> : null}
+              {message ? <Text style={[styles.message, styles.busyMessage, copyStyle]}>{message}</Text> : null}
             </View>
           ) : (
             <>
@@ -199,6 +199,9 @@ function makeStyles(theme: Theme) {
       flexDirection: 'row',
       alignItems: 'center',
       gap: spacing.sm,
+    },
+    busyMessage: {
+      flex: 1,
     },
     actions: {
       flexDirection: 'row',
