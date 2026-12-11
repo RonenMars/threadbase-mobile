@@ -1,5 +1,5 @@
 import React from 'react'
-import { StyleSheet, Text, View } from 'react-native'
+import { Platform, StyleSheet, Text, View } from 'react-native'
 import { useTranslation } from 'react-i18next'
 import { Wrench } from 'phosphor-react-native'
 import { font, radius, spacing, type Theme } from '@/constants/theme'
@@ -63,7 +63,9 @@ function TextBlockBody({
       highlight={highlight?.trim() || undefined}
       matchAnchor={matchAnchor}
       activeMatch={activeMatch}
-      selectable={false}
+      // Native: a selectable Text claims the long press the context menu needs.
+      // Web has no context menu, so keep drag-to-select there.
+      selectable={Platform.OS === 'web'}
     />
   )
 }
