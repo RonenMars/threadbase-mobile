@@ -15,7 +15,11 @@ export default defineConfig({
     locale: 'en-US',
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
-    launchOptions: { slowMo: Number(process.env.PW_SLOWMO) || 0 },
+    launchOptions: {
+      slowMo: Number(process.env.PW_SLOWMO) || 0,
+      // A fake camera, so the QR scanner test gets frames to decode.
+      args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'],
+    },
   },
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
   webServer: [

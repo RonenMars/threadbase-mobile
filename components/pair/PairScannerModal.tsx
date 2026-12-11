@@ -9,6 +9,7 @@ import {
   View,
 } from 'react-native'
 import { CameraView } from 'expo-camera'
+import '@/services/qr-decoder'
 import { useTranslation } from 'react-i18next'
 import { type Theme, font, radius, spacing } from '@/constants/theme'
 import { useLiveCameraPermissions } from '@/hooks/useLiveCameraPermissions'

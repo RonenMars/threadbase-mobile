@@ -96,3 +96,26 @@ test.describe('with a seeded server', () => {
     await expect(page.getByTestId('session-detail-screen')).toBeVisible({ timeout: 15_000 })
   })
 })
+
+test.describe('QR scanner in a browser without BarcodeDetector', () => {
+  test.use({ permissions: ['camera'] })
+
+  test('loads the decoder from this origin and contacts no third party', async ({ page }) => {
+    await page.addInitScript(() => Reflect.deleteProperty(window, 'BarcodeDetector'))
+    const thirdParty: string[] = []
+    page.on('request', (request) => {
+      const { protocol, hostname } = new URL(request.url())
+      if (/^https?:$/.test(protocol) && hostname !== '127.0.0.1') thirdParty.push(request.url())
+    })
+
+    await page.goto('/')
+    await page.getByTestId('onboarding-language-cta').click()
+    await page.getByTestId('onboarding-welcome-cta').click()
+    const wasmRequest = page.waitForRequest(/zxing_reader[^/]*\.wasm/, { timeout: 30_000 })
+    await page.getByTestId('onboarding-connect-qr-card').click()
+    await page.getByText('Open camera', { exact: true }).click()
+
+    expect((await wasmRequest).url().startsWith(ORIGIN)).toBe(true)
+    expect(thirdParty).toEqual([])
+  })
+})
