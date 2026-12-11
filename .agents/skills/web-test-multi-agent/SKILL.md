@@ -17,7 +17,7 @@ Read the change before starting anything: `gh pr diff <n>`, or the issue or bug 
 
 Prove each one is up with a real request, not only `/healthz`. Start long-running ones with `run_in_background`. Before each start, its port must be free (`lsof -nP -iTCP:<port> -sTCP:LISTEN` prints nothing): a leftover listener makes the new process fail with `EADDRINUSE` while every check still reaches the old one. Stop a leftover only if you started it; otherwise ask. Once a service answers, record the PID of the process listening on its port (`lsof -nP -t -iTCP:<port> -sTCP:LISTEN`) for step 5, not the shell's `$!`.
 
-1. Preconditions, by presence only: `command -v temporal`, and `[ -n "$ANTHROPIC_API_KEY" ]`. Never print the key. If either is missing, stop and say which.
+1. Preconditions, by presence only: `command -v temporal`, and the worker's key. The worker loads `$MULTI_AGENT/.env` itself and that file wins over the shell (`override: true`), so the key counts as present when `grep -q '^ANTHROPIC_API_KEY=.\+' "$MULTI_AGENT/.env"` succeeds, or when `[ -n "$ANTHROPIC_API_KEY" ]` holds and `.env` has no empty `ANTHROPIC_API_KEY=` line (an empty one shadows the shell value). A worktree has no `.env` (it is gitignored), so copy the root checkout's: `cp <tb-multi-agent root>/.env "$MULTI_AGENT/.env"`. Never print the key or the file. If either precondition is missing, stop and say which.
 2. Temporal: `temporal server start-dev --ui-port 8233`.
 3. Worker: in `$MULTI_AGENT`, `PROGRESS_HMAC_SECRET=<s> npm run worker`. The secret must equal the streamer's.
 4. Streamer: in `$STREAMER`, `npm run build`, then on port 8799 in a throwaway HOME:
