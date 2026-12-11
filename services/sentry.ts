@@ -553,13 +553,15 @@ export function addSafeBreadcrumb(event: string, data?: Record<string, unknown>)
 
 /**
  * Report the last QA update-check outcome the iOS app recorded (a safe token such as
- * `none` or `failed:<error domain>:<code>`). Enforced-tracking builds only. Nothing is
+ * `prompted` or `failed:<error domain>:<code>`). Enforced-tracking builds only. Nothing is
  * read until the SDK can send, so a result recorded before then is kept for the next call.
+ * `none` (no newer build) is dropped: it arrives on every foreground and kept reopening a
+ * resolved Sentry issue.
  */
 export function reportQAUpdateCheck(): void {
   if (!sdkReady || !diagnosticsEnabled || !isSentryTrackingEnforced()) return
   const result = takeUpdateCheckResult()
-  if (result) captureSafeMessage(`qa_update:${result}`.slice(0, 64))
+  if (result && result !== 'none') captureSafeMessage(`qa_update:${result}`.slice(0, 64))
 }
 
 const BASE64_CHARS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/'
