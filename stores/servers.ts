@@ -387,8 +387,9 @@ export const useServersStore = create<ServersStore>((set, get) => ({
 
   reorderServers: (orderedIds: string[]) => {
     set((state) => {
-      persistServerList(state.servers, orderedIds, state.displayedServerIds, state.hasEverHadServer)
-      return { activeServerIds: orderedIds }
+      const activeServerIds = toValidUniqueIds(orderedIds, state.activeServerIds)
+      persistServerList(state.servers, activeServerIds, state.displayedServerIds, state.hasEverHadServer)
+      return { activeServerIds }
     })
   },
 
@@ -660,6 +661,8 @@ export const useServersStore = create<ServersStore>((set, get) => ({
         const activeServerIds: string[] = []
 
         for (const entry of parsed.list) {
+          // A repeated entry made every per-server fetch fan out once per copy.
+          if (servers[entry.id]) continue
           const apiKey = (await SecureStore.getItemAsync(secureKeyForServer(entry.id))) ?? ''
           // The scoped device credential. It has been WRITTEN at pairing since
           // C5 and never read back, which is why every request went out with
@@ -675,9 +678,7 @@ export const useServersStore = create<ServersStore>((set, get) => ({
           activeServerIds.push(entry.id)
         }
 
-        const validDisplayed = (parsed.displayedServerIds ?? []).filter((id) =>
-          activeServerIds.includes(id),
-        )
+        const validDisplayed = toValidUniqueIds(parsed.displayedServerIds ?? [], activeServerIds)
         const displayedServerIds = validDisplayed.length > 0
           ? validDisplayed
           : defaultDisplayedServerIds(activeServerIds)
