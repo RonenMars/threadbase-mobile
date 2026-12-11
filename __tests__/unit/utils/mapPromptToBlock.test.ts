@@ -32,6 +32,12 @@ const PROMPT: Prompt = {
 }
 
 describe('mapPromptToBlock', () => {
+  it('carries allowOther onto the question and omits it otherwise', () => {
+    const open = { ...PROMPT, questions: [{ ...PROMPT.questions[0], allowOther: true }] }
+    expect(mapPromptToBlock(open).questions[0].allowOther).toBe(true)
+    expect('allowOther' in mapPromptToBlock(PROMPT).questions[0]).toBe(false)
+  })
+
   it('maps a single-select prompt with its ids, revision and approval detail', () => {
     const block = mapPromptToBlock(PROMPT)
     expect(block.source).toBe('prompt')

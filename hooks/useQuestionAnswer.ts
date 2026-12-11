@@ -138,6 +138,35 @@ export function useQuestionAnswer({ serverId, sessionId, respondToQuestion, answ
     }
   }, [activeQuestion, answerPrompt, clearQuestion, markPending, questionKey])
 
+  // "Type something." and "Chat about this" on a prompt card. Resolves true once
+  // the server took the answer, like handleAnswerQuestion, so "Chat about this"
+  // can focus the composer only when it landed.
+  const handleAnswerPromptRow = useCallback(async (row: { text: string } | { chatAbout: true }): Promise<boolean> => {
+    const answered = activeQuestion
+    const answeredKey = questionKey
+    if (!answered || answered.source !== 'prompt') return false
+    const question = answered.questions[0]
+    if (
+      answered.promptId === undefined ||
+      answered.promptRevision === undefined ||
+      question?.questionId === undefined ||
+      !question.allowOther
+    ) return false
+    try {
+      await answerPrompt.mutateAsync({
+        promptId: answered.promptId,
+        revision: answered.promptRevision,
+        responses: [{ questionId: question.questionId, ...row }],
+        idempotencyKey: generateUUID(),
+      })
+      markPending(answeredKey)
+      return true
+    } catch (err) {
+      if (isPromptClosedError(err instanceof Error ? err : null)) clearQuestion()
+      return false
+    }
+  }, [activeQuestion, answerPrompt, clearQuestion, markPending, questionKey])
+
   const isQuestionGoneError = isQuestionClosedError(respondToQuestion.error)
   // Same split for the gate route, and the same reason: a gate the server says
   // is closed is not a failure the user must act on, it is the prompt going
@@ -189,6 +218,7 @@ export function useQuestionAnswer({ serverId, sessionId, respondToQuestion, answ
     handleAnswerPermission,
     handleAnswerQuestion,
     handleAnswerPrompt,
+    handleAnswerPromptRow,
     answerErrorMessage,
     answerNoticeMessage,
   }
