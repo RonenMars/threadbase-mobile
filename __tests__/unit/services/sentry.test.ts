@@ -532,3 +532,26 @@ describe('API response size log privacy', () => {
     expect(mod.currentDiagnosticsTermsKey()).toBe('standard-2')
   })
 })
+
+describe('sentry service — reportQAUpdateCheck', () => {
+  afterEach(() => jest.dontMock('@/modules/app-distribution'))
+
+  function reportWith(result: string | null) {
+    jest.doMock('@/modules/app-distribution', () => ({ getDistribution: () => null, takeUpdateCheckResult: () => result }))
+    return loadService({ EXPO_PUBLIC_ENFORCE_SENTRY_TRACKING: '1', EXPO_PUBLIC_SENTRY_DSN: DSN, EXPO_PUBLIC_SENTRY_ALLOW_DEV: '1' })
+  }
+
+  it('reports an update-check outcome worth seeing', async () => {
+    const { mod, sdk } = reportWith('failed:NSURLErrorDomain:-1009')
+    await mod.setAnonymousDiagnosticsEnabled(true)
+    mod.reportQAUpdateCheck()
+    expect(sdk.captureMessage).toHaveBeenCalledWith('qa_update:failed:NSURLErrorDomain:-1009', 'info')
+  })
+
+  it('sends nothing when there was no newer build', async () => {
+    const { mod, sdk } = reportWith('none')
+    await mod.setAnonymousDiagnosticsEnabled(true)
+    mod.reportQAUpdateCheck()
+    expect(sdk.captureMessage).not.toHaveBeenCalled()
+  })
+})
