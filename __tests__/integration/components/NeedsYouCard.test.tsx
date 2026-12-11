@@ -1,6 +1,7 @@
 import React from 'react'
 import { fireEvent, screen } from '@testing-library/react-native'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { useRouter } from 'expo-router'
 import { NeedsYouCard } from '@/components/sessions/now/NeedsYouCard'
 import { renderWithI18n } from '@/test-utils/render'
 import type { MultiSession, Prompt } from '@/types/api'
@@ -80,6 +81,25 @@ describe('NeedsYouCard mono line', () => {
     await renderCard(session({ hasOpenPrompt: false, lastMessageText: 'Pushed the fix.', lastMessageRole: 'assistant' }))
     expect(screen.queryByText('Pushed the fix.')).toBeNull()
     expect(screen.queryByTestId('question-bar-sid')).toBeNull()
+  })
+
+  it('keeps the question bar out of the card button: a button inside a button is invalid DOM on web (#1738)', async () => {
+    await renderCard(session({ hasOpenPrompt: true, pendingPrompts: [openPrompt] }))
+    const buttonAncestors: string[] = []
+    for (let n = screen.getByTestId('question-bar-sid').parent; n; n = n.parent) {
+      if (n.props?.accessibilityRole === 'button') buttonAncestors.push(String(n.props.testID ?? n.type))
+    }
+    expect(buttonAncestors).toEqual([])
+  })
+
+  it('opens the session from the title, the question bar and the Open footer', async () => {
+    const push = jest.fn()
+    ;(useRouter as jest.Mock).mockReturnValue({ push })
+    await renderCard(session({ hasOpenPrompt: true, pendingPrompts: [openPrompt] }))
+    await fireEvent.press(screen.getByTestId('session-row-sid'))
+    await fireEvent.press(screen.getByTestId('question-bar-sid'))
+    await fireEvent.press(screen.getByText('Open'))
+    expect(push).toHaveBeenCalledTimes(3)
   })
 
   it('opens the answers on a long press of the question', async () => {
