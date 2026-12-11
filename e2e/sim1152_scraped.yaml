@@ -50,13 +50,9 @@ appId: com.ronenmars.threadbase
 - assertVisible: "Inline the helper.*"
 - assertVisible: "Leave the retry code alone.*"
 - tapOn:
-    id: "question-fullscreen-minimize"
-- waitForAnimationToEnd
-- takeScreenshot: sim1152_scraped_04_minimized
-- tapOn:
     id: "chat-message-input"
 - waitForAnimationToEnd
-- takeScreenshot: sim1152_scraped_05_minimized_composer_tapped
+- takeScreenshot: sim1152_scraped_05_composer_tapped
 - assertVisible: "Extract the retry policy.*"
 - assertVisible: "Patch withRetry in place.*"
 - assertVisible: "Run npx jest.*"
