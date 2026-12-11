@@ -123,6 +123,10 @@ Deliberately out of scope for now:
   `___x___` get their own rule so they resolve to one strong span — without it the lazy `**` match
   left a star inside the bold text and another dangling after it, which reads as a rendering bug
   rather than as an unsupported construct.
+  The one exception is a link: `**PR: [#187](url).**` or `**https://…**` splits into bold text and a
+  link span carrying `within: 'strong'`, so the link is tappable and still drawn bold.
+  Without it, agent output that bolds a URL or a PR link rendered the link as plain text with its
+  `[…](…)` markers showing.
 - **Reference links, images, HTML blocks, setext headings, footnotes, task lists.**
 - **Emphasis spanning a newline.** Every inline rule is newline-bounded, so an unclosed `*` can
   never run away and swallow the rest of a message.
