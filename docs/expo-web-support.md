@@ -74,7 +74,7 @@ Tests that need a paired server seed `threadbase_servers` and `threadbase_api_ke
 Limits:
 - `expo serve` has no SPA fallback, so a deep route 404s on a direct load. Tests enter at `/` and reach routes by clicking.
 - The mock server speaks no Noise, so only an unpinned server (no `serverPublicKey`) is covered. Sealed pairing is still unverified in a browser.
-- QR pairing, biometrics, dictation, push, bottom sheets, the terminal and `/board` are not covered.
+- QR pairing is covered only as far as opening the scanner: with a fake camera and no `BarcodeDetector`, the decoder wasm must load from this origin and nothing may contact a third party. Actually scanning a code, biometrics, dictation, push, bottom sheets, the terminal and `/board` are not covered.
 - CI runs it as the non-required `Web E2E` workflow.
 
 ## Hosted build (Vercel)
@@ -193,7 +193,7 @@ addressed:
 |---|---|---|
 | `expo-local-authentication` | Face ID / biometric unlock | No web API — needs a stub or feature-gate |
 | `expo-speech-recognition` | Voice-to-text prompt dictation | No/partial web support |
-| `expo-camera` | QR code pairing | Partial web support (browser camera permissions differ) |
+| `expo-camera` | QR code pairing | Partial web support (browser camera permissions differ). Browsers without a native `BarcodeDetector` (Firefox) decode through `barcode-detector`, whose wasm `services/qr-decoder.web.ts` serves from our own origin instead of jsDelivr |
 | `expo-notifications` | Push notifications | Listener cold-start gated off on web; browser push / service workers not implemented |
 | `react-native-keyboard-controller` | Keyboard-avoiding input | Mobile-keyboard-specific, likely no-op on web |
 | `@gorhom/bottom-sheet` | Modals/sheets throughout the UI | Touch-gesture-first; needs visual/interaction testing on desktop |
