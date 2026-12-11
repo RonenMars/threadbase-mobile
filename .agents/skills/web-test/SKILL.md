@@ -21,16 +21,21 @@ If the change is not visible in the app (a build script, a type declaration), sa
 
 ## 2. Start the streamer
 
-In `$STREAMER`, `npm run build`, then:
+In `$STREAMER`, `npm run build`.
+Port 8799 must be free first: `lsof -nP -iTCP:8799 -sTCP:LISTEN` prints nothing.
+A listener there is a leftover from an earlier run, and the new streamer would fail with `EADDRINUSE` while every check still reached the old one.
+Stop it only if you started it; otherwise ask.
 
 ```sh
 S=$(mktemp -d /tmp/tbs.XXXXXX); KEY="tb_$(openssl rand -hex 16)"
 mkdir -p "$S/.threadbase" "$S/.claude/projects"; chmod 700 "$S/.threadbase"
-printf 'api_key: %s\nbrowse_root: %s\nbrowser_cors: http://localhost:8081\n' "$KEY" "$HOME" > "$S/.threadbase/server.yaml"
-HOME="$S" node dist/cli.cjs serve --port 8799 --prod
+printf 'api_key: %s\nbrowse_root: %s\nbrowser_cors: http://127.0.0.1:8081\n' "$KEY" "$HOME" > "$S/.threadbase/server.yaml"
+HOME="$S" node dist/cli.cjs serve --port 8799 --prod > "$S.log" 2>&1
 ```
 
-Run it with `run_in_background` and note the PID.
+Run it with `run_in_background`.
+Once it answers, record the PID of the process actually listening, `lsof -nP -t -iTCP:8799 -sTCP:LISTEN`, not the shell's `$!`.
+`browser_cors` names `127.0.0.1:8081` because that is the origin the browser uses (step 4).
 `--prod` is how launchd runs the artifact and skips the dev takeover, so no supervisor is consulted.
 `browser_cors` is what lets the web page call the streamer: without it every request fails in the browser with no server-side error (the streamer's `docs/troubleshooting.md`).
 The throwaway home has no conversations; copy a fixture in (`__tests__/fixtures/providers/claude-code/2.1.214/conversation.jsonl` into `$S/.claude/projects/-tmp-smoke/<sessionId>.jsonl`, as `scripts/smoke-isolated.sh` does) when the check needs history.
@@ -45,12 +50,18 @@ Starting a live session spawns the real `claude` binary and spends tokens, so st
 
 ## 3. Start the mobile web build
 
-In `$MOBILE`, `npm run web`, ready when `http://localhost:8081` answers.
+In `$MOBILE`, `npm run web`, ready when `http://127.0.0.1:8081` answers.
 `npm run web:export` plus a static server is the alternative when Metro is too slow, as the mobile Playwright suite does (`e2e/web/playwright.config.ts`).
 
 ## 4. Drive it in Chrome
 
-Load the Chrome tools first (`Skill("claude-in-chrome")`), call `tabs_context_mcp`, and open the app in a new tab at `http://localhost:8081`.
+Load the Chrome tools first (`Skill("claude-in-chrome")`), call `tabs_context_mcp`, and open the app in a new tab at `http://127.0.0.1:8081`, never `http://localhost:8081`.
+The browser tools drive the user's own Chrome profile, and they cannot open an incognito window.
+Each origin has its own storage, and `localhost:8081` holds whatever the user paired in their own web sessions: opening it loads their real servers and connects to them.
+`127.0.0.1:8081` is a separate origin, but it keeps the pairing from the last test run, so start clean.
+Clear it with `javascript_tool` (`localStorage.clear(); sessionStorage.clear(); for (const d of await indexedDB.databases()) indexedDB.deleteDatabase(d.name)`), then reload and confirm onboarding shows.
+
+Call `read_console_messages` and `read_network_requests` once before the flow: they record only from their first call, and the record resets on each page load.
 
 - Pair through the onboarding paste path with `localhost:8799` and the throwaway key: language CTA, welcome CTA, "paste" card, URL and token inputs, handshake CTA, `pair-confirm-add-btn`, notifications CTA, done CTA.
   The `testID`s are in `e2e/web/smoke.spec.ts` (`startManualPairing`) in the mobile repo, which is the source of truth when the screens change.
@@ -58,7 +69,9 @@ Load the Chrome tools first (`Skill("claude-in-chrome")`), call `tabs_context_mc
 - To skip onboarding on later runs, seed localStorage as that spec's `SEEDED` state does (`threadbase_servers` plus `threadbase_api_key_<serverId>`).
 - Run every check from step 1.
   Take a screenshot at each decision point and record a GIF for a multi-step flow.
-- After the flow, read the console (`read_console_messages`, pattern `error|warn`) and the network (`read_network_requests`, filter `/api/`).
+- After the flow, read the console (`read_console_messages`, pattern `error|warn`) and the network (`read_network_requests`, filter `8799`).
+  Because the browser's record resets on each load, the streamer's own log is the full record of status codes: `grep -a '\[req\]' "$S.log"` lists every request as `[req] GET /api/... → 200 12ms`.
+  Client console output also reaches it through `POST /api/__client-log`, as `[client]` lines.
   A failed request or an uncaught error is a finding even when the screen looks right.
 - Do not trigger `alert`, `confirm` or `prompt` dialogs: they block the browser tools.
   If a click may open one, warn the user first.
@@ -67,7 +80,8 @@ Also run the tests that already cover the area (`__tests__` in the streamer, and
 
 ## 5. Clean up and report
 
-Stop every process you started by the PIDs you recorded, then `rm -rf "$S"`.
+Clear the `127.0.0.1:8081` storage again (step 4) so the throwaway pairing does not outlive its key, and close the tab.
+Stop every process you started by the PIDs you recorded, then `rm -rf "$S" "$S.log"`.
 Confirm ports 8799 and 8081 are free.
 
 Report per check: what you did, what you saw, pass or fail, with the screenshot or response.
@@ -77,5 +91,6 @@ Never report a pass for a step you could not run.
 ## Never
 
 - Use port 8766, `~/.threadbase`, `scripts/deploy.sh` or the launchd service.
+- Open the app at `http://localhost:8081`: that origin holds the user's real pairing.
 - Print or commit a key, or paste the real key from `~/.threadbase/server.yaml` into a page.
 - Leave a process running, or push, merge or comment on an issue as part of a test run.
