@@ -76,6 +76,7 @@ export function TerminalView({
     handleAnswerPrompt,
     handleAnswerForm,
     answerFormVerdict,
+    handleAnswerPromptRow,
     answerErrorMessage,
     answerNoticeMessage,
   } = useQuestionAnswer({
@@ -259,6 +260,7 @@ export function TerminalView({
           onAnswerPrompt={handleAnswerPrompt}
           onAnswerForm={handleAnswerForm}
           formVerdict={answerFormVerdict}
+          onAnswerPromptRow={handleAnswerPromptRow}
           answerPhase={answerPhase}
           answerBusy={answerBusy}
           onCancelQuestion={cancelQuestion}
