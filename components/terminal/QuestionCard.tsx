@@ -89,7 +89,8 @@ export const QuestionCard = memo(function QuestionCard({ block, onSelect, onSubm
   const listedOptions = q.options
     .map((option, index) => ({ option, index }))
     .filter(({ option }) => block.source !== 'structured' || !isTerminalRow(option))
-  const offerTerminalRows = block.source === 'structured' && !q.multiSelect && block.questions.length === 1 &&
+  const offerTerminalRows = (block.source === 'structured' || (block.source === 'prompt' && q.allowOther === true)) &&
+    !q.multiSelect && block.questions.length === 1 &&
     !block.unsupportedShape && onSubmitOther !== undefined && onChatAbout !== undefined
 
   const pressStartY = useRef<number | null>(null)

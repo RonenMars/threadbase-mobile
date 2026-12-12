@@ -376,6 +376,7 @@ export function LiveConversationView({
     handleAnswerPermission,
     handleAnswerQuestion,
     handleAnswerPrompt,
+    handleAnswerPromptRow,
     answerErrorMessage,
     answerNoticeMessage,
   } = useQuestionAnswer({
@@ -683,6 +684,7 @@ export function LiveConversationView({
             onChatAbout={chatAbout.onChatAbout}
             onAnswerPermission={handleAnswerPermission}
             onAnswerPrompt={handleAnswerPrompt}
+            onAnswerPromptRow={handleAnswerPromptRow}
             answerPhase={answerPhase}
             answerBusy={answerBusy}
             onCancelQuestion={cancelQuestion}

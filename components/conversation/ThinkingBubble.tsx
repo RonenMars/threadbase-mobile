@@ -42,6 +42,8 @@ interface Props {
   onAnswerPermission?: (optionIndex: number) => void
   /** Provider-neutral prompt card: answers by the option's position, ids are on the block. */
   onAnswerPrompt?: (optionIndex: number) => void
+  /** Prompt card's "Type something." / "Chat about this": resolves whether the server took it. */
+  onAnswerPromptRow?: (row: { text: string } | { chatAbout: true }) => Promise<boolean>
   /** Lifecycle phase of `activeQuestion` — 'pending' renders it as an inert ghost. */
   answerPhase?: QuestionPhase | null
   /** An answer is in flight; locks the rows so a double-tap cannot send twice. */
@@ -61,7 +63,7 @@ interface Props {
   onWorkingLayout?: () => void
 }
 
-export function ThinkingBubble({ lines, mirroredLines = [], fadingOut = false, onFadeOutComplete, onSendKeys, activeQuestion, onAnswer, onChatAbout, onAnswerPermission, onAnswerPrompt, answerPhase = null, answerBusy = false, onCancelQuestion, onScrapedCardChange, subStatus, onSessionQuit, onWorkingLayout }: Props) {
+export function ThinkingBubble({ lines, mirroredLines = [], fadingOut = false, onFadeOutComplete, onSendKeys, activeQuestion, onAnswer, onChatAbout, onAnswerPermission, onAnswerPrompt, onAnswerPromptRow, answerPhase = null, answerBusy = false, onCancelQuestion, onScrapedCardChange, subStatus, onSessionQuit, onWorkingLayout }: Props) {
   const theme = useTheme()
   const { t } = useTranslation('sessions')
   const { t: tc } = useTranslation('common')
@@ -136,15 +138,25 @@ export function ThinkingBubble({ lines, mirroredLines = [], fadingOut = false, o
   // Claude's own rows. Both answer through the same POST; "Chat about this"
   // hands the question on only once the server took it.
   const handleSubmitOther = useCallback((questionIndex: number, text: string) => {
+    if (activeQuestion?.source === 'prompt') {
+      void onAnswerPromptRow?.({ text })
+      return
+    }
     if (!activeQuestion?.toolUseId || !onAnswer) return
     onAnswer(activeQuestion.toolUseId, { [activeQuestion.questions[questionIndex].question]: { other: text } })
-  }, [activeQuestion, onAnswer])
+  }, [activeQuestion, onAnswer, onAnswerPromptRow])
 
   const handleChatAbout = useCallback(async (questionIndex: number) => {
+    if (activeQuestion?.source === 'prompt') {
+      if (onAnswerPromptRow && onChatAbout && await onAnswerPromptRow({ chatAbout: true })) {
+        onChatAbout(activeQuestion.questions[questionIndex].question)
+      }
+      return
+    }
     if (!activeQuestion?.toolUseId || !onAnswer || !onChatAbout) return
     const question = activeQuestion.questions[questionIndex].question
     if (await onAnswer(activeQuestion.toolUseId, { [question]: CHAT_ABOUT_ANSWER })) onChatAbout(question)
-  }, [activeQuestion, onAnswer, onChatAbout])
+  }, [activeQuestion, onAnswer, onAnswerPromptRow, onChatAbout])
 
   useEffect(() => {
     // setValue also stops a fade already running. The status flip and the card

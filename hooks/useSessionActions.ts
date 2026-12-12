@@ -136,7 +136,7 @@ export function useSessionActions(serverId: string, sessionId: string) {
     mutationFn: (
       vars: { promptId: string; revision: number; idempotencyKey: string } & (
         | { questionId: string; optionId: string }
-        | { responses: { questionId: string; optionIds: string[] }[] }
+        | { responses: ({ questionId: string; optionIds: string[] } | { questionId: string; text: string } | { questionId: string; chatAbout: true })[] }
       ),
     ) =>
       api.post(`/api/sessions/${sessionId}/prompt/answer`, {
