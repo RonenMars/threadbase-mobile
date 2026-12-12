@@ -74,6 +74,7 @@ export function TerminalView({
     handleAnswerPermission,
     handleAnswerQuestion,
     handleAnswerPrompt,
+    handleAnswerPromptRow,
     answerErrorMessage,
     answerNoticeMessage,
   } = useQuestionAnswer({
@@ -255,6 +256,7 @@ export function TerminalView({
           onChatAbout={chatAbout.onChatAbout}
           onAnswerPermission={handleAnswerPermission}
           onAnswerPrompt={handleAnswerPrompt}
+          onAnswerPromptRow={handleAnswerPromptRow}
           answerPhase={answerPhase}
           answerBusy={answerBusy}
           onCancelQuestion={cancelQuestion}

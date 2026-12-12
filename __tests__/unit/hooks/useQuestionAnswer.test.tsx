@@ -471,6 +471,55 @@ const PROMPT: Prompt = {
 
 const promptEvent = (prompt: Prompt) => ({ type: 'prompt_event', sessionId: 's1', sequence: 1, prompt })
 
+const OTHER_PROMPT: Prompt = { ...PROMPT, revision: 4, questions: [{ ...PROMPT.questions[0], allowOther: true }] }
+
+describe('useQuestionAnswer – the prompt card\'s own rows', () => {
+  it('sends typed text and the chat row as a response on the prompt route, and resolves true', async () => {
+    const { result, answerPrompt } = await setup()
+    await act(() => __wsTest.emit('prompt_event', promptEvent(OTHER_PROMPT)))
+
+    let landed: boolean | undefined
+    await act(async () => { landed = await result.current.handleAnswerPromptRow({ text: 'Postgres' }) })
+    expect(landed).toBe(true)
+    expect(answerPrompt.mutateAsync.mock.calls[0][0]).toMatchObject({
+      promptId: 'prompt-1', revision: 4, responses: [{ questionId: 'q-1', text: 'Postgres' }],
+    })
+    expect(answerPrompt.mutateAsync.mock.calls[0][0].idempotencyKey).toMatch(/^[0-9a-f-]{36}$/)
+    expect(result.current.answerPhase).toBe('pending')
+
+    await act(() => __wsTest.emit('prompt_event', promptEvent({ ...OTHER_PROMPT, promptId: 'prompt-2' })))
+    await act(async () => { await result.current.handleAnswerPromptRow({ chatAbout: true }) })
+    expect(answerPrompt.mutateAsync.mock.calls[1][0]).toMatchObject({
+      promptId: 'prompt-2', responses: [{ questionId: 'q-1', chatAbout: true }],
+    })
+  })
+
+  it('sends nothing when the question did not set allowOther', async () => {
+    const { result, answerPrompt } = await setup()
+    await act(() => __wsTest.emit('prompt_event', promptEvent(PROMPT)))
+    let landed: boolean | undefined
+    await act(async () => { landed = await result.current.handleAnswerPromptRow({ text: 'x' }) })
+    expect(landed).toBe(false)
+    expect(answerPrompt.mutateAsync).not.toHaveBeenCalled()
+  })
+
+  it('resolves false and keeps the card on a failure, and clears it on a closed reply', async () => {
+    const failing = mutation({ mutateAsync: jest.fn().mockRejectedValue(new NetworkError('409', 'prompt_revision_mismatch')) })
+    const a = await setup({ answerPrompt: failing })
+    await act(() => __wsTest.emit('prompt_event', promptEvent(OTHER_PROMPT)))
+    let landed: boolean | undefined
+    await act(async () => { landed = await a.result.current.handleAnswerPromptRow({ chatAbout: true }) })
+    expect(landed).toBe(false)
+    expect(a.result.current.activeQuestion).not.toBeNull()
+
+    const closed = mutation({ mutateAsync: jest.fn().mockRejectedValue(new NetworkError('409', 'already_resolved')) })
+    const b = await setup({ answerPrompt: closed })
+    await act(() => __wsTest.emit('prompt_event', promptEvent(OTHER_PROMPT)))
+    await act(async () => { await b.result.current.handleAnswerPromptRow({ text: 'x' }) })
+    expect(b.result.current.activeQuestion).toBeNull()
+  })
+})
+
 describe('useQuestionAnswer – provider-neutral prompt card', () => {
   it('answers by the option and question ids with the revision and a fresh idempotency key', async () => {
     const { result, answerPrompt } = await setup()

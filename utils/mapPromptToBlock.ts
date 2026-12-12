@@ -29,6 +29,7 @@ export function mapPromptToBlock(prompt: Prompt): QuestionBlock {
       ...(index === 0 && prompt.detail ? { detail: prompt.detail } : {}),
       questionId: q.questionId,
       multiSelect: q.inputMode === 'multi',
+      ...(q.allowOther ? { allowOther: true } : {}),
       options: unsupportedShape
         ? []
         : q.options.map(o => ({
