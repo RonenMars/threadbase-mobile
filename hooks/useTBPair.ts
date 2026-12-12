@@ -227,11 +227,7 @@ export function useTBPair() {
           const result = await resolveCredentials(url, token, readOnly === true)
 
           schedule(SCHEDULE.resolve - SCHEDULE.dial, () => {
-            append({ k: 'd', t: 'mdns → handshake' })
             setPhase('handshake')
-          })
-          schedule(SCHEDULE.handshake - SCHEDULE.dial, () => {
-            append({ k: 'd', t: 'tls 1.3 · cert ok · token verifying…' })
           })
           schedule(SCHEDULE.paired - SCHEDULE.dial, () => {
             append({ k: 'ok', t: 'paired' })
