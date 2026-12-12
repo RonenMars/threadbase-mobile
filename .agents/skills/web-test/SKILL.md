@@ -51,6 +51,8 @@ Starting a live session spawns the real `claude` binary and spends tokens, so st
 ## 3. Start the mobile web build
 
 In `$MOBILE`, `npm run web`, ready when `http://127.0.0.1:8081` answers.
+`CI=1` skips Metro's interactive prompt but also turns file watching off ("Metro is running in CI mode, reloads are disabled"): code you change on disk afterwards is not served until you restart Metro.
+Before you trust any result, prove the page runs the code you mean to test: fetch the entry bundle (`curl -s '<the entry.bundle URL from the page's script tag>'`) and look for a string that exists only in the change (a new prop, style or testID), or its absence for the old code.
 `npm run web:export` plus a static server is the alternative when Metro is too slow, as the mobile Playwright suite does (`e2e/web/playwright.config.ts`).
 
 ## 4. Drive it in Chrome
@@ -63,11 +65,13 @@ Clear it with `javascript_tool` (`localStorage.clear(); sessionStorage.clear(); 
 
 Call `read_console_messages` and `read_network_requests` once before the flow: they record only from their first call, and the record resets on each page load.
 
-- Pair through the onboarding paste path with `localhost:8799` and the throwaway key: language CTA, welcome CTA, "paste" card, URL and token inputs, handshake CTA, `pair-confirm-add-btn`, notifications CTA, done CTA.
+- Pair through the onboarding paste path with `localhost:8799` and the throwaway key: language CTA, welcome CTA, "paste" card, URL and token inputs, handshake CTA, `pair-confirm-add-btn`, notifications CTA, done CTA. Never focus, type or paste into the token input with the keyboard: a password manager extension (1Password) answers with an alert that blocks every browser tool, and it can only be cleared by navigating away. Set both inputs from `javascript_tool` instead, with the native value setter and an `input` event (`Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, v); el.dispatchEvent(new Event('input', {bubbles: true}))`), and click the CTAs by `ref`. Read the key into the page from a loopback one-shot server or a local file, never into the transcript.
   The `testID`s are in `e2e/web/smoke.spec.ts` (`startManualPairing`) in the mobile repo, which is the source of truth when the screens change.
   A rejected key shows "The server rejected this API key".
 - To skip onboarding on later runs, seed localStorage as that spec's `SEEDED` state does (`threadbase_servers` plus `threadbase_api_key_<serverId>`).
 - Run every check from step 1.
+  When the claim is "this change fixes X", add a control: put the old code back, restart Metro, repeat the same flow in a fresh session and see X fail, then restore the change.
+  A control that ran against the new code proves nothing, so confirm the bundle first (step 3).
   Take a screenshot at each decision point and record a GIF for a multi-step flow.
 - After the flow, read the console (`read_console_messages`, pattern `error|warn`) and the network (`read_network_requests`, filter `8799`).
   Because the browser's record resets on each load, the streamer's own log is the full record of status codes: `grep -a '\[req\]' "$S.log"` lists every request as `[req] GET /api/... → 200 12ms`.
@@ -86,6 +90,8 @@ Confirm ports 8799 and 8081 are free.
 
 Report per check: what you did, what you saw, pass or fail, with the screenshot or response.
 Say plainly what you did not check.
+When a finding becomes an issue, label each claim in it as verified (with `file:line`, a response or a quoted log line, and the date) or suspected, and check a suspicion against the code before writing it down: a "may do the same" that nobody read the code for is how a wrong claim ends up in the tracker.
+Count results with a command (`gh pr checks ... | awk`, the test runner's summary) rather than by eye, and quote the counts.
 Never report a pass for a step you could not run.
 
 ## Never
