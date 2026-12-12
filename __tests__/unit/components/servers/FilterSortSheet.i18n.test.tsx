@@ -88,8 +88,9 @@ describe('FilterSortSheet localization and direction', () => {
 
 describe('FilterSortSheet selection model', () => {
   it('shows a live count on every tier chip and the result count on the primary action', async () => {
-    const { getByTestId, getByText } = await renderSheet('en')
-    expect(getByTestId('tier-toggle-resumable')).toHaveTextContent('Resumable41')
+    const { getByTestId, getByText, queryByTestId } = await renderSheet('en')
+    expect(queryByTestId('tier-toggle-resumable')).toBeNull()
+    expect(getByTestId('tier-toggle-cantResume')).toHaveTextContent("Can't resume3")
     expect(getByTestId('agent-toggle-codex-cli')).toHaveTextContent('Codex11')
     expect(getByText('Show 44 results')).toBeTruthy()
   })
