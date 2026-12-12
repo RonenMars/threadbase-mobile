@@ -27,6 +27,8 @@ interface Props {
   onApiKeyChange: (v: string) => void
   /** Overrides the default "API Key" field title (e.g. "Token" in onboarding) */
   keyFieldLabel?: string
+  /** Overrides the default API key placeholder (e.g. onboarding also accepts a pair link) */
+  keyPlaceholder?: string
   /** Rendered next to the field titles (e.g. info tooltips in onboarding) */
   urlAccessory?: React.ReactNode
   keyAccessory?: React.ReactNode
@@ -47,6 +49,7 @@ export function ServerFormFields({
   apiKey,
   onApiKeyChange,
   keyFieldLabel,
+  keyPlaceholder,
   urlAccessory,
   keyAccessory,
   editable = true,
@@ -183,7 +186,7 @@ export function ServerFormFields({
           style={[styles.input, styles.apiKeyInput, ltrContentStyle]}
           value={apiKey}
           onChangeText={onApiKeyChange}
-          placeholder={t('form.apiKeyPlaceholder')}
+          placeholder={keyPlaceholder ?? t('form.apiKeyPlaceholder')}
           placeholderTextColor={theme.text.secondary}
           secureTextEntry={!showApiKey}
           // An API key is not a site password: stop iOS offering to save it to Keychain. On iOS RN

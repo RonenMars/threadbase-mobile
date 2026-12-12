@@ -41,6 +41,7 @@
     "manualSectionHint": "Откройте Терминал и запустите:",
     "manualSectionPasteHint": "Он выведет URL + токен (или ссылку threadbase://) — вставьте ниже.",
     "manualToken": "Токен",
+    "manualTokenPlaceholder": "Вставьте API-ключ или ссылку threadbase://",
     "copy": "копировать",
     "copied": "скопировано",
     "networkingGuide": "Руководство по сети",

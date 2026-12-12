@@ -351,6 +351,7 @@ export function ConnectStep({ onPaired, onAdvance }: Props) {
           apiKey={token}
           onApiKeyChange={setToken}
           keyFieldLabel={t('connect.manualToken')}
+          keyPlaceholder={t('connect.manualTokenPlaceholder')}
           urlAccessory={
             <InfoTooltip
               linkLabel={t('connect.networkingGuide')}

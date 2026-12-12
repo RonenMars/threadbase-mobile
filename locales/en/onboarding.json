@@ -39,6 +39,7 @@
     "manualSectionHint": "Open Terminal and run:",
     "manualSectionPasteHint": "It prints a URL + token (or a threadbase:// link) — paste below.",
     "manualToken": "Token",
+    "manualTokenPlaceholder": "Paste your API token or threadbase:// link",
     "copy": "copy",
     "copied": "copied",
     "networkingGuide": "Networking guide",
