@@ -78,9 +78,7 @@ export function NeedsYouCard({ session, title, serverLabel, serverColor, dominan
         accessibilityLabel={accessibilityLabel}
         testID={`session-row-${session.id}`}
         isFirst={isFirst}
-      >
-        <StateBadge tier="needsYou" qualifier={qualifier} />
-        {line ? (
+        action={line ? (
           <Pressable
             onPress={handlePress}
             onLongPress={line.question ? () => setAnswering(true) : undefined}
@@ -91,31 +89,39 @@ export function NeedsYouCard({ session, title, serverLabel, serverColor, dominan
             <Text style={styles.output} numberOfLines={1}>{line.text}</Text>
           </Pressable>
         ) : null}
-        <View style={styles.footer}>
-          {projectLabel ? (
-            <Text style={styles.footerMono} numberOfLines={1}>{projectLabel}</Text>
-          ) : null}
-          {session.branch ? (
-            <>
-              {projectLabel ? <Text style={styles.footerSep}>·</Text> : null}
-              <Text style={styles.footerMono} numberOfLines={1}>{session.branch}</Text>
-            </>
-          ) : null}
-          <View style={styles.open}>
-            <Text style={styles.openText}>{t('row.open')}</Text>
-            <ArrowRight size={12} color={theme.text.accent} weight="bold" />
+        footer={
+          <View style={styles.footer}>
+            {projectLabel ? (
+              <Text style={styles.footerMono} numberOfLines={1}>{projectLabel}</Text>
+            ) : null}
+            {session.branch ? (
+              <>
+                {projectLabel ? <Text style={styles.footerSep}>·</Text> : null}
+                <Text style={styles.footerMono} numberOfLines={1}>{session.branch}</Text>
+              </>
+            ) : null}
+            <View style={styles.open}>
+              <Text style={styles.openText}>{t('row.open')}</Text>
+              <ArrowRight size={12} color={theme.text.accent} weight="bold" />
+            </View>
           </View>
-        </View>
-        <EndSessionStatus {...endStatus} />
-        {overlays}
-        {answering ? (
-          <SessionQuestionModal
-            session={session}
-            title={title}
-            onClose={() => setAnswering(false)}
-            onPromptsChanged={onPromptsChanged}
-          />
-        ) : null}
+        }
+        after={
+          <>
+            <EndSessionStatus {...endStatus} />
+            {overlays}
+            {answering ? (
+              <SessionQuestionModal
+                session={session}
+                title={title}
+                onClose={() => setAnswering(false)}
+                onPromptsChanged={onPromptsChanged}
+              />
+            ) : null}
+          </>
+        }
+      >
+        <StateBadge tier="needsYou" qualifier={qualifier} />
       </LiveCard>
     </SwipeableRow>
   )

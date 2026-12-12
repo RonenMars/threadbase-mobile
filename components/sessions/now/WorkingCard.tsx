@@ -99,11 +99,15 @@ export function WorkingCard({ session, title, serverLabel, serverColor, dominant
         accessibilityLabel={`${title}, ${tierLabel}`}
         testID={`session-row-${session.id}`}
         isFirst={isFirst}
+        after={
+          <>
+            <EndSessionStatus {...endStatus} />
+            {overlays}
+          </>
+        }
       >
         <StateBadge tier="working" qualifier={qualifier} />
         <SweepBar color={theme.status.running} track={trackColor(theme)} />
-        <EndSessionStatus {...endStatus} />
-        {overlays}
       </LiveCard>
     </SwipeableRow>
   )

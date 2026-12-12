@@ -29,7 +29,14 @@ interface Props {
   isFirst?: boolean
   /** Open in the web split's right pane. */
   selected?: boolean
+  /** Non-interactive content under the title. The card button wraps it, so nothing pressable belongs here. */
   children: ReactNode
+  /** A pressable line (the question bar). A sibling of the card button, not a child: a button inside a button is invalid DOM on web. */
+  action?: ReactNode
+  /** Non-interactive content under `action`; a second tap zone that opens the session like the title does. */
+  footer?: ReactNode
+  /** Anything pressable or portalled that must not sit inside a card button (end-session status, menus, modals). */
+  after?: ReactNode
 }
 
 const MENU_ICON_SIZE = 18
@@ -51,6 +58,9 @@ export function LiveCard({
   isFirst,
   selected,
   children,
+  action,
+  footer,
+  after,
 }: Props) {
   const theme = useTheme()
   const { t } = useTranslation('sessions')
@@ -60,29 +70,39 @@ export function LiveCard({
 
   return (
     <View style={[styles.card, { borderColor }, selected && styles.selected]} testID={cardTestID}>
-      <TouchableOpacity
-        testID={testID}
-        onPress={onPress}
-        onLongPress={onLongPress}
-        activeOpacity={0.75}
-        accessibilityRole="button"
-        accessibilityLabel={accessibilityLabel}
-        style={styles.row}
-      >
+      <View style={styles.row}>
         <View style={[styles.rail, { backgroundColor: color }]} />
         <View style={styles.body}>
-          <View style={[styles.titleRow, onMenuPress ? styles.titleRowWithMenu : null]}>
-            <Text style={styles.title} numberOfLines={2}>{title}</Text>
-            {showsProviderMark(provider, dominantProvider) && provider ? (
-              <ProviderMark provider={provider} />
-            ) : null}
-            {serverLabel ? (
-              <ServerChip label={serverLabel} color={serverColor ?? SERVER_COLOR_DEFAULT} variant="label" />
-            ) : null}
-          </View>
-          {children}
+          <TouchableOpacity
+            testID={testID}
+            onPress={onPress}
+            onLongPress={onLongPress}
+            activeOpacity={0.75}
+            accessibilityRole="button"
+            accessibilityLabel={accessibilityLabel}
+            style={styles.zone}
+          >
+            <View style={[styles.titleRow, onMenuPress ? styles.titleRowWithMenu : null]}>
+              <Text style={styles.title} numberOfLines={2}>{title}</Text>
+              {showsProviderMark(provider, dominantProvider) && provider ? (
+                <ProviderMark provider={provider} />
+              ) : null}
+              {serverLabel ? (
+                <ServerChip label={serverLabel} color={serverColor ?? SERVER_COLOR_DEFAULT} variant="label" />
+              ) : null}
+            </View>
+            {children}
+          </TouchableOpacity>
+          {action}
+          {footer ? (
+            // Same press as the title but out of the screen-reader tree: the title button already names it.
+            <TouchableOpacity onPress={onPress} onLongPress={onLongPress} activeOpacity={0.75} accessible={false}>
+              {footer}
+            </TouchableOpacity>
+          ) : null}
+          {after}
         </View>
-      </TouchableOpacity>
+      </View>
       {onMenuPress ? (
         // Sibling of the card button, not a child: a button inside a button is invalid DOM on web.
         <Pressable
@@ -117,6 +137,7 @@ function makeStyles(theme: Theme) {
       padding: spacing.md,
       gap: spacing.sm - 1,
     },
+    zone: { gap: spacing.sm - 1 },
     titleRow: {
       flexDirection: 'row',
       alignItems: 'flex-start',
