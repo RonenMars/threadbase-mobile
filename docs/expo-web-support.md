@@ -82,6 +82,7 @@ Limits:
 The same static export is served at https://app.threadbase.sh (and still at https://threadbase.rbv1000.win) from the Vercel project `threadbase-web` (team `ronen-mars-projects`), which is linked to this repo.
 Build settings live in `vercel.json`: `npx expo export --platform web` into `dist/`, with every path rewritten to `index.html` so Expo Router deep links survive a reload.
 The static web client is publicly accessible without a browser username/password prompt.
+While the web app is in beta, `vercel.json` sends `X-Robots-Tag: noindex` on every path so search engines leave it out of results.
 `app.threadbase.sh` needs no DNS record of its own: the `threadbase.sh` zone uses Vercel nameservers and its wildcard record already points at Vercel.
 `threadbase.rbv1000.win` is an unproxied `A threadbase → 76.76.21.21` record in the Cloudflare `rbv1000.win` zone.
 Vercel builds from git, so the gitignored `.env*` files never reach it; any `EXPO_PUBLIC_*` value the hosted bundle needs must be set in the project's environment variables — and it is public, since it is inlined into the bundle.
