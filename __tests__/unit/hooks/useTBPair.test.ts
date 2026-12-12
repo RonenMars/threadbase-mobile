@@ -97,6 +97,39 @@ describe('useTBPair (prod path)', () => {
     expect(result.current.phase).toBe('ok')
   })
 
+  it('logs only steps that happened, with no TLS or mDNS claim over plain HTTP', async () => {
+    exchangeToken.mockResolvedValue({
+      url: 'http://localhost:8766',
+      apiKey: 'tb_plain_key',
+      publicUrl: null,
+      relayUrl: null,
+      machineName: null,
+      deviceId: null,
+      deviceToken: null,
+      capabilities: null,
+      serverPublicKey: null,
+      e2eeRequired: false,
+    })
+
+    const { result } = await renderHook(() => useTBPair())
+
+    await act(() => {
+      result.current.pair({ url: 'http://localhost:8766', token: 'pt_plain' })
+    })
+    await act(async () => {
+      await Promise.resolve()
+    })
+    await act(() => {
+      jest.advanceTimersByTime(2400)
+    })
+
+    expect(result.current.log.map((line) => line.t)).toEqual([
+      'exchanging pair token…',
+      'dial http://localhost:8766',
+      'paired',
+    ])
+  })
+
   it('parses a threadbase:// URI and exchanges its embedded token', async () => {
     exchangeToken.mockResolvedValue({
       url: 'https://from-uri.test',
