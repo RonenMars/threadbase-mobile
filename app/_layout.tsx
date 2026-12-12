@@ -33,7 +33,7 @@ import { applySubagentsChanged } from '@/hooks/useSubagents'
 import {
   applySessionPhaseToCache,
   applySessionUpdateToEagerCache,
-  refreshEagerConversations,
+  applyConversationUpdate,
 } from '@/lib/eagerCacheSync'
 import { isHostPressureLevel, parseHostPressureOs, parseHostPressureReasons, type Session } from '@/types/api'
 import { authToken } from '@/services/authed-fetch'
@@ -254,11 +254,11 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
       if (msg.type !== 'subagents_changed') return
       applySubagentsChanged(queryClient, msg.serverId, msg.parentId, msg.total)
     })
-    // External-session liveness ping: a conversation's JSONL grew without a PTY
-    // the streamer owns. Refresh the eager conversations list so its row updates.
+    // External-session ping: a conversation's JSONL grew, or its outside process
+    // started or exited. Patch the cached row so it updates without a refetch.
     const unsubConvUpdated = wsManager.onAll('conversation_updated', (msg) => {
       if (msg.type !== 'conversation_updated') return
-      refreshEagerConversations(queryClient)
+      applyConversationUpdate(queryClient, msg.serverId, msg)
     })
     // No navigation here: the streamer broadcasts session_ready to every paired
     // device and the frame names no initiator, so pushing would yank devices

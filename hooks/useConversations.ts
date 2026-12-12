@@ -48,6 +48,7 @@ interface RawSessionMeta {
   tool_names?: string[]
   ownership?: string
   processLiveness?: string
+  liveSessionStatus?: string
 }
 
 function toEpochMs(iso: string | undefined): number {

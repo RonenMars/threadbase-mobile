@@ -55,17 +55,10 @@ export function applySessionPhaseToCache(
   )
 }
 
-/**
- * A `conversation_updated` ping means an external conversation's JSONL grew (or
- * its owner changed) with no PTY the streamer owns. Refresh the eager
- * conversations list so the row's message count / last activity update without
- * a manual pull-to-refresh.
- */
-// conversation_updated frames arrive per-liveness-ping and can burst, and each
-// invalidation re-drains every page of every server. Coalesce a burst into one
-// re-drain on the trailing edge so a chatty server doesn't refetch the whole
-// eager list on every ping. ponytail: module-level single timer, fine because
-// there is one eager conversations list app-wide.
+// conversation_updated frames can burst, and a refetch re-drains every loaded
+// page of every server. Coalesce a burst into one refetch on the trailing edge.
+// ponytail: module-level single timer, fine because there is one conversations
+// list app-wide.
 let convRefreshTimer: ReturnType<typeof setTimeout> | null = null
 const CONV_REFRESH_DEBOUNCE_MS = 1000
 
@@ -73,6 +66,79 @@ export function refreshEagerConversations(queryClient: QueryClient): void {
   if (convRefreshTimer) clearTimeout(convRefreshTimer)
   convRefreshTimer = setTimeout(() => {
     convRefreshTimer = null
-    void queryClient.invalidateQueries({ queryKey: ['conversations-eager'] })
+    void queryClient.invalidateQueries({ queryKey: ['conversations'] })
   }, CONV_REFRESH_DEBOUNCE_MS)
+}
+
+type ConversationUpdateFrame = {
+  conversationId: string
+  messageCount: number
+  lastActivity: string
+  processLiveness?: string
+}
+
+type CachedConversation = {
+  id: string
+  serverId?: string
+  ownership?: 'external'
+  processLiveness?: 'alive'
+  messageCount?: number
+  lastActivity?: string
+}
+
+// The three shapes `['conversations', …]` queries hold (see services/query-client.ts).
+type ConversationCacheData =
+  | CachedConversation[]
+  | { conversations: CachedConversation[] }
+  | { pages: { conversations: CachedConversation[] }[] }
+
+/**
+ * Apply a `conversation_updated` frame to the cached conversation rows
+ * (`['conversations', …]`, whichever shape the query holds). A frame carrying
+ * `processLiveness` flips that row's liveness in place; one without it is a
+ * line-driven ping and updates the count and last activity. A value this build
+ * does not know is read as a line-driven ping. A row that is not cached yet is
+ * fetched, since the list may have it on a page that was never loaded.
+ */
+export function applyConversationUpdate(
+  queryClient: QueryClient,
+  serverId: string,
+  frame: ConversationUpdateFrame,
+): void {
+  const liveness =
+    frame.processLiveness === 'alive' || frame.processLiveness === 'gone'
+      ? frame.processLiveness
+      : undefined
+  let found = false
+
+  const patch = (c: CachedConversation): CachedConversation => {
+    if (c.id !== frame.conversationId || c.serverId !== serverId) return c
+    found = true
+    if (liveness === 'alive') return { ...c, ownership: 'external', processLiveness: 'alive' }
+    if (liveness === 'gone') {
+      const { processLiveness: _gone, ...rest } = c
+      return rest
+    }
+    return { ...c, messageCount: frame.messageCount, lastActivity: frame.lastActivity }
+  }
+
+  queryClient.setQueriesData<ConversationCacheData>({ queryKey: ['conversations'] }, (old) => {
+    if (Array.isArray(old)) return old.map(patch)
+    if (old && 'pages' in old && Array.isArray(old.pages)) {
+      return {
+        ...old,
+        pages: old.pages.map((p) =>
+          Array.isArray(p?.conversations) ? { ...p, conversations: p.conversations.map(patch) } : p,
+        ),
+      }
+    }
+    if (old && 'conversations' in old && Array.isArray(old.conversations)) {
+      return { ...old, conversations: old.conversations.map(patch) }
+    }
+    return old
+  })
+
+  if (!liveness) return
+  void queryClient.invalidateQueries({ queryKey: ['project-summaries'] })
+  if (liveness === 'alive' && !found) refreshEagerConversations(queryClient)
 }

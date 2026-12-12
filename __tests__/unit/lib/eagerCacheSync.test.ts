@@ -1,5 +1,6 @@
 import { QueryClient } from '@tanstack/react-query'
 import {
+  applyConversationUpdate,
   applySessionPhaseToCache,
   applySessionUpdateToEagerCache,
   refreshEagerConversations,
@@ -124,7 +125,7 @@ describe('refreshEagerConversations', () => {
     expect(invalidateSpy).not.toHaveBeenCalled()
 
     jest.advanceTimersByTime(1000)
-    expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['conversations-eager'] })
+    expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['conversations'] })
   })
 
   it('coalesces a burst of frames into a single re-drain', () => {
@@ -137,5 +138,109 @@ describe('refreshEagerConversations', () => {
     jest.advanceTimersByTime(1000)
 
     expect(invalidateSpy).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('applyConversationUpdate', () => {
+  const row = (over: Record<string, unknown> = {}) => ({
+    id: 'c1',
+    serverId: 'srv1',
+    title: 't',
+    projectPath: '/p',
+    messageCount: 3,
+    lastActivity: '2026-01-01T00:00:00Z',
+    ...over,
+  })
+  const KEY = ['conversations', undefined, 0, 'srv1']
+  const frame = (over: Record<string, unknown> = {}) => ({
+    conversationId: 'c1',
+    messageCount: 9,
+    lastActivity: '2026-02-02T00:00:00Z',
+    ...over,
+  })
+  const rowsOf = (qc: QueryClient) =>
+    qc.getQueryData<{ pages: { conversations: Record<string, unknown>[] }[] }>(KEY)?.pages[0]
+      .conversations
+  const seed = (qc: QueryClient, rows = [row()]) =>
+    qc.setQueryData(KEY, { pages: [{ conversations: rows }], pageParams: [0] })
+
+  beforeEach(() => jest.useFakeTimers())
+  afterEach(() => jest.useRealTimers())
+
+  it('marks the cached row alive without a refetch', () => {
+    const qc = new QueryClient()
+    seed(qc)
+    const spy = jest.spyOn(qc, 'invalidateQueries')
+
+    applyConversationUpdate(qc, 'srv1', frame({ processLiveness: 'alive' }))
+
+    expect(rowsOf(qc)?.[0]).toMatchObject({ ownership: 'external', processLiveness: 'alive' })
+    expect(rowsOf(qc)?.[0].messageCount).toBe(3)
+    jest.advanceTimersByTime(1000)
+    expect(spy).not.toHaveBeenCalledWith({ queryKey: ['conversations'] })
+  })
+
+  it('clears liveness when the process is gone', () => {
+    const qc = new QueryClient()
+    seed(qc, [row({ ownership: 'external', processLiveness: 'alive' })])
+
+    applyConversationUpdate(qc, 'srv1', frame({ processLiveness: 'gone' }))
+
+    expect(rowsOf(qc)?.[0].processLiveness).toBeUndefined()
+  })
+
+  it('leaves a row on another server with the same id alone', () => {
+    const qc = new QueryClient()
+    seed(qc, [row({ serverId: 'srv2' })])
+
+    applyConversationUpdate(qc, 'srv1', frame({ processLiveness: 'alive' }))
+
+    expect(rowsOf(qc)?.[0].processLiveness).toBeUndefined()
+  })
+
+  it('refreshes the project counts when liveness changes', () => {
+    const qc = new QueryClient()
+    seed(qc)
+    const spy = jest.spyOn(qc, 'invalidateQueries')
+
+    applyConversationUpdate(qc, 'srv1', frame({ processLiveness: 'alive' }))
+
+    expect(spy).toHaveBeenCalledWith({ queryKey: ['project-summaries'] })
+  })
+
+  it('refetches the list when an alive row is not cached yet', () => {
+    const qc = new QueryClient()
+    seed(qc, [row({ id: 'other' })])
+    const spy = jest.spyOn(qc, 'invalidateQueries')
+
+    applyConversationUpdate(qc, 'srv1', frame({ processLiveness: 'alive' }))
+    jest.advanceTimersByTime(1000)
+
+    expect(spy).toHaveBeenCalledWith({ queryKey: ['conversations'] })
+  })
+
+  it('patches count and activity from a line-driven frame, leaving liveness alone', () => {
+    const qc = new QueryClient()
+    seed(qc, [row({ ownership: 'external', processLiveness: 'alive' })])
+
+    applyConversationUpdate(qc, 'srv1', frame())
+
+    expect(rowsOf(qc)?.[0]).toMatchObject({
+      messageCount: 9,
+      lastActivity: '2026-02-02T00:00:00Z',
+      processLiveness: 'alive',
+    })
+  })
+
+  it('ignores a liveness value this build does not know', () => {
+    const qc = new QueryClient()
+    seed(qc)
+    const spy = jest.spyOn(qc, 'invalidateQueries')
+
+    applyConversationUpdate(qc, 'srv1', frame({ processLiveness: 'zombie' }))
+
+    expect(spy).not.toHaveBeenCalled()
+    expect(rowsOf(qc)?.[0].processLiveness).toBeUndefined()
+    expect(rowsOf(qc)?.[0].messageCount).toBe(9)
   })
 })

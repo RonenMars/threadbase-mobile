@@ -128,8 +128,10 @@ export type WSMessage =
   // singular conversation_event.
   | { type: 'conversation_events'; sessionId: string; lines: string[]; seqs?: (number | null)[] }
   // External-session liveness ping: the conversation's JSONL grew (or its owner
-  // changed) without a PTY the streamer owns. Additive; no subscriber wired yet.
-  | { type: 'conversation_updated'; conversationId: string; messageCount: number; lastActivity: string; ownership: 'external' | 'managed' }
+  // changed) without a PTY the streamer owns. Additive. `processLiveness` is set only
+  // when the push reports the outside process starting or exiting; `messageCount`
+  // and `lastActivity` are then the streamer's best value, not a fresh read.
+  | { type: 'conversation_updated'; conversationId: string; messageCount: number; lastActivity: string; ownership: 'external' | 'managed'; processLiveness?: string }
   | QuestionWsMessage
   | QuestionCancelledWsMessage
   | PermissionWsMessage

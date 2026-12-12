@@ -274,6 +274,8 @@ export interface Conversation {
   ownership?: 'external'
   /** `alive` when that outside process is running now. Absent means "not running outside" — there is no "gone". */
   processLiveness?: 'alive'
+  /** The status of a session this streamer spawned that is working on this conversation. Absent when none is running or waiting. Additive. */
+  liveSessionStatus?: 'running' | 'waiting_input'
   isImportedFromClaude?: boolean
   isImportedFromCodex?: boolean
   isImportedFromCursor?: boolean
