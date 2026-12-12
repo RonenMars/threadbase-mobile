@@ -13,8 +13,13 @@ export type InlineSpan =
   | { kind: 'em'; text: string }
   | { kind: 'code'; text: string }
   | { kind: 'strike'; text: string }
-  /** `bare` marks a URL written without `[text](…)`, so its source is the URL alone. */
-  | { kind: 'link'; text: string; href: string; bare?: boolean }
+  /**
+   * `bare` marks a URL written without `[text](…)`, so its source is the URL alone.
+   * `within` marks a link found inside a `**strong**` or `*em*` run: the one
+   * exception to flat spans, because a link that renders as plain bold text
+   * cannot be tapped.
+   */
+  | { kind: 'link'; text: string; href: string; bare?: boolean; within?: 'strong' | 'em' }
 
 export type HeadingLevel = 1 | 2 | 3 | 4 | 5 | 6
 

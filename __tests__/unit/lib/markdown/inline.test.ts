@@ -123,9 +123,38 @@ describe('bare URLs', () => {
   })
 })
 
+describe('links inside emphasis', () => {
+  it('splits a bold run around a markdown link and keeps the link bold', () => {
+    expect(parseInline('1. **Theme-cookie PR: [#187](https://x.test/pull/187).**')).toEqual([
+      text('1. '),
+      { kind: 'strong', text: 'Theme-cookie PR: ' },
+      { kind: 'link', text: '#187', href: 'https://x.test/pull/187', within: 'strong' },
+      { kind: 'strong', text: '.' },
+    ])
+  })
+
+  it('links a bare URL that is the whole bold run', () => {
+    expect(parseInline('preview: **https://a.vercel.app**')).toEqual([
+      text('preview: '),
+      { kind: 'link', text: 'https://a.vercel.app', href: 'https://a.vercel.app', bare: true, within: 'strong' },
+    ])
+  })
+
+  it('links inside an em run', () => {
+    expect(parseInline('*see [docs](https://x.test/a)*')).toEqual([
+      { kind: 'em', text: 'see ' },
+      { kind: 'link', text: 'docs', href: 'https://x.test/a', within: 'em' },
+    ])
+  })
+
+  it('leaves a link-free bold run as one span, other inner markers literal', () => {
+    expect(parseInline('**a `b` c**')).toEqual([{ kind: 'strong', text: 'a `b` c' }])
+  })
+})
+
 describe('spanSource', () => {
   it('round-trips every span kind back to markdown', () => {
-    const cases = ['plain', '**bold**', '*em*', '`code`', '~~gone~~', '[t](https://x.test)']
+    const cases = ['plain', '**bold**', '*em*', '`code`', '~~gone~~', '[t](https://x.test)', '**[t](https://x.test)**', '*https://x.test*']
     for (const source of cases) {
       expect(parseInline(source).map(spanSource).join('')).toBe(source)
     }
