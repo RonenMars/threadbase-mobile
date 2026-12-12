@@ -41,6 +41,7 @@
     "manualSectionHint": "افتح Terminal وشغّل:",
     "manualSectionPasteHint": "يطبع URL + رمزًا (أو رابط threadbase://) — الصق أدناه.",
     "manualToken": "الرمز",
+    "manualTokenPlaceholder": "الصق رمز API أو رابط threadbase://",
     "copy": "نسخ",
     "copied": "تم النسخ",
     "networkingGuide": "دليل الشبكة",

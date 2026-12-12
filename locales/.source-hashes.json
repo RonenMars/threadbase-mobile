@@ -388,6 +388,7 @@
   "onboarding.json:connect.manualSectionHint": "0cc0d83085d8",
   "onboarding.json:connect.manualSectionPasteHint": "267e05dbed02",
   "onboarding.json:connect.manualToken": "a1141eb96836",
+  "onboarding.json:connect.manualTokenPlaceholder": "8c7e7ac4e298",
   "onboarding.json:connect.copy": "f84e2e2dadd8",
   "onboarding.json:connect.copied": "3b3488380c9f",
   "onboarding.json:connect.networkingGuide": "10ce2e4ded3f",

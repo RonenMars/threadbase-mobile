@@ -65,6 +65,14 @@ describe('ConnectStep – manual mode', () => {
     expect(getByText(/tb-streamer pair/)).toBeTruthy()
   })
 
+  it('tells the token field it also takes the threadbase:// pair link', async () => {
+    const { getByText, getByPlaceholderText } = await render(
+      <ConnectStep onPaired={jest.fn()} onAdvance={jest.fn()} />
+    )
+    await fireEvent.press(getByText('Type / paste manually'))
+    expect(getByPlaceholderText('Paste your API token or threadbase:// link')).toBeTruthy()
+  })
+
   it('renders copied status text with a separate Phosphor check icon', async () => {
     jest.useFakeTimers()
     const { getByTestId, getByText, queryByTestId, queryByText } = await render(

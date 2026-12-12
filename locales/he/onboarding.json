@@ -41,6 +41,7 @@
     "manualSectionHint": "פתחו את הטרמינל והריצו:",
     "manualSectionPasteHint": "הפקודה מציגה כתובת וטוקן, או קישור threadbase:// מלא. הדביקו אותם למטה.",
     "manualToken": "טוקן",
+    "manualTokenPlaceholder": "הדביקו את מפתח ה-API או קישור threadbase://",
     "copy": "העתק",
     "copied": "הועתק",
     "networkingGuide": "מדריך רשת",
