@@ -1,5 +1,6 @@
 {
   "button": {
+    "ok": "OK",
     "cancel": "Cancel",
     "confirm": "Confirm",
     "save": "Save",

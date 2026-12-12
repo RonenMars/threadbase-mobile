@@ -111,6 +111,14 @@ Feature parity with iOS/Android has **not** been verified past onboarding.
 
 ### Fixed
 
+- **`Alert.alert` is an empty function in react-native-web**, so every alert, and
+  every action behind a confirmation button (terminating an external session, for
+  one), silently did nothing.
+
+  Fix: `components/alerts/WebAlertHost.web.tsx` replaces `Alert.alert` on web and
+  shows each alert, one at a time, in the app's own `CriticalDialog`. Call sites
+  keep using `Alert.alert`; native builds are unaffected.
+
 - **`expo-secure-store` has no web implementation** and threw at runtime on load
   (`TypeError: n.default.getValueWithKeyAsync is not a function`), breaking
   `loadPersistedServers` and anything else touching stored servers/session
