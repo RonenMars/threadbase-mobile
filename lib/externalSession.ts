@@ -38,20 +38,28 @@ export function isExternalLive(
 export function narrowConversationLiveness(raw: {
   ownership?: string
   processLiveness?: string
-}): Pick<Conversation, 'ownership' | 'processLiveness'> {
+  liveSessionStatus?: string
+}): Pick<Conversation, 'ownership' | 'processLiveness' | 'liveSessionStatus'> {
   return {
+    ...(raw.liveSessionStatus === 'running' || raw.liveSessionStatus === 'waiting_input'
+      ? { liveSessionStatus: raw.liveSessionStatus }
+      : {}),
     ...(raw.ownership === 'external' ? { ownership: 'external' as const } : {}),
     ...(raw.processLiveness === 'alive' ? { processLiveness: 'alive' as const } : {}),
   }
 }
 
 /**
- * Tier for a conversation row: `external` (the existing external-live styling)
- * while its CLI runs outside Threadbase, otherwise none so the row is untouched.
+ * Tier for a conversation row, matching the one a session row would get: a
+ * session Threadbase runs on it outranks a CLI running outside, and a row with
+ * neither is untouched. Compared by equality so a status from a newer streamer
+ * reads as none.
  */
 export function conversationTier(
-  c: Pick<Conversation, 'ownership' | 'processLiveness'>,
+  c: Pick<Conversation, 'ownership' | 'processLiveness' | 'liveSessionStatus'>,
 ): SessionTier | undefined {
+  if (c.liveSessionStatus === 'waiting_input') return 'needsYou'
+  if (c.liveSessionStatus === 'running') return 'working'
   return c.processLiveness === 'alive' ? 'external' : undefined
 }
 
