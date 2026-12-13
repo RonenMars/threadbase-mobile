@@ -35,6 +35,16 @@
         "e2ee-web-unsupported": "This browser cannot keep an encryption key for this device. Try an up-to-date browser, or use the Threadbase app for iOS or Android.",
         "e2ee-web-server-unsupported": "This streamer needs an update before a browser can connect to it with encryption. Update the streamer, or pair from the Threadbase app for iOS or Android."
       },
+      "web": {
+        "notPairLink": "That doesn't look like a pairing link. Run {{command}} and paste the whole link it prints.",
+        "damagedLink": "This pairing link is damaged. Run {{command}} again and paste the new link.",
+        "usedLink": "This link has expired or was already used. Run {{command}} again and paste the new link.",
+        "unreachable": "This browser couldn't reach your streamer. Usually one of these is the reason: it isn't running, {{setting}} doesn't list {{origin}}, or a tunnel is asking for a login first.",
+        "localAddress": "This link points to {{address}}, which a browser can't use. Set {{setting}} to your {{scheme}} address, restart the streamer, and run {{command}} again.",
+        "notHttps": "This page can only reach {{scheme}} addresses. Put a tunnel in front of your streamer, such as Cloudflare or Tailscale, and use the address it gives you.",
+        "identityUnproven": "This browser couldn't verify the streamer's identity. Paste the link again. If this keeps happening, run {{command}} for a new one.",
+        "pairingUnfinished": "The streamer didn't finish the encrypted pairing. Run {{command}} again and paste the new link."
+      },
       "alreadyAdded": "This address is already in your list. Delete that server first if you want to add it again."
     }
   },
@@ -46,6 +56,7 @@
     "machineFallback": "Unnamed machine",
     "encryptedLine": "Encrypted from this device to this computer.",
     "phoneColumnLabel": "On this phone",
+    "browserColumnLabel": "In this browser",
     "phoneColumnBody": "The code above",
     "computerColumnLabel": "On that computer",
     "computerColumnBody": "Run tb-streamer identity — it must print this same code.",

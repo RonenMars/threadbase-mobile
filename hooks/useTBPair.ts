@@ -1,8 +1,10 @@
 import { useCallback, useRef, useState } from 'react'
+import { Platform } from 'react-native'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
 import { NetworkError } from '@/services/api-client'
 import { authedFetch, AuthError } from '@/services/authed-fetch'
+import { CleartextBlockedError } from '@/services/cleartext-policy'
 import {
   classifyPairCredential,
   exchangeToken,
@@ -10,7 +12,11 @@ import {
   PairExchangeError,
   PairUriError,
 } from '@/services/pair-exchange'
-import { resolvePairFailureMessage } from '@/services/pair-failure-message'
+import {
+  resolveNotHttpsMessage,
+  resolvePairFailureMessage,
+  resolveUnreachableMessage,
+} from '@/services/pair-failure-message'
 import { defaultPairDeviceName } from '@/services/pair-device-name'
 import type { DeviceCapability } from '@/types/devices'
 
@@ -127,9 +133,17 @@ async function resolveCredentials(
 
 function messageForPairFailure(
   err: Error,
+  token: string,
   tPair: TFunction<'pair'>,
   tCommon: TFunction<'common'>,
 ): string {
+  const refusedHttp =
+    err instanceof CleartextBlockedError ||
+    (err instanceof PairExchangeError && err.kind === 'cleartext')
+  // A link names its own address; here the person typed the address themselves.
+  if (Platform.OS === 'web' && refusedHttp && classifyPairCredential(token) !== 'pair-uri') {
+    return resolveNotHttpsMessage(tPair)
+  }
   if (err instanceof PairUriError || err instanceof PairExchangeError) {
     return resolvePairFailureMessage(err, tPair)
   }
@@ -137,7 +151,7 @@ function messageForPairFailure(
     return tCommon('error.authKeyRejectedOnConnect')
   }
   if (err instanceof NetworkError || err instanceof TypeError) {
-    return tPair('scanner.errors.exchange.network')
+    return resolveUnreachableMessage(tPair)
   }
   return tPair('scanner.errors.generic')
 }
@@ -243,6 +257,7 @@ export function useTBPair() {
         } catch (err) {
           fail(messageForPairFailure(
             err instanceof Error ? err : new Error('handshake failed'),
+            token,
             tPair,
             tCommon,
           ))

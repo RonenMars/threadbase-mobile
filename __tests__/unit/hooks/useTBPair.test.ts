@@ -1,6 +1,8 @@
+import { Platform } from 'react-native'
 import { renderHook, act } from '@testing-library/react-native'
 import { useTBPair } from '@/hooks/useTBPair'
 import * as pairExchange from '@/services/pair-exchange'
+import enCommon from '@/locales/en/common.json'
 
 jest.mock('@/services/pair-exchange', () => {
   const actual = jest.requireActual<typeof import('@/services/pair-exchange')>(
@@ -317,5 +319,76 @@ describe('useTBPair — the pasted URI server key', () => {
     expect(exchangeToken).not.toHaveBeenCalled()
     expect(onSuccess).not.toHaveBeenCalled()
     expect(result.current.phase).toBe('err')
+  })
+})
+
+describe('useTBPair — connection problems in a browser', () => {
+  const prevDev = globalWithDev.__DEV__
+  const location = Object.getOwnPropertyDescriptor(window, 'location')
+  const PAIR_LINK = 'threadbase://pair?url=http%3A%2F%2F192.168.1.5%3A8766&token=pt_x'
+  let platform: jest.ReplaceProperty<typeof Platform.OS>
+
+  beforeEach(() => {
+    globalWithDev.__DEV__ = false
+    exchangeToken.mockReset()
+    global.fetch = jest.fn()
+    platform = jest.replaceProperty(Platform, 'OS', 'web')
+    Object.defineProperty(window, 'location', { value: { protocol: 'https:' }, configurable: true })
+  })
+
+  afterEach(() => {
+    globalWithDev.__DEV__ = prevDev
+    platform.restore()
+    if (location) Object.defineProperty(window, 'location', location)
+    else Reflect.deleteProperty(window, 'location')
+  })
+
+  async function errorFor(url: string, token: string) {
+    const { result } = await renderHook(() => useTBPair())
+    await act(async () => {
+      result.current.pair({ url, token })
+    })
+    expect(result.current.phase).toBe('err')
+    return result.current.error
+  }
+
+  it('says a typed address could not be reached', async () => {
+    global.fetch = jest.fn().mockRejectedValue(new TypeError('Failed to fetch'))
+    expect(await errorFor('https://example.test', 'tb_key')).toMatch(
+      /^This browser couldn't reach your streamer\./,
+    )
+  })
+
+  it('says a typed http address must be https, for a key and for a token', async () => {
+    expect(await errorFor('http://192.168.1.5:8766', 'tb_key')).toMatch(/^This page can only reach/)
+
+    exchangeToken.mockRejectedValue(
+      new pairExchange.PairExchangeError('cleartext', 'refused', '192.168.1.5'),
+    )
+    expect(await errorFor('http://192.168.1.5:8766', 'pt_x')).toMatch(/^This page can only reach/)
+  })
+
+  it('names the local address a pasted link points to', async () => {
+    exchangeToken.mockRejectedValue(
+      new pairExchange.PairExchangeError('cleartext', 'refused', '192.168.1.5'),
+    )
+    expect(await errorFor('', PAIR_LINK)).toMatch(/^This link points to \u2066192\.168\.1\.5\u2069/)
+  })
+
+  it('keeps the rejected-key sentence', async () => {
+    global.fetch = jest.fn().mockResolvedValue({ ok: false, status: 401 })
+    expect(await errorFor('https://example.test', 'tb_wrong')).toBe(
+      enCommon.error.authKeyRejectedOnConnect,
+    )
+  })
+
+  it('keeps the app sentences outside the web', async () => {
+    platform.restore()
+    platform = jest.replaceProperty(Platform, 'OS', 'ios')
+    expect(await errorFor('http://example.test', 'tb_key')).toBe('Pairing failed.')
+    global.fetch = jest.fn().mockRejectedValue(new TypeError('Network request failed'))
+    expect(await errorFor('https://example.test', 'tb_key')).toBe(
+      'Could not reach that server. Check that the streamer is running and your phone is on the same network.',
+    )
   })
 })

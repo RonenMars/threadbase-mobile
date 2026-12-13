@@ -1,5 +1,5 @@
 import React, { useState } from 'react'
-import { StyleSheet, Text, TouchableOpacity, View } from 'react-native'
+import { Platform, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
 import { CaretDown, CaretUp } from 'phosphor-react-native'
 import { useTranslation } from 'react-i18next'
 import { type Theme, font, radius, spacing } from '@/constants/theme'
@@ -32,6 +32,8 @@ export function IdentityFingerprintBlock({ fingerprint, variant }: Props) {
   const showHowTo = variant === 'deep-link' || variant === 'settings'
   const step3 = variant === 'settings' ? t('confirm.howToCheckStep3Settings') : t('confirm.howToCheckStep3Pair')
   const isolatedFingerprint = isolateLtr(fingerprint)
+  const thisSideLabel =
+    Platform.OS === 'web' ? t('confirm.browserColumnLabel') : t('confirm.phoneColumnLabel')
   const howToLabel = t('confirm.howToCheck')
 
   return (
@@ -44,7 +46,7 @@ export function IdentityFingerprintBlock({ fingerprint, variant }: Props) {
       {showColumns ? (
         <View style={styles.columns} testID="identity-compare-columns">
           <View style={styles.column}>
-            <Text style={styles.columnLabel}>{t('confirm.phoneColumnLabel')}</Text>
+            <Text style={styles.columnLabel}>{thisSideLabel}</Text>
             <Text style={styles.columnBody}>{t('confirm.phoneColumnBody')}</Text>
           </View>
           <View style={styles.column} testID="identity-computer-column">
