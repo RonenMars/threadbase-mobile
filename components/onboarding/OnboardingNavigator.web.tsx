@@ -69,7 +69,7 @@ function refusedLinkAddress(credential: string): PairExchangeError | null {
  * terminal or a YAML file without invisible characters.
  */
 function withCommands(text: string): React.ReactNode {
-  return text.split(/⁦([^⁩]*)⁩/).map((part, i) =>
+  return text.split(/\u2066([^\u2069]*)\u2069/).map((part, i) =>
     i % 2 === 0 ? (
       part
     ) : (
@@ -251,7 +251,7 @@ function ConnectForm({ onBack, onSaved }: { onBack: () => void; onSaved: () => v
   const { t } = useTranslation('onboarding')
   const { t: tPair } = useTranslation('pair')
   const textDirection = useTextDirectionStyle()
-  const { width } = useWindowDimensions()
+  const twoColumns = useWindowDimensions().width >= TWO_COLUMN_MIN_WIDTH
   const addServer = useServersStore((s) => s.addServer)
   const browserWrapsKey = useWrappedKeyWarning()
   const { phase, error, pair, reset } = useTBPair()
@@ -345,8 +345,8 @@ function ConnectForm({ onBack, onSaved }: { onBack: () => void; onSaved: () => v
 
   return (
     <>
-      <View style={[styles.columns, width >= TWO_COLUMN_MIN_WIDTH && styles.columnsWide]}>
-        <View style={[styles.column, width >= TWO_COLUMN_MIN_WIDTH && styles.columnWide]}>
+      <View style={[styles.columns, twoColumns && styles.columnsWide]}>
+        <View style={[styles.column, twoColumns && styles.columnWide]}>
           <Text style={[styles.body, textDirection]}>{t('web.connect.intro')}</Text>
           <Requirement
             lead={t('web.connect.addressLead', { scheme: isolateLtr('https://') })}
@@ -369,7 +369,7 @@ function ConnectForm({ onBack, onSaved }: { onBack: () => void; onSaved: () => v
           </Text>
         </View>
 
-        <View style={[styles.column, width >= TWO_COLUMN_MIN_WIDTH && styles.columnWide]}>
+        <View style={[styles.column, twoColumns && styles.columnWide]}>
           {manual ? (
             <ServerFormFields
               protocol={protocol}
