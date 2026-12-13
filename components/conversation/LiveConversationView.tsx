@@ -379,6 +379,7 @@ export function LiveConversationView({
     handleAnswerForm,
     answerFormVerdict,
     answerNeedsTerminal,
+    handleAnswerPromptRow,
     answerErrorMessage,
     answerNoticeMessage,
   } = useQuestionAnswer({
@@ -695,6 +696,7 @@ export function LiveConversationView({
             onAnswerPrompt={handleAnswerPrompt}
             onAnswerForm={handleAnswerForm}
             formVerdict={answerFormVerdict}
+            onAnswerPromptRow={handleAnswerPromptRow}
             answerPhase={answerPhase}
             answerBusy={answerBusy}
             onCancelQuestion={cancelQuestion}
