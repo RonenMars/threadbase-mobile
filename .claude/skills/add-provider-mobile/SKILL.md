@@ -23,7 +23,7 @@ Scanner, streamer, and mobile each declare `ProviderName`. They are not linked. 
 
 Mobile-only against an old streamer fail-opens the chip and then 501s on start. **Merge the streamer PR first** unless this is a badge-only name that history already returns.
 
-Work on a **sibling worktree** from `origin/main` (`git worktree add ../tb-mobile-worktrees/<slug> -b feat/<slug> origin/main`). Never nest under the repo root. After `worktree add`, `move_agent_to_root`. No `node_modules` in a fresh worktree: symlink from the main checkout when lockfiles match, else `npm ci`.
+Work on a worktree outside the repo root, cut from `origin/main` on `feat/<slug>`. After `worktree add`, `move_agent_to_root`, then run the `worktree-bootstrap` skill before anything else: a fresh worktree has no `node_modules`, and a symlinked one makes `tsc` and Metro report success on the wrong tree.
 
 ## 0. Vendor intake
 

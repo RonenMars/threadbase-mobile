@@ -10,8 +10,8 @@ A directory without a `SKILL.md` is not a skill, which is what makes `_shared/` 
 the ship skills include (`pre-ship-checks.md`), and discovery walks straight past it. This `README.md` is
 skipped for the same reason.
 
-Where `CLAUDE.md` mentions a skill, it is giving repo context at the place that context is needed, not
-registering anything. Do not add a skill to `CLAUDE.md` just to make it visible; it already is.
+Where `AGENTS.md` mentions a skill, it is giving repo context at the place that context is needed, not
+registering anything. Do not add a skill to `AGENTS.md` just to make it visible; it already is.
 
 ## What is here
 
@@ -24,11 +24,14 @@ registering anything. Do not add a skill to `CLAUDE.md` just to make it visible;
 | [`add-provider-mobile`](add-provider-mobile/SKILL.md) | Adding a new agent CLI start chip (health, badges, filters): this repo's file-level steps. The cross-repo workflow is the shared `threadbase-skills:add-provider` |
 | [`integration-by-batches-mobile`](integration-by-batches-mobile/SKILL.md) | Landing open PRs in QA-gated batches: this repo's QA tag, shard and landing specifics. The method is the shared `threadbase-skills:integration-by-batches` |
 | [`threadwave-mobile`](threadwave-mobile/SKILL.md) | The ThreadWave name for `integration-by-batches-mobile`; runs only when typed |
+| [`native-deps`](native-deps/SKILL.md) | After any change to `package.json` or `package-lock.json`: pods, the lockfile noise reset and the native-deps check |
+| [`i18n-key`](i18n-key/SKILL.md) | Adding, renaming or removing a translation key across the four locales |
+| [`worktree-bootstrap`](worktree-bootstrap/SKILL.md) | Making a fresh worktree usable: a real `node_modules`, env files, generated types |
 | `_shared` | Not a skill — shared fragments the ship skills include |
 
-The three release skills overlap deliberately and their descriptions carry the routing rules, because
-picking the wrong one ships through the wrong pipeline. `expo-local-ship` is the default; the other two
-require the user to name them.
+The three release skills overlap deliberately, because picking the wrong one ships through the wrong
+pipeline. `expo-local-ship` is the default; the other two set `disable-model-invocation: true`, so they
+run only when the user types their name.
 
 ## Adding one
 
@@ -51,7 +54,8 @@ Two things decide whether a skill is any use:
 
 - **The `description` is the trigger.** It is the only part read when deciding whether to invoke, so it
   must carry both what the skill does *and* the words a user would actually say. Where two skills could
-  both match, say which wins — that is exactly what the `ship-*` descriptions do.
+  both match, say which wins. A skill with side effects that must never fire on its own takes
+  `disable-model-invocation: true` instead of a warning in its description.
 - **The body is executed, not read for inspiration.** Write imperative steps with the real commands. Put
   the traps inline at the step where they bite, not in a section at the end.
 
@@ -68,7 +72,7 @@ Conventions in this repo:
   real run — the failure is a wasted matrix, not a missed one.)
 - A skill that claims CI is green must name the checks that gate `main` — Lint, Type check, Unit tests,
   Integration tests, i18n. `test:unit` alone is a false green, and Maestro E2E never runs on a PR.
-- Cite repo docs by relative path rather than restating them — `CLAUDE.md` and `docs/` stay canonical.
+- Cite repo docs by relative path rather than restating them — `AGENTS.md` and `docs/` stay canonical.
 - Skills carrying their own templates keep them in `docs/`, not inside the skill directory, so humans can
   find them without knowing a skill exists.
 

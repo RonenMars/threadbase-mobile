@@ -43,7 +43,7 @@ That's the whole flow. No simulator, no UI clicks. The script:
 
 1. **Preflight** — runs every prerequisite check, fails loud if anything is off.
 2. **Install deps** — npm / yarn / pnpm / bun, auto-detected from lockfile.
-3. **Prebuild** — runs `npx expo prebuild` only if `ios/` is missing.
+3. **Prebuild** — runs `npx expo prebuild --platform ios` only if `ios/` is missing. `ios/` is committed, so this step is normally skipped.
 4. **Bootstrap signing** — skipped automatically if `.env.signing` and the `.p8` key are already on disk. On a fresh machine, reads ASC API key + Team ID from environment variables, renders `ExportOptions.plist`, writes `.env.signing`. It reads env vars only and never reaches 1Password itself, so in a fresh clone or worktree run `./scripts/bootstrap-local-signing-op.sh` first (after `eval "$(op signin)"`) or this step fails with `ASC_KEY_ID must be set`. `ship-android.sh` does call that wrapper for you; `ship-ios.sh` does not.
 5. **Git sync check** — `git fetch origin` then refuses to ship if local `main` is behind `origin/main` (someone else may have pushed an `app.json` bump from another machine that you haven't pulled). Also refuses if `app.json` has uncommitted edits.
 6. **Build-number reconciliation** — queries the App Store Connect API for the highest `buildNumber` already in TestFlight for this `bundleIdentifier`, compares against `app.json`. If local ≤ remote, auto-bumps `app.json` to `remote + 1`. A drift ≥ 2 prints a louder warning (likely sign of a multi-machine skip).
@@ -53,10 +53,8 @@ That's the whole flow. No simulator, no UI clicks. The script:
 
 ## Architecture
 
-The skill is a thin spec; the canonical implementation is the `scripts/`
-folder. When invoked in a project, copy `~/.claude/skills/expo-local-build/scripts/`
-into the project's `scripts/` folder, then customize any project-specific
-defaults if needed.
+The skill is a thin spec; the canonical implementation is the repo's
+`scripts/` folder.
 
 | Script | Role |
 |--------|------|
@@ -90,27 +88,9 @@ Set these variables in the environment before running the ship pipeline:
 | `ASC_TEAM_ID` | Apple Developer Team ID (10 chars) — `xcodebuild -showBuildSettings ... \| awk '/DEVELOPMENT_TEAM/ {print $3}'` |
 | `ASC_AUTH_KEY_B64` | base64 of the `.p8`: `base64 -i AuthKey_<KEYID>.p8 \| pbcopy` |
 
-### Project side
-
-Copy these into your project (one-time per repo):
-
-```bash
-cp -R ~/.claude/skills/expo-local-build/scripts ./scripts
-```
-
-Add to `.gitignore`:
-
-```
-build/
-.env.signing
-*.p8
-```
-
-Commit `scripts/`.
-
 ## The ship pipeline
 
-Each script is independent and idempotent — `ship.sh` just chains them. You
+Each script is independent and idempotent — `ship-ios.sh` just chains them. You
 can run any step alone:
 
 ```bash
@@ -136,7 +116,7 @@ jq ".expo.ios.buildNumber = \"$NEW_BUILD\"" app.json > app.json.tmp \
 ## Local dev iteration
 
 Separate from the ship pipeline. Use these for development on a simulator
-or device — they are **not** invoked by `ship.sh`.
+or device — they are **not** invoked by `ship-ios.sh`.
 
 ```bash
 # iOS — defaults to first available simulator
@@ -175,13 +155,13 @@ adb emu kill                        # Android
 These bit us in real ships — call them out before they cost an hour.
 
 - **dSYM warnings for `React.framework`, `hermes.framework`, `ReactNativeDependencies.framework`** during upload are **non-blocking**. Apple accepts the build; only crashes *inside* those RN-internal frameworks won't symbolicate. Your app's own dSYM is fine.
-- **`prebuild --clean` wipes `ios/`** — never put generated files (e.g. rendered `ExportOptions.plist`) inside `ios/`. Put them in `build/` so they survive a clean prebuild.
+- **`expo prebuild` without `--no-clean` wipes `ios/` and `android/`** — never put generated files (e.g. rendered `ExportOptions.plist`) inside `ios/`. Put them in `build/` so they survive a clean prebuild.
 - **`EXPO_PUBLIC_*` env vars are baked at bundle time**, not at runtime. Changing them requires a rebuild.
 - **Paths with spaces break `xcodebuild`** — keep the project under a space-free path on disk.
 - **`expo build` is deprecated** (replaced by EAS Build, which this skill doesn't use). Don't suggest it.
 - **Apple Development vs Distribution signing** — the local archive can be Apple-Development-signed and still upload fine: `xcodebuild -exportArchive` with `signingStyle=automatic` + API-key auth re-signs for Distribution at export time.
 - **Build number must monotonically increase** per `bundleIdentifier` per `version`. Bump it before re-uploading.
-- **Node version must match Expo SDK's engine field.** Expo SDK 54 requires Node `^20.19.0 || ^22.13.0 || >=24` — Node 22.12.x silently breaks Metro's *absolute path* resolution at bundle time (you'll see `Unable to resolve module /abs/path/...` for files that exist on disk). `npm install` only warns (`EBADENGINE`); the failure happens later during archive. Use `nvm use` with a compatible version before shipping.
+- **Node version must match Expo SDK's engine field.** Expo SDK 58 requires Node `^22.13.0 || ^24.3.0 || ^26.0.0 || >=27.0.0` (`.nvmrc` pins 24.15.0) — Node 22.12.x silently breaks Metro's *absolute path* resolution at bundle time (you'll see `Unable to resolve module /abs/path/...` for files that exist on disk). `npm install` only warns (`EBADENGINE`); the failure happens later during archive. Use `nvm use` with a compatible version before shipping.
 - **`bundle exec pod install` is required after any `node_modules` refresh.** If you ever delete or reinstall `node_modules`, `cd ios && bundle exec pod install` before archiving — otherwise `ReactCodegen` will fail with *"Build input file cannot be found"* errors for `*-generated.cpp` / `*JSI-generated.cpp` files. Pod install regenerates the autolinking codegen Run Script Phase that produces those inputs.
 - **Watchman state corruption** can produce non-deterministic Metro errors where each run fails on a *different* `node_modules` file with *"this file does not exist"* even though the file is on disk. Reset it: `watchman watch-del-all && watchman shutdown-server`, then purge `$TMPDIR/metro-*` and `$TMPDIR/haste-*` before retrying.
 - **JWT for App Store Connect API must be ES256 with raw r||s signature (IEEE P1363, 64 bytes), not DER.** `openssl dgst -sha256 -binary -sign` emits DER and Apple's API will reject the JWT with `401 NOT_AUTHORIZED`. Use Node's `crypto.createSign(...).sign({key, dsaEncoding: "ieee-p1363"})` instead — `asc-jwt.sh` now does this.
@@ -200,25 +180,9 @@ Refuse or warn against:
 
 ## CI variant
 
-For unattended (GitHub Actions, etc.), provide the same signing variables from
-repository secrets:
-
-```yaml
-# .github/workflows/ship-testflight.yml
-jobs:
-  ship:
-    runs-on: macos-14
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with: { node-version: '20', cache: 'npm' }
-      - run: ./scripts/ship-ios.sh
-        env:
-          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
-          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
-          ASC_TEAM_ID: ${{ secrets.ASC_TEAM_ID }}
-          ASC_AUTH_KEY_B64: ${{ secrets.ASC_AUTH_KEY_B64 }}
-```
+`.github/workflows/deploy-ios.yml` ("Deploy iOS") runs the same
+`ship-ios.sh` unattended, with the signing variables from repository secrets.
+Read the workflow file for its inputs.
 
 ## Troubleshooting
 
@@ -231,7 +195,7 @@ jobs:
 | `CocoaPods out of sync` warning | Lockfile drift | `cd ios && bundle exec pod install --repo-update` |
 | Gradle: `Unsupported Java version` | Wrong JDK | `export JAVA_HOME=$(/usr/libexec/java_home -v 17)` |
 | `Metro port 8081 in use` | Stale bundler | `lsof -ti :8081 \| xargs kill` |
-| `Unable to resolve module /abs/path/...` for files that exist on disk | Node version older than Expo SDK requires (e.g. Node 22.12.x with SDK 54) | Check `package.json`'s `engines` warning at install time; `nvm use` a compatible version (Expo SDK 54 → `>=22.13` or `>=24`) |
+| `Unable to resolve module /abs/path/...` for files that exist on disk | Node version older than Expo SDK requires (e.g. Node 22.12.x with SDK 58) | Check `package.json`'s `engines` warning at install time; `nvm use` picks the `.nvmrc` version (Expo SDK 58 → `^22.13`, `^24.3` or `>=26`) |
 | `error: Build input file cannot be found: '...rnscreensJSI-generated.cpp'` (or similar `*-generated.{cpp,mm}`) | Pods out of sync with `node_modules` after a refresh | `cd ios && bundle exec pod install` then re-archive |
 | Metro fails on a *different* `node_modules` file each run, all "exist but unresolved" | Watchman / Metro haste-map state corruption | `watchman watch-del-all && watchman shutdown-server`, then `rm -rf $TMPDIR/metro-* $TMPDIR/haste-* node_modules/.cache .expo` |
 | ASC API returns `401 NOT_AUTHORIZED` despite valid `.p8` | JWT signature is DER (`openssl dgst -sign`) instead of raw r||s (IEEE P1363) | Ensure `asc-jwt.sh` signs with Node's `crypto.createSign(...).sign({key, dsaEncoding: "ieee-p1363"})` — Apple rejects DER ES256 |
@@ -245,6 +209,6 @@ jobs:
 - **Apple auth is API key (`.p8`) only.** No Apple ID prompts. Always pass `-allowProvisioningUpdates` + `-authenticationKey*` flags to `xcodebuild`.
 - **Secrets are provided via environment variables**, materialized at bootstrap. The scripts use `umask 077` + `chmod 600` for the `.p8`. Never inline secrets in markdown, scripts, or commits.
 - **Detect the package manager from the lockfile.** Don't assume npm.
-- **`prebuild` only when `ios/` is missing**, unless the user requested a clean regen. Warn if `ios/` has uncommitted changes before `--clean`.
+- **`prebuild` only when `ios/` is missing, and with `--no-clean`**: the default recreates the committed native folders. A clean regen runs only when the user asks for one; warn first if `ios/` or `android/` has uncommitted changes.
 - **The script files are canonical.** This document is a spec; `scripts/*` is the implementation. Don't paraphrase script contents inline — link instead.
-- **Pre-ship checks are mandatory** — see [`../_shared/pre-ship-checks.md`](../_shared/pre-ship-checks.md) for the canonical rules (branch sanity, no uncommitted `app.json`, local `main` synced with `origin/main`, build-number reconciled against TestFlight). `ship.sh` runs `scripts/git-sync-check.sh` (step 5) and `scripts/check-build-number.sh` (step 6) before any archive/upload. The same checks apply to `/ship-expo-cloud`.
+- **Pre-ship checks are mandatory** — see [`../_shared/pre-ship-checks.md`](../_shared/pre-ship-checks.md) for the canonical rules (branch sanity, no uncommitted `app.json`, local `main` synced with `origin/main`, build-number reconciled against TestFlight). `ship-ios.sh` runs `scripts/git-sync-check.sh` (step 5) and `scripts/check-build-number.sh` (step 6) before any archive/upload. The same checks apply to `/ship-expo-cloud`.
