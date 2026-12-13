@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { AppState } from 'react-native'
 import { wsManager } from '@/services/ws-client'
+import { useServersStore } from '@/stores/servers'
 import { mapAskQuestionToBlock } from '@/utils/mapAskQuestionToBlock'
 import { mapPermissionToBlock } from '@/utils/mapPermissionToBlock'
 import { mapPromptToBlock } from '@/utils/mapPromptToBlock'
@@ -79,7 +80,7 @@ type CardState =
   | { prompt: QuestionBlock; key: string; phase: 'active' }
   | { prompt: QuestionBlock; key: string; phase: 'pending'; pendingSince: number }
 
-export function useActiveQuestionReducer(sessionId: string, ignorePromptContract = false) {
+export function useActiveQuestionReducer(sessionId: string, ignorePromptContract = false, multiQuestion = false) {
   const [card, setCard] = useState<CardState | null>(null)
   // Mirrors `card` so the transitions below can read what is on screen *now*
   // rather than what was on screen when their caller's closure was built. An
@@ -243,8 +244,8 @@ export function useActiveQuestionReducer(sessionId: string, ignorePromptContract
       commit(null)
       return
     }
-    accept(focused.promptId, mapPromptToBlock(focused))
-  }, [accept, commit])
+    accept(focused.promptId, mapPromptToBlock(focused, multiQuestion))
+  }, [accept, commit, multiQuestion])
 
   // A permission gate has the PTY focus whenever it coexists with a question.
   // Within either type, the latest normalized event wins.
@@ -327,8 +328,9 @@ export function useActiveQuestionReducer(sessionId: string, ignorePromptContract
  * and honouring it would mute the legacy permission frame that is the gate.
  */
 export function useActiveQuestion(serverId: string, sessionId: string, ignorePromptContract = false) {
+  const multiQuestion = useServersStore((s) => s.servers[serverId]?.serverInfo?.promptContract?.multiQuestion === true)
   const { question, questionKey, phase, onMessage, clear, reset, resetAndUnsuppress, markPending, expireIfStale } =
-    useActiveQuestionReducer(sessionId, ignorePromptContract)
+    useActiveQuestionReducer(sessionId, ignorePromptContract, multiQuestion)
 
   useEffect(() => {
     if (!serverId || !sessionId) return

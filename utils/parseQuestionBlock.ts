@@ -36,6 +36,12 @@ export interface QuestionBlock {
    * are ever synthesized for it.
    */
   unsupportedShape?: 'form' | 'multi' | 'text' | 'unknown'
+  /**
+   * Prompt-contract only: a form the server advertised it can drive
+   * (`promptContract.multiQuestion`). It carries options and no
+   * `unsupportedShape`, and is answered in one request from a carousel.
+   */
+  form?: boolean
   questions: QuestionItem[]
   /** PTY-scrape and permission gates only: index of the cursor row among options of questions[0] */
   selectedIndex?: number

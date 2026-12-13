@@ -14,13 +14,25 @@ export function unsupportedPromptShape(prompt: Prompt): QuestionBlock['unsupport
   return 'unknown'
 }
 
-export function mapPromptToBlock(prompt: Prompt): QuestionBlock {
-  const unsupportedShape = unsupportedPromptShape(prompt)
+// A form the server can drive: every question is single or multi select, no
+// option carries a preview, and it is not the one-question single-select the
+// existing card already answers. Anything else stays read-only.
+function isAnswerableForm(prompt: Prompt): boolean {
+  if (prompt.questions.length === 1 && prompt.questions[0].inputMode === 'single') return false
+  return prompt.questions.every(
+    (q) => (q.inputMode === 'single' || q.inputMode === 'multi') && q.options.every((o) => !o.preview),
+  )
+}
+
+export function mapPromptToBlock(prompt: Prompt, multiQuestion = false): QuestionBlock {
+  const form = multiQuestion && isAnswerableForm(prompt)
+  const unsupportedShape = form ? undefined : unsupportedPromptShape(prompt)
   return {
     source: 'prompt',
     promptId: prompt.promptId,
     promptRevision: prompt.revision,
     ...(unsupportedShape ? { unsupportedShape } : {}),
+    ...(form ? { form } : {}),
     questions: prompt.questions.map((q, index) => ({
       question: q.text,
       ...(q.header ? { header: q.header } : {}),

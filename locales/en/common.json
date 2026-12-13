@@ -106,7 +106,16 @@
     "typeSomething": "Type something.",
     "chatAboutThis": "Chat about this",
     "otherPlaceholder": "Type your answer",
-    "send": "Send"
+    "send": "Send",
+    "formNext": "Next",
+    "formReview": "Review your answers",
+    "formNotAnswered": "Not answered",
+    "formDotAnswered": "Question {{number}}, answered",
+    "formDotUnanswered": "Question {{number}}, not answered",
+    "formEditAnswer": "Change answer to {{question}}",
+    "formRetry": "Try again",
+    "formNotReady": "The terminal wasn't ready for this form, so nothing was sent. Try again.",
+    "formPartlyAnswered": "This form is partly answered. Finish it in the terminal."
   },
   "errorBanner": {
     "titleSessions": "Sessions didn't load.",
