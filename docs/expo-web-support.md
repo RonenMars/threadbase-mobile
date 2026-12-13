@@ -241,7 +241,7 @@ Verified 2026-12-13 against a throwaway streamer (1.168.1), with the page and th
 - A used link, a link with a local `http://` address (refused before any request is sent) and a page missing from `browser_cors` each show their own message.
 
 In Safari the controls were triggered by page script, so typing, pasting and clicking by hand were not exercised there.
-Removing a server from Settings does nothing on web until `Alert.alert` has a web dialog ([#1759](https://github.com/RonenMars/threadbase-mobile/pull/1759)); with that branch merged in, removing the only server returns to the first screen in Chrome and Firefox.
+Removing the only server from Settings returns to the first screen, checked in Chrome and Firefox.
 
 A browser is a stricter client than the native app, and each of these fails with a generic error rather than a useful one:
 
