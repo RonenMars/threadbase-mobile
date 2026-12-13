@@ -88,14 +88,16 @@ export function ThinkingBubble({ lines, mirroredLines = [], fadingOut = false, o
     return () => onScrapedCardChange?.(false)
   }, [scrapedCardShown, onScrapedCardChange])
 
-  // The card opens full screen; minimizing drops it back into the transcript
-  // until the next prompt arrives. Keyed on content, not identity: a PTY repaint
-  // is a new block carrying the same prompt and must not re-open it.
+  // The card sits in the transcript; full screen is opt-in, for this prompt only.
+  // Keyed on content, not identity: a PTY repaint is a new block carrying the
+  // same prompt and must not collapse it.
   const shownBlock = activeQuestion ?? questionBlock
   const promptKey = shownBlock
     ? shownBlock.questions.map(q => `${q.question} ${q.options.map(o => o.label).join(' ')}`).join(' ')
     : ''
-  const [minimizedKey, setMinimizedKey] = useState<string | null>(null)
+  const [expandedKey, setExpandedKey] = useState<string | null>(null)
+  // Permission gates repeat word for word: forget the choice once this one leaves.
+  if (expandedKey !== null && expandedKey !== promptKey) setExpandedKey(null)
 
   const handleOptionSelect = useCallback((_questionIndex: number, optionIndex: number) => {
     if (!onSendKeys || !questionBlock) return
@@ -177,7 +179,7 @@ export function ThinkingBubble({ lines, mirroredLines = [], fadingOut = false, o
   // takes precedence over the PTY-scraped block.
   const ghost = Boolean(activeQuestion) && answerPhase === 'pending'
   // A ghost blocks nothing, so it never takes over the screen.
-  const fullScreen = hasCard && !ghost && minimizedKey !== promptKey
+  const fullScreen = hasCard && !ghost && expandedKey === promptKey
 
   // iOS presents a Modal as a view controller, and a present issued while the
   // previous dismiss is still animating left the whole app on a black window
@@ -229,7 +231,7 @@ export function ThinkingBubble({ lines, mirroredLines = [], fadingOut = false, o
       visible={modalVisible}
       animationType="slide"
       presentationStyle="fullScreen"
-      onRequestClose={() => setMinimizedKey(promptKey)}
+      onRequestClose={() => setExpandedKey(null)}
       onDismiss={() => setDismissing(false)}
     >
       {/* A Modal is its own native window: without a provider the insets read 0 and the header sits under the status bar. */}
@@ -239,7 +241,7 @@ export function ThinkingBubble({ lines, mirroredLines = [], fadingOut = false, o
           <Question size={18} color={theme.text.accent} weight="bold" />
           <Text style={styles.fullScreenTitle}>{tc('question.waiting')}</Text>
           <TouchableOpacity
-            onPress={() => setMinimizedKey(promptKey)}
+            onPress={() => setExpandedKey(null)}
             style={styles.headerButton}
             accessibilityRole="button"
             accessibilityLabel={tc('question.minimize')}
@@ -266,7 +268,7 @@ export function ThinkingBubble({ lines, mirroredLines = [], fadingOut = false, o
           <>
             {!ghost ? (
               <TouchableOpacity
-                onPress={() => setMinimizedKey(null)}
+                onPress={() => setExpandedKey(promptKey)}
                 style={styles.expandRow}
                 accessibilityRole="button"
                 accessibilityLabel={tc('question.openFullScreen')}
