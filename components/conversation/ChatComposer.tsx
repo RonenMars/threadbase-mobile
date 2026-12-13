@@ -72,6 +72,11 @@ export interface ChatComposerProps {
    * lockout surface if anything about the card goes wrong.
    */
   sendDisabled?: boolean
+  /**
+   * A send is awaiting the server. The input and send button lock until it
+   * settles, so text typed meanwhile is not wiped by the post-send reset.
+   */
+  sending?: boolean
   voice: { listening: boolean; start: () => Promise<void>; stop: () => void }
   micGranted: boolean
   onToggleMic: () => void
@@ -145,7 +150,8 @@ export function ChatComposer({
   sendErrorAction = null,
   sendNotice = null,
   disabled,
-  sendDisabled = false,
+  sendDisabled: sendDisabledProp = false,
+  sending = false,
   voice,
   micGranted,
   onToggleMic,
@@ -218,6 +224,17 @@ export function ChatComposer({
     if (!expanded && Platform.OS === 'android') minimizeIfPending()
   }, [expanded, minimizeIfPending])
 
+  const sendDisabled = sendDisabledProp || sending
+
+  // A non-editable input drops first responder, but sending leaves focus as it was
+  // (D1): note who had it when the tap landed and hand it back once the send settles.
+  const refocusAfterSendRef = useRef(false)
+  useEffect(() => {
+    if (sending || !refocusAfterSendRef.current) return
+    refocusAfterSendRef.current = false
+    inputRef.current?.focus()
+  }, [sending])
+
   const hasContent = value.trim().length > 0 || attachments.length > 0
 
   // Both send buttons funnel through here — the inline one and the one in the
@@ -226,6 +243,7 @@ export function ChatComposer({
   // user keeps composing (keyboard decision D1, docs/audits/composer-keyboard/).
   const handleSend = () => {
     if (disabled || sendDisabled || !hasContent) return
+    refocusAfterSendRef.current = Boolean(inputRef.current?.isFocused() || expandedInputRef.current?.isFocused())
     onSend()
   }
 
@@ -526,7 +544,7 @@ export function ChatComposer({
             <TextInput
               ref={inputRef}
               testID="chat-message-input"
-              style={[styles.input, (disabled || value.length === 0) && styles.inputEmpty, grownHeight !== undefined && { height: grownHeight }, inputDirection, disabled && styles.disabled]}
+              style={[styles.input, (disabled || value.length === 0) && styles.inputEmpty, grownHeight !== undefined && { height: grownHeight }, inputDirection, (disabled || sending) && styles.disabled]}
               onContentSizeChange={(e) => setContentHeight(e.nativeEvent.contentSize.height)}
               value={inputValue}
               onChangeText={disabled ? undefined : onChangeText}
@@ -539,7 +557,7 @@ export function ChatComposer({
               multiline
               scrollEnabled
               textAlignVertical="top"
-              editable={!disabled && !voice.listening}
+              editable={!disabled && !voice.listening && !sending}
             >
               {inputChildren}
             </TextInput>
@@ -563,7 +581,7 @@ export function ChatComposer({
             <TextInput
               ref={inputRef}
               testID="chat-message-input"
-              style={[styles.input, (disabled || value.length === 0) && styles.inputEmpty, grownHeight !== undefined && { height: grownHeight }, inputDirection, disabled && styles.disabled]}
+              style={[styles.input, (disabled || value.length === 0) && styles.inputEmpty, grownHeight !== undefined && { height: grownHeight }, inputDirection, (disabled || sending) && styles.disabled]}
               onContentSizeChange={(e) => setContentHeight(e.nativeEvent.contentSize.height)}
               value={inputValue}
               onChangeText={disabled ? undefined : onChangeText}
@@ -577,7 +595,7 @@ export function ChatComposer({
               multiline
               scrollEnabled
               textAlignVertical="top"
-              editable={!disabled && !voice.listening}
+              editable={!disabled && !voice.listening && !sending}
             >
               {inputChildren}
             </TextInput>
@@ -636,7 +654,7 @@ export function ChatComposer({
               <TextInput
                 ref={expandedInputRef}
                 testID="message-input-expanded"
-                style={[styles.inputExpandedField, inputDirection, disabled && styles.disabled]}
+                style={[styles.inputExpandedField, inputDirection, (disabled || sending) && styles.disabled]}
                 value={inputValue}
                 onChangeText={disabled ? undefined : onChangeText}
                 onFocus={() => onInputFocus('expanded')}
@@ -654,7 +672,7 @@ export function ChatComposer({
                 multiline
                 textAlignVertical="top"
                 autoFocus
-                editable={!disabled && !voice.listening}
+                editable={!disabled && !voice.listening && !sending}
               >
                 {inputChildren}
               </TextInput>

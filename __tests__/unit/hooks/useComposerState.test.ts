@@ -192,6 +192,23 @@ describe('useComposerState', () => {
     expect(result.current.inputText).toBe('')
   })
 
+  it('sending is true while onSend is pending and false once it resolves or rejects', async () => {
+    let settle: (fail: boolean) => void = () => {}
+    const onSend = jest.fn(
+      () => new Promise<void>((resolve, reject) => { settle = (fail) => (fail ? reject(new Error('x')) : resolve()) }),
+    )
+    const { result } = await renderComposer(onSend)
+    expect(result.current.sending).toBe(false)
+    for (const fail of [false, true]) {
+      await act(() => { result.current.handleInputChange('hi') })
+      let pending: unknown
+      await act(async () => { pending = result.current.handleSend() })
+      expect(result.current.sending).toBe(true)
+      await act(async () => { settle(fail); await pending })
+      expect(result.current.sending).toBe(false)
+    }
+  })
+
   it('handleSend keeps the input and attachments when onSend rejects', async () => {
     ;(pickFromCamera as jest.Mock).mockResolvedValue({
       uri: 'file:///tmp/photo.jpg',
