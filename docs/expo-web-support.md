@@ -233,15 +233,15 @@ addressed:
 Verified 2026-09-13 against a macOS streamer through its Cloudflare tunnel: manual server entry (URL + API key), the session and conversation lists, conversation detail, and the live WebSocket all work from the hosted build.
 QR pairing, starting or resuming a session, and the terminal were not exercised.
 
-Verified 2026-12-13 against a throwaway streamer (1.168.1), with the page and the streamer each behind its own Cloudflare tunnel, in Chrome 158.0.8127.109 and Firefox 162.0:
+Verified 2026-12-13 against a throwaway streamer (1.168.1), with the page and the streamer each behind its own Cloudflare tunnel, in Chrome 158.0.8127.109, Firefox 162.0 and Safari 27.2:
 
 - Pasting a pairing link on the first screen shows the streamer's identity code, and confirming it opens the session list.
 - The server is saved as encrypted: every REST call after `POST /api/e2ee/open` is sealed and the WebSocket carries only binary frames.
 - A reload stays connected.
 - A used link, a link with a local `http://` address (refused before any request is sent) and a page missing from `browser_cors` each show their own message.
 
-Safari was not exercised.
-Removing a server from Settings does nothing on web until `Alert.alert` has a web dialog ([#1759](https://github.com/RonenMars/threadbase-mobile/pull/1759)); with that branch merged in, removing the only server returns to the first screen in both browsers.
+In Safari the controls were triggered by page script, so typing, pasting and clicking by hand were not exercised there.
+Removing a server from Settings does nothing on web until `Alert.alert` has a web dialog ([#1759](https://github.com/RonenMars/threadbase-mobile/pull/1759)); with that branch merged in, removing the only server returns to the first screen in Chrome and Firefox.
 
 A browser is a stricter client than the native app, and each of these fails with a generic error rather than a useful one:
 
