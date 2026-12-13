@@ -90,5 +90,31 @@
     "skipCta": "Skip for now",
     "enabledStatus": "ENABLED · alerts.threadbase.dev",
     "tapToAllow": "TAP TO ALLOW"
+  },
+  "web": {
+    "eyebrow": "Threadbase · web beta",
+    "ask": {
+      "title": "Do you already run a Threadbase streamer?",
+      "body": "Threadbase shows the coding-agent sessions on your own computers. The streamer is the small program there that this page talks to.",
+      "yes": "Yes, connect it",
+      "notYet": "Not yet, show me how it works",
+      "footer": "Your sessions go from your streamer to this browser, not through us."
+    },
+    "connect": {
+      "title": "Connect your streamer",
+      "intro": "A browser needs three things first:",
+      "addressLead": "An {{scheme}} address.",
+      "addressBody": "A tunnel such as Cloudflare or Tailscale can give you one.",
+      "publicUrlLead": "That address set as {{setting}}",
+      "publicUrlBody": "in {{file}}, so the pairing link uses it.",
+      "allowLead": "This web app allowed.",
+      "allowBody": "Add {{line}} to the same file.",
+      "restart": "Then run {{command}}. A restart ends live sessions.",
+      "linkLabel": "Paste the link from {{command}}",
+      "linkHint": "The link works once and expires after 3 minutes.",
+      "useAddress": "Enter an address and token instead",
+      "useLink": "Paste a pairing link instead",
+      "setupGuide": "Setup guide"
+    }
   }
 }

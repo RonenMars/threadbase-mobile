@@ -382,6 +382,49 @@ describe('useTBPair — connection problems in a browser', () => {
     )
   })
 
+  describe('when a typed address never answers', () => {
+    beforeEach(() => {
+      jest.useFakeTimers()
+      global.fetch = jest.fn(
+        (_url: RequestInfo | URL, init?: RequestInit) =>
+          new Promise<Response>((_resolve, reject) => {
+            init?.signal?.addEventListener('abort', () => reject(new Error('Aborted')))
+          }),
+      )
+    })
+
+    afterEach(() => {
+      jest.useRealTimers()
+    })
+
+    async function phaseAfter(ms: number) {
+      const { result } = await renderHook(() => useTBPair())
+      await act(async () => {
+        result.current.pair({ url: 'https://example.test', token: 'tb_key' })
+      })
+      await act(async () => {
+        await jest.advanceTimersByTimeAsync(ms)
+      })
+      return result.current
+    }
+
+    it('keeps trying for 15 seconds', async () => {
+      expect((await phaseAfter(14_900)).phase).not.toBe('err')
+    })
+
+    it('then says it could not be reached', async () => {
+      const { phase, error } = await phaseAfter(15_000)
+      expect(phase).toBe('err')
+      expect(error).toMatch(/^This browser couldn't reach your streamer\./)
+    })
+
+    it('sets no limit outside the web', async () => {
+      platform.restore()
+      platform = jest.replaceProperty(Platform, 'OS', 'ios')
+      expect((await phaseAfter(60_000)).phase).not.toBe('err')
+    })
+  })
+
   it('keeps the app sentences outside the web', async () => {
     platform.restore()
     platform = jest.replaceProperty(Platform, 'OS', 'ios')

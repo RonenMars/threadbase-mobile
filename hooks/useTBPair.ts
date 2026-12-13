@@ -63,6 +63,10 @@ const SCHEDULE = {
   done: 2400,
 }
 
+// A browser can leave a request to a dead address pending for minutes. Matches
+// the limit `exchangeToken` puts on links and pair tokens.
+const WEB_ADDRESS_TIMEOUT_MS = 15_000
+
 function defaultDeviceName(): string {
   return defaultPairDeviceName()
 }
@@ -125,9 +129,21 @@ async function resolveCredentials(
   }
 
   // Long-lived API key (`tb_…`): Bearer-check /api/profiles.
-  const res = await authedFetch({ url: trimmedUrl, apiKey: trimmedToken }, '/api/profiles')
-  if (!res.ok) throw new NetworkError(`HTTP ${res.status}`)
-  await res.json()
+  const controller = new AbortController()
+  const timer =
+    Platform.OS === 'web' ? setTimeout(() => controller.abort(), WEB_ADDRESS_TIMEOUT_MS) : undefined
+  try {
+    const res = await authedFetch({ url: trimmedUrl, apiKey: trimmedToken }, '/api/profiles', {
+      signal: controller.signal,
+    })
+    if (!res.ok) throw new NetworkError(`HTTP ${res.status}`)
+    await res.json()
+  } catch (err) {
+    if (controller.signal.aborted) throw new NetworkError('timeout')
+    throw err
+  } finally {
+    clearTimeout(timer)
+  }
   return { url: trimmedUrl, apiKey: trimmedToken }
 }
 
