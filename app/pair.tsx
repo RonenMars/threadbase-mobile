@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react'
-import { ActivityIndicator, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
+import { ActivityIndicator, Platform, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { useLocalSearchParams, useRouter } from 'expo-router'
 import { useTranslation } from 'react-i18next'
@@ -22,6 +22,7 @@ import { pendingTargetFromExchange } from '@/services/pair-confirm-target'
 import { openSupportEmail } from '@/services/feedback-transport'
 import { isServerUrlAlreadyAdded, useServersStore } from '@/stores/servers'
 import { clientLog } from '@/lib/clientLog'
+import { takeReturnTarget } from '@/lib/return-target'
 
 type Phase = 'exchanging' | 'confirm' | 'error'
 
@@ -143,14 +144,23 @@ export default function PairDeepLinkScreen() {
       serverPublicKey: exchanged.serverPublicKey ?? undefined,
       requireEncryption: exchanged.e2eeRequired,
     })
+    const target = takeReturnTarget()
     router.replace('/')
+    if (target) router.push(target)
   }, [addServer, router])
+
+  // With no server saved, '/' is an empty home: AuthGate reacts to a change of
+  // servers, not of route, so a browser visitor would be stranded there.
+  const leaveUnpaired = useCallback(() => {
+    const unpaired = useServersStore.getState().activeServerIds.length === 0
+    router.replace(Platform.OS === 'web' && unpaired ? '/onboarding' : '/')
+  }, [router])
 
   const cancelPending = useCallback(() => {
     pendingExchange.current = null
     setConfirmTarget(null)
-    router.replace('/')
-  }, [router])
+    leaveUnpaired()
+  }, [leaveUnpaired])
 
   useEffect(() => {
     if (startedRef.current) return
@@ -164,7 +174,10 @@ export default function PairDeepLinkScreen() {
 
   return (
     <SafeAreaView style={styles.root} testID="pair-deep-link-screen" edges={['top', 'bottom']}>
-      <ScreenHeader title={t('screenTitle')} />
+      <ScreenHeader
+        title={t('screenTitle')}
+        onBack={() => (router.canGoBack() ? router.back() : leaveUnpaired())}
+      />
       {phase === 'exchanging' ? (
         <View style={styles.center}>
           <ActivityIndicator color={theme.text.primary} />
@@ -191,7 +204,7 @@ export default function PairDeepLinkScreen() {
             <TouchableOpacity
               testID="pair-deep-link-close"
               style={styles.primaryBtn}
-              onPress={() => router.replace('/')}
+              onPress={leaveUnpaired}
             >
               <Text style={styles.primaryBtnText}>{t('scanner.close')}</Text>
             </TouchableOpacity>

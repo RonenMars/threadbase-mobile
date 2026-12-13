@@ -67,6 +67,7 @@ import { useCrashReportingSync } from '@/hooks/useCrashReportingSync'
 import { wrap as sentryWrap } from '@/services/sentry'
 import { recordDiagnosticEvent } from '@/services/diagnostic-events'
 import { ONBOARDING_RESUME_KEY, parseOnboardingResume } from '@/lib/onboarding-resume'
+import { saveReturnTarget, takeReturnTarget } from '@/lib/return-target'
 import { useAppDirection } from '@/lib/rtl'
 import { DirectionRoot } from '@/lib/direction-root'
 import { WEB_FRAME_GUTTER, WEB_MAX_CONTENT_WIDTH, WEB_SPLIT_LIST_WIDTH, useWebSplit } from '@/lib/webModal'
@@ -169,9 +170,12 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
         if (hasServers && resume?.mode === 'review') {
           router.replace('/onboarding?mode=review')
         } else if (shouldRedirectToOnboarding(segments[0], hasServers)) {
+          saveReturnTarget()
           router.replace('/onboarding')
         } else if (shouldRedirectPairedUserHome(segments[0], hasServers, mode)) {
+          const target = takeReturnTarget()
           router.replace('/')
+          if (target) router.push(target)
         }
       })()
     })
