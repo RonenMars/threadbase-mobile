@@ -53,7 +53,7 @@
     "cameraAccessNeededTitle": "Camera access needed",
     "cameraAccessNeededMessage": "Enable camera access in Settings to take photos.",
     "attachFailed": "Couldn't attach the file. Please try again.",
-    "cleartextBlocked": "That address is plain HTTP and is not on your local network. Use an https:// address, or run tb serve --tunnel.",
+    "cleartextBlocked": "That address is plain HTTP and is not on your local network. Use an https:// address, such as one from a tunnel.",
     "unexpected": "An unexpected error occurred"
   },
   "favorite": {
