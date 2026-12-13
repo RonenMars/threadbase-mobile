@@ -6,6 +6,7 @@
  * PUT. A null token means notifications are off, and the user is told so.
  */
 import React from 'react'
+import { Platform } from 'react-native'
 import { render, fireEvent, waitFor } from '@testing-library/react-native'
 import { ExternalSessionNotifyToggle } from '@/components/sessions/ExternalSessionNotifyToggle'
 import { useExternalSubscriptionsStore } from '@/stores/externalSubscriptions'
@@ -38,6 +39,15 @@ describe('ExternalSessionNotifyToggle', () => {
     const { queryByTestId } = await renderToggle()
     expect(queryByTestId('external-session-notify')).toBeNull()
     expect(mockSupports).toHaveBeenCalledWith('srv')
+  })
+
+  it('is hidden on web and re-sends nothing, because a browser gets no push', async () => {
+    const platform = jest.replaceProperty(Platform, 'OS', 'web')
+    useExternalSubscriptionsStore.getState().setSubscribed('srv', 'conv-1', true)
+    const { queryByTestId } = await renderToggle()
+    platform.restore()
+    expect(queryByTestId('external-session-notify')).toBeNull()
+    expect(mockSubscribe).not.toHaveBeenCalled()
   })
 
   it('starts off and sends nothing on open when not subscribed', async () => {
