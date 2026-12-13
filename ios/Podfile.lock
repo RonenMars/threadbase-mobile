@@ -1634,7 +1634,7 @@ PODS:
     - Yoga
   - react-native-context-menu-view (1.21.0):
     - React
-  - react-native-get-random-values (2.0.0):
+  - react-native-get-random-values (2.1.0):
     - hermes-engine
     - RCTRequired
     - RCTTypeSafety
@@ -3093,7 +3093,7 @@ SPEC CHECKSUMS:
   React-microtasksnativemodule: 0207d6133274a7cbfc3d0dae326e3055c8cfcf9e
   React-mutationobservernativemodule: b97a67c29f724d18a92379e7390f24350acb433a
   react-native-context-menu-view: da39a4612c1294d651907162529cfba8421e9b89
-  react-native-get-random-values: 40c89d9412420d41cbfa332a774ff4a207283d24
+  react-native-get-random-values: 625b34d7f8a66d85c594071603f748d756bd90da
   react-native-keyboard-controller: b0f7a2c7e3741625fcb3805ffbfcb3743df4c81e
   react-native-netinfo: 687391ecedb199c6d67fbc46c87cbae3277de967
   react-native-pager-view: 81dc1ef286b128ee4c448afd9fc766b7c5141c1d
