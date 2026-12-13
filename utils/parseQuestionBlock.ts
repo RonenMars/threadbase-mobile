@@ -19,6 +19,8 @@ export interface QuestionItem {
   multiSelect: boolean
   /** Structured only: the streamer could not read the checkbox marker and refuses to answer it. */
   multiSelectUnverified?: boolean
+  /** Prompt-contract only: the server will take "Type something." and "Chat about this" for this question. */
+  allowOther?: boolean
   options: QuestionOption[]
 }
 export interface QuestionBlock {
