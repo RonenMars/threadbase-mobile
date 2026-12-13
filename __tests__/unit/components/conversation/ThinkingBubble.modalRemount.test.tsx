@@ -1,4 +1,4 @@
-import { act, render } from '@testing-library/react-native'
+import { act, fireEvent, render, screen } from '@testing-library/react-native'
 import React from 'react'
 import { MODAL_DISMISS_FALLBACK_MS, ThinkingBubble, useHoldQuestionHost } from '@/components/conversation/ThinkingBubble'
 import type { QuestionBlock } from '@/utils/parseQuestionBlock'
@@ -41,6 +41,7 @@ const block = (id: string, label: string, n: number): QuestionBlock => ({
 const base = { lines: ['working'], onAnswerPrompt: jest.fn() }
 const A = () => block('a', 'A', 3)
 const B = () => block('b', 'B', 5)
+const expand = () => fireEvent.press(screen.getByTestId('question-open-fullscreen'))
 
 beforeEach(() => {
   modalLog.length = 0
@@ -50,6 +51,7 @@ beforeEach(() => {
 describe('ThinkingBubble full-screen Modal across an answer and the next card', () => {
   it('replayed, content-identical cards present once', async () => {
     const { rerender } = await render(<ThinkingBubble {...base} activeQuestion={A()} answerPhase="active" />)
+    await expand()
     for (let i = 0; i < 3; i++) {
       await rerender(<ThinkingBubble {...base} activeQuestion={A()} answerPhase="active" />)
     }
@@ -60,8 +62,10 @@ describe('ThinkingBubble full-screen Modal across an answer and the next card', 
   // usually clears before markPending can ghost it. 67ms later B opens.
   it('WS-first: holds B until the dismiss of A completes', async () => {
     const { rerender, getByTestId, queryByTestId } = await render(<ThinkingBubble {...base} activeQuestion={A()} answerPhase="active" />)
+    await expand()
     await rerender(<ThinkingBubble {...base} activeQuestion={null} answerPhase={null} />)
     await rerender(<ThinkingBubble {...base} activeQuestion={B()} answerPhase="active" />)
+    await expand()
     expect(modalLog).toEqual(['present', 'dismiss'])
     expect(queryByTestId('question-fullscreen')).toBeNull()
     expect(getByTestId('question-open-fullscreen')).toBeTruthy()
@@ -73,9 +77,11 @@ describe('ThinkingBubble full-screen Modal across an answer and the next card', 
 
   it('200-first: ghost, clear, next card — B still waits for the dismiss', async () => {
     const { rerender } = await render(<ThinkingBubble {...base} activeQuestion={A()} answerPhase="active" />)
+    await expand()
     await rerender(<ThinkingBubble {...base} activeQuestion={A()} answerPhase="pending" />)
     await rerender(<ThinkingBubble {...base} activeQuestion={null} answerPhase={null} />)
     await rerender(<ThinkingBubble {...base} activeQuestion={B()} answerPhase="active" />)
+    await expand()
     expect(modalLog).toEqual(['present', 'dismiss'])
     await act(() => completeDismiss?.())
     expect(modalLog).toEqual(['present', 'dismiss', 'present'])
@@ -85,8 +91,10 @@ describe('ThinkingBubble full-screen Modal across an answer and the next card', 
     jest.useFakeTimers()
     try {
       const { rerender } = await render(<ThinkingBubble {...base} activeQuestion={A()} answerPhase="active" />)
+      await expand()
       await rerender(<ThinkingBubble {...base} activeQuestion={null} answerPhase={null} />)
       await rerender(<ThinkingBubble {...base} activeQuestion={B()} answerPhase="active" />)
+      await expand()
       await act(() => jest.advanceTimersByTime(MODAL_DISMISS_FALLBACK_MS - 1))
       expect(modalLog).toEqual(['present', 'dismiss'])
       await act(() => jest.advanceTimersByTime(1))
@@ -96,10 +104,12 @@ describe('ThinkingBubble full-screen Modal across an answer and the next card', 
     }
   })
 
-  it('A replaced by B in one commit: no native transition at all', async () => {
+  it('A replaced by B in one commit: B stays inline', async () => {
     const { rerender } = await render(<ThinkingBubble {...base} activeQuestion={A()} answerPhase="active" />)
+    await expand()
     await rerender(<ThinkingBubble {...base} activeQuestion={B()} answerPhase="active" />)
-    expect(modalLog).toEqual(['present'])
+    expect(modalLog).toEqual(['present', 'dismiss'])
+    expect(screen.getByTestId('question-open-fullscreen')).toBeTruthy()
   })
 })
 
@@ -117,8 +127,10 @@ function FooterHost({ activeQuestion }: { activeQuestion: QuestionBlock | null }
 describe('footer host across an answer and the next card', () => {
   it('keeps the bubble mounted so B waits for the dismiss of A', async () => {
     const { rerender } = await render(<FooterHost activeQuestion={A()} />)
+    await expand()
     await rerender(<FooterHost activeQuestion={null} />)
     await rerender(<FooterHost activeQuestion={B()} />)
+    await expand()
     expect(modalLog).toEqual(['present', 'dismiss'])
     await act(() => completeDismiss?.())
     expect(modalLog).toEqual(['present', 'dismiss', 'present'])
@@ -128,6 +140,7 @@ describe('footer host across an answer and the next card', () => {
     jest.useFakeTimers()
     try {
       const { rerender, queryByTestId } = await render(<FooterHost activeQuestion={A()} />)
+      await expand()
       await rerender(<FooterHost activeQuestion={null} />)
       expect(queryByTestId('thinking-bubble')).toBeTruthy()
       await act(() => jest.advanceTimersByTime(MODAL_DISMISS_FALLBACK_MS))
