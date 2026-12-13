@@ -12,6 +12,8 @@ import type { MultiSession } from '@/types/api'
 const sessionFav: FavoriteItem = { type: 'session', id: 'srv::session::s1', label: 'Saved session', serverId: 'srv', sessionId: 's1' }
 const convFav: FavoriteItem = { type: 'conversation', id: 'srv::conversation::c1', label: 'Saved conversation', serverId: 'srv', conversationId: 'c1' }
 
+const keyboardController = jest.requireMock<typeof import('react-native-keyboard-controller')>('react-native-keyboard-controller')
+
 function renderShelf(qc = new QueryClient({ defaultOptions: { queries: { gcTime: Infinity } } })) {
   return render(
     <QueryClientProvider client={qc}>
@@ -54,6 +56,13 @@ describe('ChatShelf', () => {
       ;(useSegments as jest.Mock).mockReturnValue([segment])
       await expectHidden()
     }
+  })
+
+  it('unmounts the bubble while the keyboard is up, so it cannot swallow presses on Send', async () => {
+    const spy = jest.spyOn(keyboardController, 'useKeyboardState').mockReturnValue(true as never)
+    const screen = await renderShelf()
+    expect(screen.queryByTestId('chat-shelf-bubble')).toBeNull()
+    spy.mockRestore()
   })
 
   it('badges saved sessions that need the user and lists them first', async () => {
