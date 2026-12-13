@@ -28,7 +28,7 @@ Keep it to what an agent gets wrong without being told. Diagnosis lives in [docs
 - `expo-secure-store` is imported by `services/secure-store.ts` alone; everything else goes through that module so the web build keeps working. See [docs/expo-web-support.md](docs/expo-web-support.md).
 - Server contract is degrade, don't break: treat every response as untrusted, map an unknown status to `idle`, render without a missing optional field, and probe capability through `GET /api/info` and `GET /api/config/feature-flags`.
 - E2EE never falls back to plaintext. Read [docs/e2ee-client.md](docs/e2ee-client.md) before touching `services/e2ee/`, pairing or the WebSocket auth path.
-- Use the domain terms as [CONTEXT.md](CONTEXT.md) defines them. A Session is a live process, a Conversation is its transcript, and an external session is shown as "External".
+- Use the domain terms as [GLOSSARY.md](GLOSSARY.md) defines them. A Session is a live process, a Conversation is its transcript, and an external session is shown as "External".
 - Before writing copy or docs about relays, hosting or push delivery, read [docs/no-hosted-service.md](docs/no-hosted-service.md).
 
 ## Native and builds
@@ -76,4 +76,4 @@ The five triage states keep their canonical names (`needs-triage`, `needs-info`,
 
 ### Domain docs
 
-Single-context: `CONTEXT.md` at the root plus `docs/adr/`. See `docs/agents/domain.md`.
+Single-context: `GLOSSARY.md` at the root plus `docs/adr/`. See `docs/agents/domain.md`.
