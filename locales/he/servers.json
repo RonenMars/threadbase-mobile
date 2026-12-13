@@ -118,7 +118,7 @@
     "titleMultiple": "מצב השרתים"
   },
   "error": {
-    "localhostUnreachable": "לא ניתן להגיע ל-'localhost' ממכשיר פיזי. השתמשו בכתובת ה-IP המקומית של ה-Mac (למשל http://192.168.x.x:8766) או הריצו: tb serve --tunnel",
+    "localhostUnreachable": "לא ניתן להגיע ל-'localhost' ממכשיר פיזי. השתמשו בכתובת ה-IP המקומית של ה-Mac (למשל http://192.168.x.x:8766) או בכתובת https://, למשל כתובת של מנהרה (tunnel).",
     "connectionFailed": "החיבור נכשל. בדקו את כתובת השרת ונסו שוב.",
     "e2eeProtocolMismatch": "השרת פתח חיבור שאינו מוצפן באופן שנדרש בדפדפן הזה. עדכנו את השרת, או בצעו התאמה מאפליקציית Threadbase ל-iOS או ל-Android."
   },

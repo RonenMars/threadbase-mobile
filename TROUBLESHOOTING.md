@@ -57,7 +57,7 @@ Fixed for local-network addresses — `app.json` now sets `usesCleartextTraffic`
 
 **If it still happens after that fix**
 
-The address is plain HTTP and is **not** on your local network, so the app refuses it deliberately rather than the platform blocking it. The message says so, and names the remedy: use an `https://` address, or `tb serve --tunnel`. `tb-streamer pair` embeds whatever `public_url` is set to in `~/.threadbase/server.yaml`, so pointing that at the tunnel and re-running produces a QR the app can use.
+The address is plain HTTP and is **not** on your local network, so the app refuses it deliberately rather than the platform blocking it. The message says so, and names the remedy: use an `https://` address, such as one from a tunnel. `tb-streamer pair` embeds whatever `public_url` is set to in `~/.threadbase/server.yaml`, so pointing that at the tunnel and re-running produces a QR the app can use.
 
 The permitted set is loopback, `10.x`, `192.168.x`, `172.16–31.x`, Tailscale's `100.64–127.x`, `169.254.x`, IPv6 loopback / link-local / unique-local, `*.local`, and unqualified hostnames. Anything else over `http://` or `ws://` is refused before a socket is opened.
 

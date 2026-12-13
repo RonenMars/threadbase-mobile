@@ -59,7 +59,7 @@
     "cameraAccessNeededTitle": "נדרשת גישה למצלמה",
     "cameraAccessNeededMessage": "אפשר גישה למצלמה בהגדרות כדי לצלם תמונות.",
     "attachFailed": "צירוף הקובץ נכשל. נסו שוב.",
-    "cleartextBlocked": "הכתובת הזו היא HTTP רגיל ואינה נמצאת ברשת המקומית שלכם. השתמשו בכתובת https:// או הריצו tb serve --tunnel.",
+    "cleartextBlocked": "הכתובת הזו היא HTTP רגיל ואינה נמצאת ברשת המקומית שלכם. השתמשו בכתובת https://, למשל כתובת של מנהרה (tunnel).",
     "unexpected": "אירעה שגיאה בלתי צפויה"
   },
   "favorite": {
