@@ -409,6 +409,19 @@ describe('exchangeToken', () => {
     await assertion
   })
 
+  it('names the host of a refused plain-http address and sends nothing', async () => {
+    const fetchSpy = jest.fn()
+    global.fetch = fetchSpy as typeof fetch
+    await expect(
+      exchangeToken({ url: 'http://example.com:8766', token: 'pt_x' }),
+    ).rejects.toMatchObject({
+      name: 'PairExchangeError',
+      kind: 'cleartext',
+      host: 'example.com',
+    })
+    expect(fetchSpy).not.toHaveBeenCalled()
+  })
+
   it('rejects non-http(s) server URLs', async () => {
     await expect(
       exchangeToken({ url: 'javascript:alert(1)', token: 'pt_x' }),
