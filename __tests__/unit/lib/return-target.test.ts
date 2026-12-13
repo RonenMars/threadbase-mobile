@@ -83,6 +83,18 @@ it.each([
   expect(store.size).toBe(0)
 })
 
+it.each([
+  '/session/new',
+  '/session/..',
+  '/conversation/%2e%2e',
+  '/session/a/b',
+  '/settings',
+])('does not open %s when the tab already holds it', (saved) => {
+  store.set('threadbase_return_target', saved)
+  expect(takeReturnTarget()).toBeNull()
+  expect(store.size).toBe(0)
+})
+
 it('keeps the earlier link when a page that cannot be saved is opened', () => {
   pageAt('/session/abc')
   saveReturnTarget()

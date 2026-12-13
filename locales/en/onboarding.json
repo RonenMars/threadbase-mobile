@@ -98,7 +98,7 @@
       "body": "Threadbase shows the coding-agent sessions on your own computers. The streamer is the small program there that this page talks to.",
       "yes": "Yes, connect it",
       "notYet": "Not yet, show me how it works",
-      "footer": "Your sessions go from your streamer to this browser, not through us."
+      "footer": "Your sessions go from your streamer to this browser, and we can't read them."
     },
     "connect": {
       "title": "Connect your streamer",

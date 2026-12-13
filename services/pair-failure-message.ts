@@ -19,7 +19,7 @@ export function resolveUnreachableMessage(t: TFunction<'pair'>): string {
   if (Platform.OS !== 'web') return t('scanner.errors.exchange.network')
   return t('scanner.errors.web.unreachable', {
     setting: isolateLtr('browser_cors'),
-    origin: isolateLtr('https://app.threadbase.sh'),
+    origin: isolateLtr(window.location.origin),
   })
 }
 

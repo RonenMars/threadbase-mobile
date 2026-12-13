@@ -69,7 +69,7 @@ function refusedLinkAddress(credential: string): PairExchangeError | null {
  * terminal or a YAML file without invisible characters.
  */
 function withCommands(text: string): React.ReactNode {
-  return text.split(/\u2066([^\u2069]*)\u2069/).map((part, i) =>
+  return text.split(new RegExp(`${LRI}([^${PDI}]*)${PDI}`)).map((part, i) =>
     i % 2 === 0 ? (
       part
     ) : (
@@ -359,7 +359,7 @@ function ConnectForm({ onBack, onSaved }: { onBack: () => void; onSaved: () => v
           <Requirement
             lead={t('web.connect.allowLead')}
             body={t('web.connect.allowBody', {
-              line: isolateLtr('browser_cors: https://app.threadbase.sh'),
+              line: isolateLtr(`browser_cors: ${window.location.origin}`),
             })}
           />
           <Text style={[styles.body, textDirection]}>

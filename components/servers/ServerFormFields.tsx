@@ -1,5 +1,5 @@
 import React, { useState } from 'react'
-import { View, Text, TextInput, TouchableOpacity, StyleSheet } from 'react-native'
+import { Platform, View, Text, TextInput, TouchableOpacity, StyleSheet } from 'react-native'
 import * as Clipboard from 'expo-clipboard'
 import { Eye, EyeSlash, CaretDown, ClipboardText } from 'phosphor-react-native'
 import { useTranslation } from 'react-i18next'
@@ -88,7 +88,8 @@ export function ServerFormFields({
     const text = await Clipboard.getStringAsync()
     if (!text) return
     const { protocol: p, host } = splitUrl(text.trim())
-    onProtocolChange(p)
+    // splitUrl answers http for a bare host, which an https page cannot call.
+    if (Platform.OS !== 'web' || text.includes('://')) onProtocolChange(p)
     onUrlHostChange(host)
   }
 

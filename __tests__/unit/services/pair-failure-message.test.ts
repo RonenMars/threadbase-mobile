@@ -74,8 +74,15 @@ describe('resolvePairFailureMessage on web', () => {
   let platform: jest.ReplaceProperty<typeof Platform.OS>
   beforeEach(() => {
     platform = jest.replaceProperty(Platform, 'OS', 'web')
+    Object.defineProperty(window, 'location', {
+      value: { origin: 'https://other.test' },
+      configurable: true,
+    })
   })
-  afterEach(() => platform.restore())
+  afterEach(() => {
+    platform.restore()
+    Reflect.deleteProperty(window, 'location')
+  })
 
   it.each<[PairUriError['code'], string]>([
     [
@@ -93,7 +100,7 @@ describe('resolvePairFailureMessage on web', () => {
     ['token', 'This link has expired or was already used. Run tb-streamer pair again and paste the new link.'],
     [
       'network',
-      "This browser couldn't reach your streamer. Usually one of these is the reason: it isn't running, browser_cors doesn't list https://app.threadbase.sh, or a tunnel is asking for a login first.",
+      "This browser couldn't reach your streamer. Usually one of these is the reason: it isn't running, browser_cors doesn't list https://other.test, or a tunnel is asking for a login first.",
     ],
     [
       'cleartext',

@@ -67,7 +67,7 @@ describe('OnboardingNavigator on web', () => {
     globalWithDev.__DEV__ = false
     platform = jest.replaceProperty(Platform, 'OS', 'web')
     Object.defineProperty(window, 'location', {
-      value: { protocol: 'https:' },
+      value: { protocol: 'https:', origin: 'https://other.test' },
       configurable: true,
     })
     openURL = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined)
@@ -194,14 +194,14 @@ describe('OnboardingNavigator on web', () => {
       const order = [
         'https://',
         'public_url',
-        'browser_cors: https://app.threadbase.sh',
+        'browser_cors: https://other.test',
         'onboarding-connect-link-input',
       ].map((part) => text.indexOf(part))
       expect(order).not.toContain(-1)
       expect(order).toEqual([...order].sort((a, b) => a - b))
 
-      const line = screen.getByText('browser_cors: https://app.threadbase.sh')
-      expect(line.children).toEqual(['browser_cors: https://app.threadbase.sh'])
+      const line = screen.getByText('browser_cors: https://other.test')
+      expect(line.children).toEqual(['browser_cors: https://other.test'])
       expect(StyleSheet.flatten(line.props.style)).toMatchObject({ userSelect: 'all' })
     })
 
