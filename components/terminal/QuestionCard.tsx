@@ -7,6 +7,8 @@ import { font, spacing, type Theme } from '@/constants/theme'
 import { useThemedStyles } from '@/hooks/useThemedStyles'
 import type { RtlStyleKit } from '@/lib/rtl'
 import type { QuestionBlock, QuestionOption } from '@/utils/parseQuestionBlock'
+import type { FormResponse } from '@/utils/questionForm'
+import { QuestionFormCarousel, type FormVerdict } from '@/components/terminal/QuestionFormCarousel'
 
 // A touch that travels further than this between press-in and lift is a scroll,
 // not an answer. Deliberately tighter than UIKit's ~10pt tap slop: a cancelled
@@ -47,9 +49,12 @@ interface Props {
   onSubmitOther?: (questionIndex: number, text: string) => void
   /** "Chat about this": sent at once, like any other option. */
   onChatAbout?: (questionIndex: number) => void
+  /** A multi-question form (`block.form`): every answer in one call. Without it the card keeps its read-only note. */
+  onSubmitForm?: (responses: FormResponse[]) => void
+  formVerdict?: FormVerdict | null
 }
 
-export const QuestionCard = memo(function QuestionCard({ block, onSelect, onSubmitMulti, onCancel, busy = false, ghost = false, large = false, onSubmitOther, onChatAbout }: Props) {
+export const QuestionCard = memo(function QuestionCard({ block, onSelect, onSubmitMulti, onCancel, busy = false, ghost = false, large = false, onSubmitOther, onChatAbout, onSubmitForm, formVerdict }: Props) {
   const { t } = useTranslation('common')
   const { styles, theme } = useThemedStyles(makeStyles)
   const q = block.questions[0]
@@ -193,6 +198,15 @@ export const QuestionCard = memo(function QuestionCard({ block, onSelect, onSubm
     if (!canSubmit) return
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)
     onSubmitMulti?.(0, [...checked].sort((a, b) => a - b))
+  }
+
+  if (block.form && onSubmitForm) {
+    return (
+      <View style={[styles.container, large && styles.containerLarge, ghost && styles.ghost]} testID={ghost ? 'question-card-ghost' : 'question-card'}>
+        <QuestionFormCarousel block={block} onSubmit={onSubmitForm} busy={locked} verdict={formVerdict} />
+        {ghost ? <Text style={styles.ghostNote}>{t('question.answerSent')}</Text> : null}
+      </View>
+    )
   }
 
   return (

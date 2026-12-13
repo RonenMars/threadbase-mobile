@@ -116,7 +116,16 @@
     "typeSomething": "Напишите что-нибудь.",
     "chatAboutThis": "Обсудить это",
     "otherPlaceholder": "Введите ответ",
-    "send": "Отправить"
+    "send": "Отправить",
+    "formNext": "Далее",
+    "formReview": "Проверьте ответы",
+    "formNotAnswered": "Нет ответа",
+    "formDotAnswered": "Вопрос {{number}}, есть ответ",
+    "formDotUnanswered": "Вопрос {{number}}, нет ответа",
+    "formEditAnswer": "Изменить ответ на «{{question}}»",
+    "formRetry": "Повторить",
+    "formNotReady": "Терминал не был готов к этой форме, поэтому ничего не отправлено. Повторите попытку.",
+    "formPartlyAnswered": "На эту форму ответили частично. Завершите её в терминале."
   },
   "errorBanner": {
     "titleSessions": "Сессии не загрузились.",

@@ -600,3 +600,18 @@ describe('ChatComposer', () => {
     })
   })
 })
+
+describe('ChatComposer notice action', () => {
+  it('shows the action under a notice and fires it', async () => {
+    const onPress = jest.fn()
+    await renderComposer({ sendNotice: 'Finish it in the terminal.', sendNoticeAction: { label: 'Open terminal', onPress } })
+    expect(screen.getByText('Finish it in the terminal.')).toBeTruthy()
+    await fireEvent.press(screen.getByTestId('send-notice-action'))
+    expect(onPress).toHaveBeenCalledTimes(1)
+  })
+
+  it('hides the action when there is no notice', async () => {
+    await renderComposer({ sendNotice: null, sendNoticeAction: { label: 'Open terminal', onPress: jest.fn() } })
+    expect(screen.queryByTestId('send-notice-action')).toBeNull()
+  })
+})
