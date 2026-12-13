@@ -162,14 +162,14 @@ describe('useActiveQuestionReducer — multi-question form capability', () => {
   })
 
   it('opens a form as answerable when it does', async () => {
-    const { result } = await renderHook(() => useActiveQuestionReducer('s1', true))
+    const { result } = await renderHook(() => useActiveQuestionReducer('s1', false, true))
     await act(() => result.current.onMessage(event(FORM)))
     expect(result.current.question?.form).toBe(true)
     expect(result.current.question?.unsupportedShape).toBeUndefined()
   })
 
   it('keeps the card on the same key across a new revision, so the carousel is not remounted', async () => {
-    const { result } = await renderHook(() => useActiveQuestionReducer('s1', true))
+    const { result } = await renderHook(() => useActiveQuestionReducer('s1', false, true))
     await act(() => result.current.onMessage(event(FORM)))
     await act(() => result.current.onMessage(event({ ...FORM, revision: 2, state: 'updated' }, 2)))
     expect(result.current.questionKey).toBe('prompt-1')
