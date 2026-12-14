@@ -343,6 +343,9 @@
   },
   "splitPane": {
     "placeholder": "בחרו סשן",
-    "placeholderSubtitle": "בחרו סשן מהרשימה כדי לפתוח אותו כאן."
+    "placeholderSubtitle": "בחרו סשן מהרשימה כדי לפתוח אותו כאן.",
+    "collapse": "כיווץ סרגל הצד",
+    "expand": "הרחבת סרגל הצד",
+    "resize": "שינוי רוחב סרגל הצד"
   }
 }

@@ -1,5 +1,7 @@
 import { Platform, useWindowDimensions, type ViewStyle } from 'react-native'
 import { usePathname } from 'expo-router'
+import { SIDEBAR_RAIL_WIDTH } from '@/lib/sidebarWidth'
+import { useSettingsStore } from '@/stores/settings'
 
 // Web only: the layout is phone-first, so on a wide browser window it keeps a
 // tablet-width card centered instead of stretching rows and the FAB edge to edge.
@@ -8,11 +10,15 @@ export const WEB_FRAME_GUTTER = 24
 // At 1440 CSS px and up (a 14" MacBook, any external monitor) the frame fills
 // the window and the session list stays docked beside the open screen.
 export const WEB_SPLIT_MIN_WIDTH = 1440
-export const WEB_SPLIT_LIST_WIDTH = 400
 
 export function useWebSplit(): boolean {
   const { width } = useWindowDimensions()
   return Platform.OS === 'web' && width >= WEB_SPLIT_MIN_WIDTH
+}
+
+/** Width the docked list takes beside the right pane: the user's width, or the icon rail when collapsed. */
+export function useSplitListWidth(): number {
+  return useSettingsStore((s) => (s.sidebarCollapsed ? SIDEBAR_RAIL_WIDTH : s.sidebarWidth))
 }
 
 /** The session or conversation open in the right pane, so the docked list can mark its row. */

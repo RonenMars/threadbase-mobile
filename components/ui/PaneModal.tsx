@@ -2,13 +2,14 @@ import React from 'react'
 import { Modal, Platform, StyleSheet, View, useWindowDimensions, type ModalProps, type ViewStyle } from 'react-native'
 import { useTheme } from '@/contexts/ThemeContext'
 import { layoutDirectionStyle, useAppDirection } from '@/lib/rtl'
-import { WEB_FRAME_GUTTER, WEB_MAX_CONTENT_WIDTH, WEB_SPLIT_LIST_WIDTH, WEB_SPLIT_MIN_WIDTH } from '@/lib/webModal'
+import { WEB_FRAME_GUTTER, WEB_MAX_CONTENT_WIDTH, WEB_SPLIT_MIN_WIDTH, useSplitListWidth } from '@/lib/webModal'
 
 // Padding that puts a full-window overlay exactly over the pane the screen
 // lives in: the centered 768px frame, or the right pane when the list is docked.
 function useWebPaneInset(): ViewStyle | null {
   const { width } = useWindowDimensions()
   const { direction } = useAppDirection()
+  const listWidth = useSplitListWidth()
   if (Platform.OS !== 'web' || width <= WEB_MAX_CONTENT_WIDTH) return null
   if (width < WEB_SPLIT_MIN_WIDTH) {
     return { paddingHorizontal: (width - WEB_MAX_CONTENT_WIDTH) / 2, paddingVertical: WEB_FRAME_GUTTER }
@@ -17,7 +18,7 @@ function useWebPaneInset(): ViewStyle | null {
   return {
     ...layoutDirectionStyle(direction),
     paddingVertical: WEB_FRAME_GUTTER,
-    paddingStart: WEB_FRAME_GUTTER + WEB_SPLIT_LIST_WIDTH,
+    paddingStart: WEB_FRAME_GUTTER + listWidth,
     paddingEnd: WEB_FRAME_GUTTER,
   }
 }

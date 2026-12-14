@@ -182,6 +182,14 @@ Feature parity with iOS/Android has **not** been verified past onboarding.
   `components/sessions/shared/ChromeBackdrop.tsx` adds a CSS `backdrop-filter`
   blur on web in place of the glass.
 
+- **On windows 1440px or wider the session list docks beside the open session.** Drag its
+  inner edge (or focus it and press the arrow keys) to resize it between 300px and 720px,
+  or collapse it to a 56px icon rail. The width and the collapsed state are saved per
+  browser in the settings store.
+
+  Code: `components/sessions/DockedSidebar.tsx` (width, drag), `components/sessions/SidebarRail.tsx`
+  (the rail), `lib/sidebarWidth.ts` (limits). `PaneModal` reads the same width.
+
 ### Known unverified blockers
 
 Tracked in [#1705](https://github.com/RonenMars/threadbase-mobile/issues/1705).

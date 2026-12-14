@@ -69,7 +69,8 @@ import { recordDiagnosticEvent } from '@/services/diagnostic-events'
 import { ONBOARDING_RESUME_KEY, parseOnboardingResume } from '@/lib/onboarding-resume'
 import { useAppDirection } from '@/lib/rtl'
 import { DirectionRoot } from '@/lib/direction-root'
-import { WEB_FRAME_GUTTER, WEB_MAX_CONTENT_WIDTH, WEB_SPLIT_LIST_WIDTH, useWebSplit } from '@/lib/webModal'
+import { DockedSidebar } from '@/components/sessions/DockedSidebar'
+import { WEB_FRAME_GUTTER, WEB_MAX_CONTENT_WIDTH, useWebSplit } from '@/lib/webModal'
 import { ProjectsHub } from './index'
 
 /** Read at tap time, not render time: the store may have changed since the push arrived. */
@@ -608,22 +609,15 @@ function WebFrame({ children }: { children: React.ReactNode }) {
 // the stack, so opening a session replaces only the right pane. Onboarding and
 // pairing are full-screen flows and hide the list.
 function WebSplit({ children }: { children: React.ReactNode }) {
-  const theme = useTheme()
   const split = useWebSplit()
   const segments = useSegments()
   const showList = split && segments[0] !== 'onboarding' && segments[0] !== 'pair'
   if (!showList) return <>{children}</>
   return (
     <View style={{ flex: 1, flexDirection: 'row' }}>
-      <View
-        style={{
-          width: WEB_SPLIT_LIST_WIDTH,
-          borderEndWidth: StyleSheet.hairlineWidth,
-          borderColor: theme.border,
-        }}
-      >
+      <DockedSidebar>
         <ProjectsHub />
-      </View>
+      </DockedSidebar>
       <View style={{ flex: 1 }}>{children}</View>
     </View>
   )

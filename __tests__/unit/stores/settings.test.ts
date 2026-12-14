@@ -533,3 +533,29 @@ describe('SettingsStore – sessionView', () => {
     expect(useSettingsStore.getState().sessionView).toBe(saved)
   })
 })
+
+describe('SettingsStore – docked sidebar', () => {
+  it.each([
+    [500, 500],
+    [10, 300],
+    [5000, 720],
+    [null, 400],
+    ['wide', 400],
+  ])('hydrates a saved width of %s as %s', async (saved, expected) => {
+    useSettingsStore.setState({ sidebarWidth: 400, sidebarCollapsed: false })
+    ;(AsyncStorage.getItem as jest.Mock).mockResolvedValueOnce(
+      JSON.stringify({ sidebarWidth: saved, sidebarCollapsed: true }),
+    )
+    await useSettingsStore.getState().hydrate()
+    expect(useSettingsStore.getState().sidebarWidth).toBe(expected)
+    expect(useSettingsStore.getState().sidebarCollapsed).toBe(true)
+  })
+
+  it('persists the width and the collapsed state', async () => {
+    useSettingsStore.getState().setSidebarWidth(512)
+    useSettingsStore.getState().setSidebarCollapsed(true)
+    await persistSettingsNow()
+    const raw = (AsyncStorage.setItem as jest.Mock).mock.calls.at(-1)
+    expect(JSON.parse(raw[1])).toMatchObject({ sidebarWidth: 512, sidebarCollapsed: true })
+  })
+})

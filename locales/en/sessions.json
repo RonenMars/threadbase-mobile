@@ -329,6 +329,9 @@
   },
   "splitPane": {
     "placeholder": "Select a session",
-    "placeholderSubtitle": "Pick a session from the list to open it here."
+    "placeholderSubtitle": "Pick a session from the list to open it here.",
+    "collapse": "Collapse sidebar",
+    "expand": "Expand sidebar",
+    "resize": "Resize sidebar"
   }
 }

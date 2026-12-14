@@ -119,3 +119,57 @@ test.describe('QR scanner in a browser without BarcodeDetector', () => {
     expect(thirdParty).toEqual([])
   })
 })
+
+test.describe('with the list docked', () => {
+  test.use({ storageState: SEEDED, viewport: { width: 1512, height: 900 } })
+
+  const widthOf = async (page: Page) => (await page.getByTestId('docked-sidebar').boundingBox())?.width
+
+  async function dragHandle(page: Page, dx: number) {
+    const box = await page.getByTestId('sidebar-resize-handle').boundingBox()
+    if (!box) throw new Error('no resize handle')
+    const x = box.x + box.width / 2
+    await page.mouse.move(x, 450)
+    await page.mouse.down()
+    await page.mouse.move(x + dx, 450, { steps: 5 })
+    await page.mouse.up()
+  }
+
+  test('drags to a new width, within limits, and keeps it after a reload', async ({ page }) => {
+    await page.goto('/')
+    await expect.poll(() => widthOf(page)).toBe(400)
+    await dragHandle(page, 120)
+    await expect.poll(() => widthOf(page)).toBe(520)
+    await page.reload()
+    await expect.poll(() => widthOf(page)).toBe(520)
+    await dragHandle(page, -500)
+    await expect.poll(() => widthOf(page)).toBe(300)
+    await page.getByTestId('sidebar-resize-handle').focus()
+    await page.keyboard.press('ArrowRight')
+    await expect.poll(() => widthOf(page)).toBe(316)
+  })
+
+  test('collapses to an icon rail and expands from it', async ({ page }) => {
+    await page.goto('/')
+    await page.getByTestId('session-row-session-def456').click()
+    await page.getByTestId('sidebar-collapse-btn').click()
+    await expect.poll(() => widthOf(page)).toBe(56)
+    await expect(page.getByTestId('session-detail-screen')).toBeVisible()
+    await page.getByTestId('rail-projects').hover()
+    await expect(page.getByTestId('rail-projects-tooltip')).toBeVisible()
+    // Not reload(): `expo serve` answers 404 for a deep link.
+    await page.goto('/')
+    await expect.poll(() => widthOf(page)).toBe(56)
+    await page.getByTestId('sidebar-expand-btn').click()
+    await expect.poll(() => widthOf(page)).toBe(400)
+    await expect(page.getByTestId('session-row-session-def456')).toBeVisible()
+  })
+
+  test('in a right-to-left language, dragging left widens the list', async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem('threadbase_settings', JSON.stringify({ locale: 'he' })))
+    await page.goto('/')
+    await expect.poll(() => widthOf(page)).toBe(400)
+    await dragHandle(page, -100)
+    await expect.poll(() => widthOf(page)).toBe(500)
+  })
+})
