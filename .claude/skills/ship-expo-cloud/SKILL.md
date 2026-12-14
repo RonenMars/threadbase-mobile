@@ -1,11 +1,10 @@
 ---
 name: ship-expo-cloud
 description: >
-  EAS cloud build and submit pipeline for the Threadbase iOS app. ONLY invoke
-  this skill when the user explicitly types /ship-expo-cloud. Never trigger
-  automatically on "ship", "TestFlight", or general release requests — those
-  go to /expo-local-ship instead. Before running any EAS command, confirm with
-  the user and wait for explicit approval.
+  EAS cloud build and submit pipeline for the Threadbase iOS app. Before
+  running any EAS command, confirm with the user and wait for explicit
+  approval.
+disable-model-invocation: true
 ---
 
 # Expo Deploy

@@ -10,7 +10,7 @@ const path = require('path');
 const shards = require('../../../scripts/ci-lint-shards.json');
 
 const REPO_ROOT = path.resolve(__dirname, '../../..');
-const IGNORED_PREFIXES = ['.expo/', '.remember/', '.worktrees/', 'node_modules/', 'coverage/'];
+const IGNORED_PREFIXES = ['.expo/', '.remember/', '.worktrees/', 'node_modules/', 'coverage/', 'expo-env.d.ts'];
 
 function isLintTarget(filePath) {
   if (IGNORED_PREFIXES.some((prefix) => filePath.startsWith(prefix))) {

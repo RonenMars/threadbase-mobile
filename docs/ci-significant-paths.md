@@ -72,6 +72,7 @@ Tests + test infra:
 
 - `__tests__/` — jest unit/integration suites (run in CI)
 - `design/figma-plugin/` — the Figma plugin and its bridge relay, covered by `__tests__/unit/scripts/figma-plugin.test.js`; the relay's token check has to keep being exercised
+- `.claude/hooks/` — the Claude Code hook scripts, each spawned by its own suite in `__tests__/unit/scripts/`; the rest of `.claude/` stays out
 - `__mocks__/` — jest mocks
 - `test-utils/` — shared test helpers
 
@@ -109,7 +110,7 @@ Native / deploy pipeline:
 - Build artifacts / binaries: `build/`, `*.ipa`, `*.dSYM.zip`, `ThreadbaseMobile.zip`,
   `crash-log.txt`, `d.crash`
 - Local state / caches (mostly gitignored): `node_modules/`, `.expo/`, `logs/`,
-  `.claude/`, `.agents/`, `.codex/`, `.serena/`, `.remember/`, `.scratch/`,
+  `.claude/` (except `.claude/hooks/`, above), `.agents/`, `.codex/`, `.serena/`, `.remember/`, `.scratch/`,
   `.worktrees/`, `.playwright-mcp/`, `vendor/`, `.bundle/`, `progress/`,
   `.threadbase-uploads/`, `testflight_feedback_tmp/`, `design/` (prototyping only)
 

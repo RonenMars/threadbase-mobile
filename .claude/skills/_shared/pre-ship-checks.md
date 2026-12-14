@@ -2,9 +2,10 @@
 
 This document defines the gating checks that **must** run before any
 TestFlight or App Store upload, regardless of pipeline (`/expo-local-ship`
-local CLI, `/ship-expo-cloud` EAS Cloud, or any future variant).
+local CLI, `/ship-expo-cloud` EAS Cloud, `/ship-fastlane`, or any future
+variant).
 
-Both ship skills reference this file directly — keep it canonical. If you
+All three ship skills reference this file directly — keep it canonical. If you
 change the rules here, the behavior changes everywhere.
 
 ---
@@ -75,7 +76,7 @@ are spent.
 
 ## Implementation
 
-Both skills delegate to the same shell scripts in `scripts/`:
+The checks are shell scripts in `scripts/`:
 
 | Script | Role |
 |--------|------|
