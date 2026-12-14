@@ -9,6 +9,8 @@ import {
   StyleSheet,
   ActivityIndicator,
   Keyboard,
+  ScrollView,
+  useWindowDimensions,
 } from 'react-native'
 import { useRouter, useLocalSearchParams, useNavigation, type Href } from 'expo-router'
 import { Gesture, GestureDetector } from 'react-native-gesture-handler'
@@ -56,6 +58,9 @@ import { ltrContentStyle, textDirectionStyle, useAppDirection } from '@/lib/rtl'
 
 const MAX_RECENT_DIRS = 8
 const PREVIEW_RECENT_DIRS = 3
+const PREVIEW_PINNED_DIRS = 3
+// Share of the screen one expanded accordion may take; two open at once leave room for the list and footer.
+const ACCORDION_MAX_HEIGHT_RATIO = 0.25
 
 type BrowseRow = { kind: 'dir' | 'file'; name: string }
 
@@ -82,6 +87,9 @@ export default function BrowseScreen() {
   const isPinnedOpen = useViewPrefsStore((s) => s.pinnedOpen)
   const setPinnedOpen = useViewPrefsStore((s) => s.setPinnedOpen)
   const [showAllRecents, setShowAllRecents] = useState(false)
+  const [showAllPinned, setShowAllPinned] = useState(false)
+  const { height: windowHeight } = useWindowDimensions()
+  const accordionMaxHeight = Math.round(windowHeight * ACCORDION_MAX_HEIGHT_RATIO)
   const [selectedProvider, setSelectedProvider] = useState<ProviderName>(CLAUDE_CODE_PROVIDER)
   // `isLoading` and not `isPending`: in react-query v5 a disabled query (no
   // serverId) stays pending forever, and an errored one — an older streamer
@@ -128,6 +136,8 @@ export default function BrowseScreen() {
   const pinDir = usePinDir(serverId)
   const unpinDir = useUnpinDir(serverId)
   const currentPinned = findPinnedDir(pinned.dirs, currentPath)
+  const previewPinnedDirs = pinned.dirs.slice(0, PREVIEW_PINNED_DIRS)
+  const hasMorePinned = pinned.dirs.length > PREVIEW_PINNED_DIRS
 
   useEffect(() => {
     const showSub = Keyboard.addListener('keyboardWillShow', (e) => {
@@ -305,6 +315,7 @@ export default function BrowseScreen() {
       if (isStarting) return
       setIsStarting(true)
       setShowAllRecents(false)
+      setShowAllPinned(false)
       clientLog.info('browse', 'start from recent pressed', { path: dir.path, serverId })
       navigateToStartScreen(dir.path, dir.name)
     },
@@ -317,7 +328,7 @@ export default function BrowseScreen() {
     else pinDir.mutate(currentPath, { onError: onPinError })
   }, [currentPinned, currentPath, pinDir, unpinDir, onPinError])
   const unpinOne = useCallback(
-    (dir: PinnedDirEntry) => unpinDir.mutate(dir.path, { onError: onPinError }),
+    (dir: Pick<PinnedDirEntry, 'path'>) => unpinDir.mutate(dir.path, { onError: onPinError }),
     [unpinDir, onPinError],
   )
 
@@ -431,8 +442,13 @@ export default function BrowseScreen() {
             )}
           </TouchableOpacity>
           {isPinnedOpen ? (
-            <View style={styles.recentsList}>
-              {pinned.dirs.map((dir) => (
+            <ScrollView
+              style={{ maxHeight: accordionMaxHeight }}
+              contentContainerStyle={styles.recentsList}
+              nestedScrollEnabled
+              testID="pinned-dirs-list"
+            >
+              {previewPinnedDirs.map((dir) => (
                 <View key={dir.path} style={[styles.recentRow, actionsDisabled && styles.actionDisabled]}>
                   <TouchableOpacity
                     style={styles.pinnedStart}
@@ -462,7 +478,18 @@ export default function BrowseScreen() {
                   </TouchableOpacity>
                 </View>
               ))}
-            </View>
+              {hasMorePinned ? (
+                <TouchableOpacity
+                  style={[styles.displayAllBtn, actionsDisabled && styles.actionDisabled]}
+                  onPress={() => setShowAllPinned(true)}
+                  disabled={actionsDisabled}
+                  accessibilityRole="button"
+                  testID="pinned-dirs-display-all"
+                >
+                  <Text style={[styles.displayAllText, copyStyle]}>{t('nav.displayAll')}</Text>
+                </TouchableOpacity>
+              ) : null}
+            </ScrollView>
           ) : null}
         </View>
       ) : null}
@@ -488,7 +515,12 @@ export default function BrowseScreen() {
             )}
           </TouchableOpacity>
           {isRecentsOpen ? (
-            <View style={styles.recentsList}>
+            <ScrollView
+              style={{ maxHeight: accordionMaxHeight }}
+              contentContainerStyle={styles.recentsList}
+              nestedScrollEnabled
+              testID="recent-dirs-list"
+            >
               {previewRecentDirs.map((dir) => (
                 <TouchableOpacity
                   key={dir.path}
@@ -520,11 +552,20 @@ export default function BrowseScreen() {
                   <Text style={[styles.displayAllText, copyStyle]}>{t('nav.displayAll')}</Text>
                 </TouchableOpacity>
               ) : null}
-            </View>
+            </ScrollView>
           ) : null}
         </View>
       ) : null}
 
+      <RecentDirsModal
+        visible={showAllPinned}
+        dirs={pinned.dirs}
+        title={t('nav.allPinnedDirs')}
+        onClose={() => setShowAllPinned(false)}
+        onSelect={handleStartFromRecent}
+        onUnpin={unpinOne}
+        disabled={isStarting || actionsDisabled || pinBusy}
+      />
       <RecentDirsModal
         visible={showAllRecents}
         dirs={recentDirs}

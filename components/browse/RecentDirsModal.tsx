@@ -9,7 +9,7 @@ import {
 } from 'react-native'
 import { PaneModal } from '@/components/ui/PaneModal'
 import { useTranslation } from 'react-i18next'
-import { ClockCounterClockwise, CaretRight, MagnifyingGlass, X } from 'phosphor-react-native'
+import { ClockCounterClockwise, CaretRight, MagnifyingGlass, PushPin, PushPinSlash, X } from 'phosphor-react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { font, radius, spacing, type Theme } from '@/constants/theme'
 import { useTheme } from '@/contexts/ThemeContext'
@@ -22,15 +22,20 @@ export interface RecentDir {
   lastUsedAt: string
 }
 
+export type ListedDir = Pick<RecentDir, 'path' | 'name'>
+
 interface Props {
   visible: boolean
-  dirs: RecentDir[]
+  dirs: ListedDir[]
   onClose: () => void
-  onSelect: (dir: RecentDir) => void
+  onSelect: (dir: ListedDir) => void
   disabled?: boolean
+  title?: string
+  /** Presence turns the list into the pinned list: a pin icon and a per-row unpin button. */
+  onUnpin?: (dir: ListedDir) => void
 }
 
-export function RecentDirsModal({ visible, dirs, onClose, onSelect, disabled }: Props) {
+export function RecentDirsModal({ visible, dirs, onClose, onSelect, disabled, title, onUnpin }: Props) {
   const theme = useTheme()
   const directionStyle = useDirectionStyle()
   const { direction } = useAppDirection()
@@ -62,7 +67,7 @@ export function RecentDirsModal({ visible, dirs, onClose, onSelect, disabled }: 
     >
       <SafeAreaView style={[styles.root, directionStyle]} edges={['bottom']} testID="recent-dirs-modal">
         <View style={styles.header}>
-          <Text style={[styles.title, searchDirection]}>{t('nav.allRecentDirs')}</Text>
+          <Text style={[styles.title, searchDirection]}>{title ?? t('nav.allRecentDirs')}</Text>
           <TouchableOpacity
             onPress={onClose}
             accessibilityRole="button"
@@ -98,23 +103,41 @@ export function RecentDirsModal({ visible, dirs, onClose, onSelect, disabled }: 
             <Text style={[styles.empty, searchDirection]}>{t('nav.noMatchingDirs')}</Text>
           }
           renderItem={({ item }) => (
-            <TouchableOpacity
-              style={styles.row}
-              onPress={() => onSelect(item)}
-              disabled={disabled}
-              testID={`recent-dir-row-${item.path}`}
-            >
-              <ClockCounterClockwise size={18} color={theme.text.secondary} />
-              <View style={styles.textWrap}>
-                <Text style={[styles.name, ltrContentStyle]} numberOfLines={1}>
-                  {item.name}
-                </Text>
-                <Text style={[styles.path, ltrContentStyle]} numberOfLines={1}>
-                  {item.path}
-                </Text>
-              </View>
-              <CaretRight size={16} color={theme.text.secondary} />
-            </TouchableOpacity>
+            <View style={styles.row}>
+              <TouchableOpacity
+                style={styles.rowStart}
+                onPress={() => onSelect(item)}
+                disabled={disabled}
+                testID={`recent-dir-row-${item.path}`}
+              >
+                {onUnpin ? (
+                  <PushPin size={18} color={theme.text.secondary} weight="fill" />
+                ) : (
+                  <ClockCounterClockwise size={18} color={theme.text.secondary} />
+                )}
+                <View style={styles.textWrap}>
+                  <Text style={[styles.name, ltrContentStyle]} numberOfLines={1}>
+                    {item.name}
+                  </Text>
+                  <Text style={[styles.path, ltrContentStyle]} numberOfLines={1}>
+                    {item.path}
+                  </Text>
+                </View>
+                {onUnpin ? null : <CaretRight size={16} color={theme.text.secondary} />}
+              </TouchableOpacity>
+              {onUnpin ? (
+                <TouchableOpacity
+                  onPress={() => onUnpin(item)}
+                  disabled={disabled}
+                  hitSlop={8}
+                  accessibilityRole="button"
+                  accessibilityLabel={t('nav.unpinDirectory', { name: item.name })}
+                  testID={`unpin-dir-row-${item.path}`}
+                >
+                  <PushPinSlash size={18} color={theme.text.secondary} />
+                </TouchableOpacity>
+              ) : null}
+            </View>
           )}
         />
       </SafeAreaView>
@@ -181,6 +204,12 @@ function makeStyles(theme: Theme) {
       gap: spacing.md,
       borderBottomWidth: StyleSheet.hairlineWidth,
       borderBottomColor: theme.border,
+    },
+    rowStart: {
+      flex: 1,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.md,
     },
     textWrap: {
       flex: 1,
