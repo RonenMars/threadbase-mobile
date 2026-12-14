@@ -31,6 +31,7 @@ import { ServersStatusModal } from '@/components/servers/ServersStatusModal'
 import { PairScannerModal } from '@/components/pair/PairScannerModal'
 import { PairCameraIdentityCard } from '@/components/pair/PairCameraIdentityCard'
 import { formatFingerprint } from '@/services/e2ee/fingerprint'
+import { authToken } from '@/services/authed-fetch'
 import { wsManager } from '@/services/ws-client'
 import type { ExchangeResult } from '@/services/pair-exchange'
 import { QrCode, CaretRight } from 'phosphor-react-native'
@@ -480,7 +481,7 @@ await refreshServerInfo(serverId)
     })
     if (typeof addResult === 'string') {
       const server = useServersStore.getState().servers[addResult]
-      wsManager.connect(addResult, result.url, result.apiKey, {
+      wsManager.connect(addResult, result.url, server ? authToken(server) : result.apiKey, {
         serverPublicKey: server?.serverPublicKey,
         requireEncryption: server?.requireEncryption,
         publicUrl: server?.publicUrl,
