@@ -32,6 +32,8 @@ import { makeStyles as makeSearchStyles } from '@/components/sessions/SearchStyl
 import { FilterPresets } from '@/components/servers/FilterPresets'
 import { useAppDirection } from '@/lib/rtl'
 import { useWebSplit } from '@/lib/webModal'
+import { useDockedSidebar } from '@/components/sessions/DockedSidebar'
+import { SidebarRail } from '@/components/sessions/SidebarRail'
 import type { MergedItem } from '@/components/sessions/now/mergedItems'
 import { FilterSortSheet } from '@/components/servers/FilterSortSheet'
 import { isPresentationLive } from '@/lib/sessionPresentation'
@@ -43,7 +45,7 @@ import { ListBottomScrim } from '@/components/sessions/shared/ListBottomScrim'
 import { useHideOnScrollDown } from '@/hooks/useHideOnScrollDown'
 import { NoServersWelcome } from '@/components/servers/NoServersWelcome'
 import { NewSessionServerPicker } from '@/components/servers/NewSessionServerPicker'
-import { MagnifyingGlass, SlidersHorizontal, Gear, Kanban, ListBullets } from 'phosphor-react-native'
+import { MagnifyingGlass, SlidersHorizontal, Gear, Kanban, ListBullets, SidebarSimple } from 'phosphor-react-native'
 import { QuickAccessStrip } from '@/components/quick-access/QuickAccessStrip'
 import { clientLog } from '@/lib/clientLog'
 import { LoadingOverlay } from '@/components/ui/LoadingOverlay'
@@ -83,6 +85,7 @@ const EMPTY_CONVERSATIONS: MultiConversation[] = []
 const CHROME_ESTIMATE = 120
 /** Below this the five header controls need the title's room; the app icon stays. */
 const HEADER_TITLE_MIN_WIDTH = 330
+const COLLAPSE_BUTTON_WIDTH = 32 + spacing.xs
 
 
 // Warming / upgrade banners stay in the scrolling header. Fetch errors
@@ -155,7 +158,10 @@ export function ProjectsHub() {
   const showSubagents = hubTab === 'subagents'
   const showBoard = useSettingsStore((s) => s.boardOpen)
   const setBoardOpen = useSettingsStore((s) => s.setBoardOpen)
-  const { width: screenWidth } = useWindowDimensions()
+  const { width: windowWidth } = useWindowDimensions()
+  const sidebar = useDockedSidebar()
+  // Docked, the header has one more button and only the sidebar's width.
+  const titleRoom = sidebar ? sidebar.width - COLLAPSE_BUTTON_WIDTH : windowWidth
   const onLayoutTab = hubTab === 'layout'
   const router = useRouter()
   const sessionsLayout = useSettingsStore((s) => s.sessionsLayout)
@@ -484,7 +490,7 @@ export function ProjectsHub() {
       <View style={styles.header}>
         <View style={styles.headerLeft}>
           <HeaderBrandMark />
-          {screenWidth >= HEADER_TITLE_MIN_WIDTH ? <Text style={styles.headerTitle} numberOfLines={1}>{t('shared:app.title')}</Text> : null}
+          {titleRoom >= HEADER_TITLE_MIN_WIDTH ? <Text style={styles.headerTitle} numberOfLines={1}>{t('shared:app.title')}</Text> : null}
         </View>
 
         {/* Right: search, filter, settings */}
@@ -530,6 +536,18 @@ export function ProjectsHub() {
           >
             <Gear size={20} color={theme.text.secondary} />
           </Pressable>
+          {sidebar ? (
+            <Pressable
+              testID="sidebar-collapse-btn"
+              onPress={() => sidebar.setCollapsed(true)}
+              hitSlop={8}
+              style={({ pressed }) => [styles.headerButton, { opacity: pressed ? 0.5 : 1 }]}
+              accessibilityRole="button"
+              accessibilityLabel={t('splitPane.collapse')}
+            >
+              <SidebarSimple size={20} color={theme.text.secondary} />
+            </Pressable>
+          ) : null}
         </View>
       </View>
 
@@ -637,6 +655,91 @@ export function ProjectsHub() {
       ) : null}
     </>
   )
+
+  const modals = (
+    <>
+      <FilterSortSheet
+        visible={sheetOpen}
+        onClose={() => setSheetOpen(false)}
+        order={sortBy}
+        onChangeOrder={setSortBy}
+        direction={sortOrder}
+        onChangeDirection={setSortOrder}
+        filters={filters}
+        onChangeFilters={setFilters}
+        tierCounts={tierCounts}
+        providerCounts={providerCounts}
+        resultCount={resultCount}
+        treeView={sessionsTreeView}
+        onChangeTreeView={setSessionsTreeView}
+        boardMode={showBoard}
+        subagentsOnly={subagentsOnly}
+        onChangeSubagentsOnly={setSubagentsOnly}
+      />
+      <NewSessionServerPicker
+        visible={pickerVisible}
+        serverIds={activeServerIds}
+        servers={servers}
+        onPick={startSessionOn}
+        onClose={() => setPickerVisible(false)}
+      />
+      <ServerErrorModal
+        visible={browseErrorServerId !== null}
+        server={browseErrorServerId ? servers[browseErrorServerId] ?? null : null}
+        onClose={() => setBrowseErrorServerId(null)}
+      />
+      <CacheAlertModal
+        visible={cacheAlertModalServerId !== null}
+        serverId={cacheAlertModalServerId}
+        onClose={() => setCacheAlertModalServerId(null)}
+        onResolved={(backupPath) => {
+          setCacheAlertModalServerId(null)
+          const message = backupPath
+            ? t('cacheAlert.successToast', { ns: 'servers', backupPath })
+            : t('cacheAlert.successToastNoBackup', { ns: 'servers' })
+          setCacheAlertToast(message)
+          setTimeout(() => setCacheAlertToast(null), 3000)
+        }}
+      />
+
+      <LoadingOverlay
+        visible={showLoadingModal}
+        done={sessionsDone}
+        loaded={sessionsLoaded}
+        total={sessionsTotal}
+        inFlightCount={sessionsInFlight}
+      />
+    </>
+  )
+
+  if (sidebar?.collapsed) {
+    const expand = () => sidebar.setCollapsed(false)
+    return (
+      <View style={styles.container} testID="hub-screen">
+        {activeServerIds.map((sid) => <SessionNamesSyncer key={sid} serverId={sid} />)}
+        <SidebarRail
+          activeView={showBoard ? 'board' : showSubagents ? 'subagents' : sessionsLayout}
+          needsYouCount={needsYouAvailable}
+          status={<HomeStatusPill onPress={openStatusSurface} suppressAlerts={allServersFailed} />}
+          onExpand={expand}
+          onSelectView={(view) => {
+            setBoardOpen(view === 'board')
+            if (view === 'subagents') setHubTab('subagents')
+            else if (view !== 'board') { setHubTab('layout'); setSessionsLayout(view) }
+            expand()
+          }}
+          onSearch={() => { setSearchOpen(true); expand() }}
+          onNewSession={() => {
+            // The "add a server first" hint is drawn over the open list.
+            if (activeServerIds.length === 0) expand()
+            handleFABPress()
+          }}
+          onSettings={() => router.push('/settings')}
+        />
+        {modals}
+      </View>
+    )
+  }
 
   return (
     <View style={styles.container} testID="hub-screen">
@@ -755,59 +858,7 @@ export function ProjectsHub() {
         />
       )}
 
-      {/* Modals & Sheets */}
-      <FilterSortSheet
-        visible={sheetOpen}
-        onClose={() => setSheetOpen(false)}
-        order={sortBy}
-        onChangeOrder={setSortBy}
-        direction={sortOrder}
-        onChangeDirection={setSortOrder}
-        filters={filters}
-        onChangeFilters={setFilters}
-        tierCounts={tierCounts}
-        providerCounts={providerCounts}
-        resultCount={resultCount}
-        treeView={sessionsTreeView}
-        onChangeTreeView={setSessionsTreeView}
-        boardMode={showBoard}
-        subagentsOnly={subagentsOnly}
-        onChangeSubagentsOnly={setSubagentsOnly}
-      />
-      <NewSessionServerPicker
-        visible={pickerVisible}
-        serverIds={activeServerIds}
-        servers={servers}
-        onPick={startSessionOn}
-        onClose={() => setPickerVisible(false)}
-      />
-      <ServerErrorModal
-        visible={browseErrorServerId !== null}
-        server={browseErrorServerId ? servers[browseErrorServerId] ?? null : null}
-        onClose={() => setBrowseErrorServerId(null)}
-      />
-      <CacheAlertModal
-        visible={cacheAlertModalServerId !== null}
-        serverId={cacheAlertModalServerId}
-        onClose={() => setCacheAlertModalServerId(null)}
-        onResolved={(backupPath) => {
-          setCacheAlertModalServerId(null)
-          const message = backupPath
-            ? t('cacheAlert.successToast', { ns: 'servers', backupPath })
-            : t('cacheAlert.successToastNoBackup', { ns: 'servers' })
-          setCacheAlertToast(message)
-          setTimeout(() => setCacheAlertToast(null), 3000)
-        }}
-      />
-
-      <LoadingOverlay
-        visible={showLoadingModal}
-        done={sessionsDone}
-        loaded={sessionsLoaded}
-        total={sessionsTotal}
-        inFlightCount={sessionsInFlight}
-      />
-
+      {modals}
     </View>
   )
 }

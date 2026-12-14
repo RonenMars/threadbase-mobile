@@ -2,14 +2,15 @@ import React from 'react'
 import { Modal, Platform, StyleSheet, View, useWindowDimensions, type ModalProps, type ViewStyle } from 'react-native'
 import { useTheme } from '@/contexts/ThemeContext'
 import { layoutDirectionStyle, useAppDirection } from '@/lib/rtl'
-import { WEB_FRAME_GUTTER, WEB_MAX_CONTENT_WIDTH, WEB_SPLIT_LIST_WIDTH, WEB_SPLIT_MIN_WIDTH } from '@/lib/webModal'
+import { WEB_FRAME_GUTTER, WEB_MAX_CONTENT_WIDTH, WEB_SPLIT_MIN_WIDTH, useSplitListWidth } from '@/lib/webModal'
 
 // Padding that puts a full-window overlay exactly over the pane the screen
 // lives in: the centered 768px frame, or the right pane when the list is docked.
 function useWebPaneInset(): ViewStyle | null {
   const { width } = useWindowDimensions()
   const { direction } = useAppDirection()
-  if (Platform.OS !== 'web' || width <= WEB_MAX_CONTENT_WIDTH) return null
+  const listWidth = useSplitListWidth()
+  if (width <= WEB_MAX_CONTENT_WIDTH) return null
   if (width < WEB_SPLIT_MIN_WIDTH) {
     return { paddingHorizontal: (width - WEB_MAX_CONTENT_WIDTH) / 2, paddingVertical: WEB_FRAME_GUTTER }
   }
@@ -17,7 +18,7 @@ function useWebPaneInset(): ViewStyle | null {
   return {
     ...layoutDirectionStyle(direction),
     paddingVertical: WEB_FRAME_GUTTER,
-    paddingStart: WEB_FRAME_GUTTER + WEB_SPLIT_LIST_WIDTH,
+    paddingStart: WEB_FRAME_GUTTER + listWidth,
     paddingEnd: WEB_FRAME_GUTTER,
   }
 }
@@ -27,7 +28,11 @@ function useWebPaneInset(): ViewStyle | null {
  * renders every Modal over the whole browser window, so a "full screen" sheet
  * stretched to 2500px; native and narrow web are unchanged.
  */
-export function PaneModal({ children, ...props }: ModalProps) {
+export function PaneModal(props: ModalProps) {
+  return Platform.OS === 'web' ? <WebPaneModal {...props} /> : <Modal {...props} />
+}
+
+function WebPaneModal({ children, ...props }: ModalProps) {
   const theme = useTheme()
   const inset = useWebPaneInset()
   if (!inset) return <Modal {...props}>{children}</Modal>

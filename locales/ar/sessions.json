@@ -385,6 +385,9 @@
   },
   "splitPane": {
     "placeholder": "اختر جلسة",
-    "placeholderSubtitle": "اختر جلسة من القائمة لفتحها هنا."
+    "placeholderSubtitle": "اختر جلسة من القائمة لفتحها هنا.",
+    "collapse": "طي الشريط الجانبي",
+    "expand": "توسيع الشريط الجانبي",
+    "resize": "تغيير عرض الشريط الجانبي"
   }
 }

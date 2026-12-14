@@ -14,6 +14,7 @@ import {
   DEFAULT_SESSION_LEAVE_ACTION,
   type SessionLeaveAction,
 } from '@/lib/sessionLeavePolicy'
+import { SIDEBAR_DEFAULT_WIDTH, clampSidebarWidth } from '@/lib/sidebarWidth'
 import { getLocales } from 'expo-localization'
 import { resolveSupportedLocale, SUPPORTED_LOCALES, type SupportedLocale } from '@/lib/locale'
 
@@ -71,6 +72,8 @@ interface SettingsStore {
    *  card list. Toggled from the Filter & Sort drawer. */
   sessionsTreeView: boolean
   boardOpen: boolean
+  sidebarCollapsed: boolean
+  sidebarWidth: number
   boardColumn: BoardColumnId | null
   /**
    * Renders agent markdown in the terminal transcript instead of its source.
@@ -119,6 +122,8 @@ interface SettingsStore {
   setSessionsLayout: (v: SessionsLayout) => void
   setSessionsTreeView: (v: boolean) => void
   setBoardOpen: (v: boolean) => void
+  setSidebarCollapsed: (v: boolean) => void
+  setSidebarWidth: (v: number) => void
   setBoardColumn: (v: BoardColumnId) => void
   setTerminalRenderMarkdown: (v: boolean) => void
   setShowProviderVersionWarning: (v: boolean) => void
@@ -166,6 +171,8 @@ interface PersistedSettings {
   sessionsLayout: SessionsLayout
   sessionsTreeView: boolean
   boardOpen: boolean
+  sidebarCollapsed: boolean
+  sidebarWidth: number
   boardColumn: BoardColumnId | null
   terminalRenderMarkdown: boolean
   showProviderVersionWarning: boolean
@@ -232,6 +239,8 @@ export const useSettingsStore = create<SettingsStore>((set) => ({
   sessionsLayout: 'now',
   sessionsTreeView: false,
   boardOpen: false,
+  sidebarCollapsed: false,
+  sidebarWidth: SIDEBAR_DEFAULT_WIDTH,
   boardColumn: null,
   terminalRenderMarkdown: true,
   showProviderVersionWarning: false,
@@ -269,6 +278,8 @@ export const useSettingsStore = create<SettingsStore>((set) => ({
   setSessionsLayout: (sessionsLayout) => set({ sessionsLayout }),
   setSessionsTreeView: (sessionsTreeView) => set({ sessionsTreeView }),
   setBoardOpen: (boardOpen) => set({ boardOpen }),
+  setSidebarCollapsed: (sidebarCollapsed) => set({ sidebarCollapsed }),
+  setSidebarWidth: (sidebarWidth) => set({ sidebarWidth: clampSidebarWidth(sidebarWidth) }),
   setBoardColumn: (boardColumn) => set({ boardColumn }),
   setTerminalRenderMarkdown: (terminalRenderMarkdown) => set({ terminalRenderMarkdown }),
   setShowProviderVersionWarning: (showProviderVersionWarning) =>
@@ -315,6 +326,8 @@ export const useSettingsStore = create<SettingsStore>((set) => ({
         sessionsLayout: coerceSessionsLayout(parsed.sessionsLayout),
         sessionsTreeView: parsed.sessionsTreeView ?? state.sessionsTreeView,
         boardOpen: parsed.boardOpen ?? state.boardOpen,
+        sidebarCollapsed: parsed.sidebarCollapsed ?? state.sidebarCollapsed,
+        sidebarWidth: clampSidebarWidth(parsed.sidebarWidth ?? state.sidebarWidth),
         boardColumn: coerceBoardColumn(parsed.boardColumn) ?? state.boardColumn,
         terminalRenderMarkdown: parsed.terminalRenderMarkdown ?? state.terminalRenderMarkdown,
         showProviderVersionWarning:
@@ -379,6 +392,8 @@ export function persistSettingsNow(): Promise<void> {
     sessionsLayout: state.sessionsLayout,
     sessionsTreeView: state.sessionsTreeView,
     boardOpen: state.boardOpen,
+    sidebarCollapsed: state.sidebarCollapsed,
+    sidebarWidth: state.sidebarWidth,
     boardColumn: state.boardColumn,
     terminalRenderMarkdown: state.terminalRenderMarkdown,
     showProviderVersionWarning: state.showProviderVersionWarning,
