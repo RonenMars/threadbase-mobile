@@ -81,9 +81,8 @@
     "errorBadge": "שגיאה",
     "toolFallback": "כלי",
     "queued": "בתור",
-    "notSent": "לא נשלח",
-    "retry": "נסה שוב",
-    "notConfirmed": "לא אושר, בדוק את הטרמינל"
+    "notDelivered": "ההודעה שלך לא נמסרה",
+    "resend": "שלח שוב"
   },
   "thinking": {
     "label": "חשיבה",

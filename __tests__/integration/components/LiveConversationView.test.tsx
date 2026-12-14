@@ -16,6 +16,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { createWrapper } from '@/test-utils'
 import { useServersStore } from '@/stores/servers'
 import { usePendingSendsStore } from '@/stores/pendingSends'
+import { useAttachmentDraftsStore } from '@/stores/attachmentDrafts'
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import type { Message, Prompt, Session } from '@/types/api'
 
@@ -1358,19 +1359,23 @@ describe('LiveConversationView — a send the agent never submitted', () => {
     await sendText(text)
   }
 
-  it('marks the bubble Not sent when the session reports its prompt count, and Retry sends Enter only', async () => {
+  const resend = async () => {
+    await fireEvent.press(screen.getByTestId('pending-send-not-delivered'))
+    await fireEvent.press(screen.getByTestId('pending-send-resend'))
+  }
+
+  it('marks a send the session reports as not submitted, and Resend sends Enter only', async () => {
     const view = await renderView()
     await sendWithCount('ship it', 7)
-    expect(screen.queryByTestId('pending-send-not-sent')).toBeNull()
+    expect(screen.queryByTestId('pending-send-not-delivered')).toBeNull()
 
     mockInputNotSubmitted = { promptCount: 7, at: '2026-11-21T09:00:00Z' }
     await rerenderView(view)
-    expect(screen.getByTestId('pending-send-not-sent')).toBeTruthy()
 
-    await fireEvent.press(screen.getByTestId('pending-send-retry'))
+    await resend()
     expect(mockSendKeysAsync).toHaveBeenCalledWith('\r')
     expect(mockMutateAsync).toHaveBeenCalledTimes(1)
-    expect(screen.queryByTestId('pending-send-not-sent')).toBeNull()
+    expect(screen.queryByTestId('pending-send-not-delivered')).toBeNull()
     expect(renderedTexts()).toEqual(['ship it'])
   })
 
@@ -1379,7 +1384,7 @@ describe('LiveConversationView — a send the agent never submitted', () => {
     await sendWithCount('ship it', 7)
     mockInputNotSubmitted = { promptCount: 6, at: '2026-11-21T09:00:00Z' }
     await rerenderView(view)
-    expect(screen.queryByTestId('pending-send-not-sent')).toBeNull()
+    expect(screen.queryByTestId('pending-send-not-delivered')).toBeNull()
   })
 
   it('flags only the latest bubble when two share a prompt count', async () => {
@@ -1388,9 +1393,9 @@ describe('LiveConversationView — a send the agent never submitted', () => {
     await sendWithCount('two', 3)
     mockInputNotSubmitted = { promptCount: 3, at: '2026-11-21T09:00:00Z' }
     await rerenderView(view)
-    expect(screen.getAllByTestId('pending-send-not-sent')).toHaveLength(1)
-    // The older one would have a newer bubble after it, which blocks Retry.
-    expect(screen.getByTestId('pending-send-retry').props.accessibilityState?.disabled).toBe(false)
+    expect(screen.getAllByTestId('pending-send-not-delivered')).toHaveLength(1)
+    // The older one would have a newer bubble after it, which blocks Resend.
+    expect(screen.getByTestId('pending-send-not-delivered').props.accessibilityState?.disabled).toBe(false)
   })
 
   it('treats the echo as sent, even after the bubble was flagged', async () => {
@@ -1402,29 +1407,98 @@ describe('LiveConversationView — a send the agent never submitted', () => {
     mockLive = [userEcho('ship it')]
     await rerenderView(view)
     expect(renderedTexts()).toEqual(['ship it'])
-    expect(screen.queryByTestId('pending-send-not-sent')).toBeNull()
+    expect(screen.queryByTestId('pending-send-not-delivered')).toBeNull()
     expect(usePendingSendsStore.getState().byKey).toEqual({})
   })
 
-  it('shows Not confirmed after 10 s with no echo, and clears it when the echo lands late', async () => {
+  const wait = (ms: number) =>
+    act(async () => {
+      jest.advanceTimersByTime(ms)
+    })
+
+  it('marks a send with no echo after 10 s, and clears the mark when the echo lands late', async () => {
     const view = await renderView()
     // Faked only after the first commit: rendering under fake timers stalls once an
     // earlier test in this file has left a sync act() behind.
     jest.useFakeTimers()
     await sendWithCount('ship it', 7)
-    await act(async () => {
-      jest.advanceTimersByTime(9_900)
-    })
-    expect(screen.queryByTestId('pending-send-unconfirmed')).toBeNull()
-    await act(async () => {
-      jest.advanceTimersByTime(200)
-    })
-    expect(screen.getByTestId('pending-send-unconfirmed')).toBeTruthy()
+    await wait(9_900)
+    expect(screen.queryByTestId('pending-send-not-delivered')).toBeNull()
+    await wait(200)
+    expect(screen.getByTestId('pending-send-not-delivered')).toBeTruthy()
 
     mockLive = [userEcho('ship it')]
     await rerenderView(view)
-    expect(screen.queryByTestId('pending-send-unconfirmed')).toBeNull()
+    expect(screen.queryByTestId('pending-send-not-delivered')).toBeNull()
     expect(renderedTexts()).toEqual(['ship it'])
+  })
+
+  it('stays Queued while the agent works, and gets the mark only 10 s after the turn ends', async () => {
+    const view = await renderView()
+    jest.useFakeTimers()
+    mockSessionStatus = 'running'
+    await rerenderView(view)
+    await sendWithCount('ship it', 7)
+    await wait(30_000)
+    expect(screen.queryByTestId('pending-send-not-delivered')).toBeNull()
+    expect(screen.getByTestId('message-queued')).toBeTruthy()
+
+    mockSessionStatus = 'waiting_input'
+    await rerenderView(view)
+    await wait(9_900)
+    expect(screen.queryByTestId('pending-send-not-delivered')).toBeNull()
+    await wait(200)
+    expect(screen.getByTestId('pending-send-not-delivered')).toBeTruthy()
+
+    // A later turn does not move a lost send back into the queue.
+    mockSessionStatus = 'running'
+    await rerenderView(view)
+    expect(screen.getByTestId('pending-send-not-delivered')).toBeTruthy()
+    expect(screen.queryByTestId('message-queued')).toBeNull()
+  })
+
+  it('Resend types a lost message again, attachments included, and keeps one bubble', async () => {
+    await renderView()
+    jest.useFakeTimers()
+    usePendingSendsStore.getState().add('srv1::sess1', {
+      id: 'optimistic-old', text: 'ship it', payload: 'ship it @/tmp/a.png', sentAt: Date.now(),
+    })
+    await wait(10_100)
+
+    await resend()
+    expect(mockSendKeysAsync).not.toHaveBeenCalled()
+    expect(mockMutateAsync).toHaveBeenCalledTimes(1)
+    expect(mockMutateAsync.mock.calls[0][0]).toMatchObject({ input: 'ship it @/tmp/a.png' })
+    expect(renderedTexts()).toEqual(['ship it'])
+    expect(screen.queryByTestId('pending-send-not-delivered')).toBeNull()
+  })
+
+  it('stores what was posted when it differs from what the bubble shows', async () => {
+    await renderView()
+    await act(async () => {
+      useAttachmentDraftsStore.getState().update('srv1::sess1', () => [
+        { id: 'a1', path: '/tmp/a.png', originalName: 'a.png', sizeBytes: 1, mimeType: 'image/png', localUri: 'file:///a.png' },
+      ])
+    })
+    await sendText('ship it')
+
+    expect(usePendingSendsStore.getState().byKey['srv1::sess1']?.[0]).toMatchObject({
+      text: 'ship it',
+      payload: '@/tmp/a.png ship it',
+    })
+    useAttachmentDraftsStore.setState({ byKey: {} })
+  })
+
+  it('keeps the bubble and its mark when Resend fails', async () => {
+    await renderView()
+    jest.useFakeTimers()
+    await sendWithCount('ship it', 7)
+    await wait(10_100)
+
+    mockMutateAsync.mockRejectedValueOnce(new Error('offline'))
+    await resend()
+    expect(renderedTexts()).toEqual(['ship it'])
+    expect(screen.getByTestId('pending-send-not-delivered')).toBeTruthy()
   })
 
   it('keeps an unconfirmed bubble through a history refetch that lacks its echo', async () => {
@@ -1455,20 +1529,20 @@ describe('LiveConversationView — a send the agent never submitted', () => {
     mockInputNotSubmitted = { promptCount: 7, at: '2026-11-21T09:00:00Z' }
     await renderView()
     expect(renderedTexts()).toEqual(['ship it'])
-    expect(screen.getByTestId('pending-send-not-sent')).toBeTruthy()
+    expect(screen.getByTestId('pending-send-not-delivered')).toBeTruthy()
   })
 
-  it('disables Retry while a newer message is still pending', async () => {
+  it('disables the mark while a newer message is still pending', async () => {
     const view = await renderView()
     await sendWithCount('one', 3)
     await sendWithCount('two', 4)
     mockInputNotSubmitted = { promptCount: 3, at: '2026-11-21T09:00:00Z' }
     await rerenderView(view)
 
-    const retry = screen.getByTestId('pending-send-retry')
-    expect(retry.props.accessibilityState?.disabled).toBe(true)
-    await fireEvent.press(retry)
-    expect(mockSendKeysAsync).not.toHaveBeenCalled()
+    const mark = screen.getByTestId('pending-send-not-delivered')
+    expect(mark.props.accessibilityState?.disabled).toBe(true)
+    await fireEvent.press(mark)
+    expect(screen.queryByTestId('pending-send-resend')).toBeNull()
   })
 })
 

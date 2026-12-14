@@ -79,9 +79,8 @@
     "errorBadge": "Error",
     "toolFallback": "Tool",
     "queued": "Queued",
-    "notSent": "Not sent",
-    "retry": "Retry",
-    "notConfirmed": "Not confirmed, check the terminal"
+    "notDelivered": "Your message was not delivered",
+    "resend": "Resend"
   },
   "thinking": {
     "label": "Reasoning",
