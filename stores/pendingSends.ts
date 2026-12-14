@@ -10,13 +10,15 @@ import AsyncStorage from '@react-native-async-storage/async-storage'
 export interface PendingSend {
   id: string
   text: string
+  /** What was posted, when it differs from `text` (attachment refs); Resend posts it again. */
+  payload?: string
   /** Sent with the prompt; the echo carries it back, so a reloaded bubble still matches by id. */
   clientMessageId?: string
   /** The streamer's prompt count for this send, from the POST /input reply. */
   promptCount?: number
-  /** Epoch ms of the POST 200; starts the "not confirmed" fallback. */
+  /** Epoch ms of the POST 200; only an acknowledged send can be flagged as not delivered. */
   sentAt?: number
-  /** No echo arrived within the fallback window. */
+  /** The turn was over and no echo arrived within the fallback window: not delivered. */
   unconfirmed?: boolean
   /** `inputNotSubmitted.at` this bubble already retried, so the flag stops showing. */
   retriedFor?: string
@@ -28,7 +30,7 @@ interface PendingSendsStore {
   byKey: Record<string, PendingSend[]>
   add: (key: string, send: PendingSend) => void
   update: (key: string, id: string, patch: Partial<PendingSend>) => void
-  /** The POST /input returned 200: start the fallback clock. */
+  /** The POST /input returned 200. */
   markSent: (key: string, id: string, promptCount?: number) => void
   remove: (key: string, ids: string[]) => void
 }

@@ -1,6 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   Alert,
+  Modal,
+  Pressable,
   StyleSheet,
   Text,
   TouchableOpacity,
@@ -44,7 +46,8 @@ import { wsManager } from '@/services/ws-client'
 import { markSessionUsed } from '@/lib/sessionUsage'
 import type { Message, Session } from '@/types/api'
 import { useTheme } from '@/contexts/ThemeContext'
-import { font, spacing, type Theme } from '@/constants/theme'
+import { webSheetWidth } from '@/lib/webModal'
+import { font, radius, spacing, type Theme } from '@/constants/theme'
 import { COPILOT_PROVIDER, type ProviderName } from '@/constants/providers'
 import { pendingSendsKey, usePendingSendsStore, type PendingSend } from '@/stores/pendingSends'
 import { preferRawTerminal } from '@/lib/renderConfidence'
@@ -54,7 +57,7 @@ import { SESSION_HISTORY_MAX_BYTES } from '@/constants/sessionHistory'
 import { useInitialScrollToEnd } from '@/hooks/useInitialScrollToEnd'
 import { CHAT_ANCHOR, MESSAGE_LIST_PROPS, useVirtualizedMessageList } from '@/hooks/useVirtualizedMessageList'
 import { generateUUID } from '@/services/device-id'
-import { ArrowClockwise, CaretDown, Question, WarningCircle } from 'phosphor-react-native'
+import { ArrowClockwise, CaretDown, Question, WarningCircle, X } from 'phosphor-react-native'
 
 interface Props {
   serverId: string
@@ -209,6 +212,11 @@ export function LiveConversationView({
   const { data: session } = useSessionDetail(serverId, sessionId)
   const turnInFlight = isWorkingTurn(session)
 
+  const unconfirmedIds = useMemo(
+    () => new Set(pending.filter((p) => p.unconfirmed).map((p) => p.id)),
+    [pending],
+  )
+
   // Memoized so `data` keeps its identity across unrelated re-renders.
   // FlashList runs its autoscroll-to-bottom check on every `data` identity
   // change, so a fresh array from e.g. the jump-to-latest FAB toggling
@@ -254,7 +262,9 @@ export function LiveConversationView({
 
     // A send made mid-turn waits behind the reply in progress, so it goes after
     // the live messages; once the turn ends it falls back to the inline slot.
-    const queued = turnInFlight ? stillPending.filter((m) => queuedSendIds.includes(m.id)) : []
+    const queued = turnInFlight
+      ? stillPending.filter((m) => queuedSendIds.includes(m.id) && !unconfirmedIds.has(m.id))
+      : []
     const inline = stillPending.filter((m) => !queued.includes(m))
 
     // Order: historical → optimistic user bubble → live WS messages → queued sends.
@@ -269,26 +279,22 @@ export function LiveConversationView({
       thinkingMessageLines: liveAssistantLines,
       echoedIds: pendingSends.filter((m) => !stillPending.includes(m)).map((m) => m.id),
     }
-  }, [data?.messages, liveMessages, pendingSends, queuedSendIds, turnInFlight])
+  }, [data?.messages, liveMessages, pendingSends, queuedSendIds, turnInFlight, unconfirmedIds])
 
   useEffect(() => {
     if (echoedIds.length) removePending(pendingKey, echoedIds)
   }, [echoedIds, pendingKey, removePending])
 
-  // Copilot never echoes, so its sends would all read "Not confirmed".
+  // Copilot never echoes, so all its sends would be flagged. A working agent holds
+  // the message in its own queue, so the window starts only once the turn is over.
   const confirmsByEcho = provider !== COPILOT_PROVIDER
   useEffect(() => {
-    if (!confirmsByEcho) return
+    if (!confirmsByEcho || turnInFlight) return
     const timers = pending
       .filter((p) => p.sentAt !== undefined && !p.unconfirmed)
-      .map((p) =>
-        setTimeout(
-          () => updatePending(pendingKey, p.id, { unconfirmed: true }),
-          Math.max(0, (p.sentAt ?? 0) + UNCONFIRMED_AFTER_MS - Date.now()),
-        ),
-      )
+      .map((p) => setTimeout(() => updatePending(pendingKey, p.id, { unconfirmed: true }), UNCONFIRMED_AFTER_MS))
     return () => timers.forEach(clearTimeout)
-  }, [confirmsByEcho, pending, pendingKey, updatePending])
+  }, [confirmsByEcho, turnInFlight, pending, pendingKey, updatePending])
 
   // The streamer's verdict on the latest send carrying that prompt count. The
   // session record holds it, so it also survives a reload or a missed frame.
@@ -303,11 +309,6 @@ export function LiveConversationView({
   const notSentId = notSentIndex >= 0 ? pending[notSentIndex].id : undefined
   // Enter would submit whatever sits in the box now, which is the newer send.
   const retryBlocked = notSentIndex >= 0 && notSentIndex < pending.length - 1
-  const unconfirmedIds = useMemo(
-    () => new Set(pending.filter((p) => p.unconfirmed).map((p) => p.id)),
-    [pending],
-  )
-
   // Keep session status fresh: subscribe to WS session_update so the cache
   // updates immediately when the agent finishes (status: running → idle).
   // Without this, useSessionDetail has no refetchInterval and the thinking
@@ -481,6 +482,12 @@ export function LiveConversationView({
 
   const isConnected = () => wsManager.getClient(serverId)?.status() === 'connected'
 
+  const jumpToLatest = useCallback(() => {
+    listRef.current?.scrollToEnd({ animated: true })
+    setShowJumpToLatest(false)
+    setNewResponseBelow(false)
+  }, [])
+
   // Append the user's own message optimistically and fire the send. The
   // optimistic bubble shows what the user typed; the payload may also carry
   // attachment @refs. Composer text/attachments stay until this resolves —
@@ -498,7 +505,12 @@ export function LiveConversationView({
     const clientMessageId = optimisticText ? generateUUID() : undefined
     const optimisticId = clientMessageId ? newOptimisticId() : undefined
     if (optimisticId) {
-      addPending(pendingKey, { id: optimisticId, text: optimisticText, clientMessageId })
+      addPending(pendingKey, {
+        id: optimisticId,
+        text: optimisticText,
+        payload: payload === optimisticText ? undefined : payload,
+        clientMessageId,
+      })
       if (turnInFlight) setQueuedSendIds((prev) => [...prev, optimisticId])
       sawRunning.current = false
       setAwaitingTurn(true)
@@ -537,6 +549,27 @@ export function LiveConversationView({
       Alert.alert(tTerminal('dialog.sendFailedTitle'), err instanceof Error ? err.message : String(err))
     }
   }, [notSentId, retryBlocked, notSubmittedAt, pendingKey, updatePending, sendKeysAsync, tTerminal])
+
+  // A ref keeps `resendLost` stable, so renderItem does not change on every render.
+  const sendRef = useRef(send)
+  useEffect(() => {
+    sendRef.current = send
+  })
+  // The transcript never got it, so the whole message is posted again.
+  const resendLost = useCallback(
+    async (id: string) => {
+      const lost = usePendingSendsStore.getState().byKey[pendingKey]?.find((p) => p.id === id)
+      if (!lost) return
+      removePending(pendingKey, [id])
+      try {
+        await sendRef.current(lost.payload ?? lost.text, lost.text)
+      } catch {
+        // send() has already told the user why.
+        addPending(pendingKey, lost)
+      }
+    },
+    [pendingKey, removePending, addPending],
+  )
 
   const {
     inputText,
@@ -606,12 +639,6 @@ export function LiveConversationView({
     answerNeedsTerminal && onPreferRawTerminal
       ? { label: tTerminal('answer.openTerminal'), onPress: onPreferRawTerminal }
       : null
-
-  const jumpToLatest = useCallback(() => {
-    listRef.current?.scrollToEnd({ animated: true })
-    setShowJumpToLatest(false)
-    setNewResponseBelow(false)
-  }, [])
 
   // One definition of "following the latest" for the screen: it drives the
   // jump-to-latest FAB and the keyboard's follow decision below.
@@ -700,25 +727,37 @@ export function LiveConversationView({
   // without the closure depending on the array itself.
   const lastMessageId = lastMessage?.id
   const renderItem = useCallback(
-    ({ item }: { item: Message }) => (
-      <>
-        {forkSeam && item.messageIndex === forkSeam.beforeMessageIndex ? (
-          <InheritedHistoryDivider seam={forkSeam} />
-        ) : null}
+    ({ item }: { item: Message }) => {
+      const row = (
         <RenderErrorBoundary
           tag="message_item"
           rawFallback={userMessageText(item) || item.role}
         >
           <MessageItem message={item} isLast={item.id === lastMessageId} queued={queuedIds.has(item.id)} />
         </RenderErrorBoundary>
-        {item.id === notSentId ? (
-          <PendingSendStatus kind="notSent" onRetry={retryNotSent} retryDisabled={retryBlocked} />
-        ) : unconfirmedIds.has(item.id) ? (
-          <PendingSendStatus kind="unconfirmed" />
-        ) : null}
-      </>
-    ),
-    [forkSeam, lastMessageId, queuedIds, notSentId, retryNotSent, retryBlocked, unconfirmedIds],
+      )
+      const notSent = item.id === notSentId
+      return (
+        <>
+          {forkSeam && item.messageIndex === forkSeam.beforeMessageIndex ? (
+            <InheritedHistoryDivider seam={forkSeam} />
+          ) : null}
+          {notSent || unconfirmedIds.has(item.id) ? (
+            // Keyed: the list recycles rows, and an open sheet must not move with one.
+            <NotDelivered
+              key={item.id}
+              disabled={notSent && retryBlocked}
+              onResend={() => void (notSent ? retryNotSent() : resendLost(item.id))}
+            >
+              {row}
+            </NotDelivered>
+          ) : (
+            row
+          )}
+        </>
+      )
+    },
+    [forkSeam, lastMessageId, queuedIds, notSentId, retryNotSent, retryBlocked, resendLost, unconfirmedIds],
   )
 
   return (
@@ -901,40 +940,59 @@ function LivePtyPlaceholder({ lines, theme }: { lines: string[]; theme: Theme })
   )
 }
 
-function PendingSendStatus({
-  kind,
-  onRetry,
-  retryDisabled,
+/** A send the agent does not have: a mark beside the bubble that offers Resend. */
+function NotDelivered({
+  children,
+  onResend,
+  disabled,
 }: {
-  kind: 'notSent' | 'unconfirmed'
-  onRetry?: () => void
-  retryDisabled?: boolean
+  children: React.ReactNode
+  onResend: () => void
+  disabled: boolean
 }) {
   const theme = useTheme()
-  const { t } = useTranslation('conversation')
+  const { t } = useTranslation(['conversation', 'common'])
   const styles = makeStyles(theme)
-  if (kind === 'unconfirmed') {
-    return (
-      <Text style={[styles.sendStatus, styles.sendStatusMuted]} testID="pending-send-unconfirmed">
-        {t('message.notConfirmed')}
-      </Text>
-    )
-  }
+  const [open, setOpen] = useState(false)
+  const close = () => setOpen(false)
   return (
-    <View style={[styles.sendStatus, styles.sendStatusRow]} testID="pending-send-not-sent">
-      <WarningCircle size={14} color={theme.text.danger} weight="bold" />
-      <Text style={styles.sendStatusDanger}>{t('message.notSent')}</Text>
+    <View style={styles.undeliveredRow}>
+      <View style={styles.undeliveredMessage}>{children}</View>
       <TouchableOpacity
-        testID="pending-send-retry"
-        style={[styles.sendStatusRow, retryDisabled && styles.retryDisabled]}
-        onPress={onRetry}
-        disabled={retryDisabled}
+        testID="pending-send-not-delivered"
+        style={[styles.notDeliveredMark, disabled && styles.markDisabled]}
+        onPress={() => setOpen(true)}
+        disabled={disabled}
+        hitSlop={12}
         accessibilityRole="button"
-        accessibilityState={{ disabled: Boolean(retryDisabled) }}
+        accessibilityLabel={t('message.notDelivered')}
+        accessibilityState={{ disabled }}
       >
-        <ArrowClockwise size={14} color={theme.text.accent} weight="bold" />
-        <Text style={styles.retryText}>{t('message.retry')}</Text>
+        <WarningCircle size={22} color={theme.text.danger} weight="fill" />
       </TouchableOpacity>
+      <Modal visible={open} transparent animationType="slide" onRequestClose={close}>
+        <Pressable style={styles.sheetBackdrop} onPress={close} />
+        <View style={styles.sheet}>
+          <View style={styles.sheetHeader}>
+            <Text style={styles.sheetTitle}>{t('message.notDelivered')}</Text>
+            <Pressable onPress={close} hitSlop={12} accessibilityRole="button" accessibilityLabel={t('common:button.cancel')}>
+              <X size={18} color={theme.text.secondary} weight="bold" />
+            </Pressable>
+          </View>
+          <Pressable
+            testID="pending-send-resend"
+            style={styles.sheetRow}
+            accessibilityRole="button"
+            onPress={() => {
+              close()
+              onResend()
+            }}
+          >
+            <Text style={styles.sheetRowText}>{t('message.resend')}</Text>
+            <ArrowClockwise size={18} color={theme.text.primary} weight="bold" />
+          </Pressable>
+        </View>
+      </Modal>
     </View>
   )
 }
@@ -951,12 +1009,31 @@ function makeStyles(theme: Theme) {
       lineHeight: 16,
     },
     transcript: { flex: 1 },
-    sendStatus: { alignSelf: 'flex-end', marginHorizontal: spacing.md, marginBottom: spacing.xs },
-    sendStatusRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
-    sendStatusMuted: { color: theme.text.secondary, fontSize: font.xs },
-    sendStatusDanger: { color: theme.text.danger, fontSize: font.xs },
-    retryText: { color: theme.text.accent, fontSize: font.xs, fontWeight: '600' },
-    retryDisabled: { opacity: 0.4 },
+    undeliveredRow: { flexDirection: 'row', alignItems: 'center' },
+    undeliveredMessage: { flex: 1 },
+    notDeliveredMark: { marginEnd: spacing.sm },
+    markDisabled: { opacity: 0.4 },
+    sheetBackdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.55)' },
+    sheet: {
+      ...webSheetWidth,
+      backgroundColor: theme.bg.secondary,
+      borderTopLeftRadius: radius.lg,
+      borderTopRightRadius: radius.lg,
+      padding: spacing.md,
+      paddingBottom: spacing.xl,
+      gap: spacing.md,
+    },
+    sheetHeader: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+    sheetTitle: { flex: 1, color: theme.text.primary, fontSize: font.base, fontWeight: '600' },
+    sheetRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      padding: spacing.md,
+      borderRadius: radius.md,
+      backgroundColor: theme.bg.primary,
+    },
+    sheetRowText: { color: theme.text.primary, fontSize: font.base },
     jumpToLatest: {
       position: 'absolute',
       end: spacing.md,
