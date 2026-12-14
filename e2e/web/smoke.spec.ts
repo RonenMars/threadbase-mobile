@@ -120,10 +120,10 @@ test.describe('QR scanner in a browser without BarcodeDetector', () => {
   })
 })
 
+const widthOf = async (page: Page) => (await page.getByTestId('docked-sidebar').boundingBox())?.width
+
 test.describe('with the list docked', () => {
   test.use({ storageState: SEEDED, viewport: { width: 1512, height: 900 } })
-
-  const widthOf = async (page: Page) => (await page.getByTestId('docked-sidebar').boundingBox())?.width
 
   async function dragHandle(page: Page, dx: number) {
     const box = await page.getByTestId('sidebar-resize-handle').boundingBox()
@@ -171,5 +171,77 @@ test.describe('with the list docked', () => {
     await expect.poll(() => widthOf(page)).toBe(400)
     await dragHandle(page, -100)
     await expect.poll(() => widthOf(page)).toBe(500)
+  })
+})
+
+test.describe('on half a laptop screen', () => {
+  const seedSettings = (page: Page, settings: object) =>
+    page.addInitScript((value) => localStorage.setItem('threadbase_settings', value), JSON.stringify(settings))
+
+  test.describe('at 1280px', () => {
+    test.use({ storageState: SEEDED, viewport: { width: 1280, height: 800 } })
+
+    test('the list stays docked beside an open session', async ({ page }) => {
+      await page.goto('/')
+      await page.getByTestId('session-row-session-def456').click()
+      await expect(page.getByTestId('session-detail-screen')).toBeVisible()
+      await expect.poll(() => widthOf(page)).toBe(400)
+    })
+  })
+
+  test.describe('at 1100px', () => {
+    test.use({ storageState: SEEDED, viewport: { width: 1100, height: 800 } })
+
+    test('a list saved wider on a bigger window leaves the session 400px', async ({ page }) => {
+      await seedSettings(page, { sidebarWidth: 720 })
+      await page.goto('/')
+      await expect.poll(() => widthOf(page)).toBe(1100 - 48 - 400)
+    })
+  })
+
+  test.describe('at 960px', () => {
+    test.use({ storageState: SEEDED, viewport: { width: 960, height: 800 } })
+
+    test('an open session leaves the rail, and the list opens over it', async ({ page }) => {
+      await page.goto('/')
+      await expect.poll(() => widthOf(page)).toBe(400)
+      await page.getByTestId('session-row-session-def456').click()
+      await expect.poll(() => widthOf(page)).toBe(56)
+      const session = page.getByTestId('session-detail-screen')
+      const before = await session.boundingBox()
+
+      await page.getByTestId('sidebar-expand-btn').click()
+      await expect.poll(() => widthOf(page)).toBe(400)
+      expect(await session.boundingBox()).toEqual(before)
+      // Picking the session that is already open closes the list too.
+      await page.getByTestId('session-row-session-def456').click()
+      await expect.poll(() => widthOf(page)).toBe(56)
+
+      await page.getByTestId('sidebar-expand-btn').click()
+      await page.keyboard.press('Escape')
+      await expect.poll(() => widthOf(page)).toBe(56)
+
+      await page.getByTestId('sidebar-expand-btn').click()
+      await page.mouse.click(800, 400)
+      await expect.poll(() => widthOf(page)).toBe(56)
+
+      await page.getByTestId('sidebar-expand-btn').click()
+      await page.getByTestId('sidebar-collapse-btn').click()
+      await expect.poll(() => widthOf(page)).toBe(56)
+
+      // None of that was saved as the user's choice: a fresh load docks the list.
+      await page.goto('/')
+      await expect.poll(() => widthOf(page)).toBe(400)
+    })
+  })
+
+  test.describe('at 799px', () => {
+    test.use({ storageState: SEEDED, viewport: { width: 799, height: 800 } })
+
+    test('the list is a screen of its own', async ({ page }) => {
+      await page.goto('/')
+      await expect(page.getByTestId('session-row-session-def456')).toBeVisible({ timeout: 20_000 })
+      await expect(page.getByTestId('docked-sidebar')).toHaveCount(0)
+    })
   })
 })

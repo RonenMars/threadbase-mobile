@@ -70,7 +70,7 @@ import { ONBOARDING_RESUME_KEY, parseOnboardingResume } from '@/lib/onboarding-r
 import { useAppDirection } from '@/lib/rtl'
 import { DirectionRoot } from '@/lib/direction-root'
 import { DockedSidebar } from '@/components/sessions/DockedSidebar'
-import { WEB_FRAME_GUTTER, WEB_MAX_CONTENT_WIDTH, useWebSplit } from '@/lib/webModal'
+import { WEB_FRAME_GUTTER, WEB_MAX_CONTENT_WIDTH, useSplitListOverlay, useWebSplit } from '@/lib/webModal'
 import { ProjectsHub } from './index'
 
 /** Read at tap time, not render time: the store may have changed since the push arrived. */
@@ -611,11 +611,13 @@ function WebFrame({ children }: { children: React.ReactNode }) {
 function WebSplit({ children }: { children: React.ReactNode }) {
   const split = useWebSplit()
   const segments = useSegments()
+  const overlay = useSplitListOverlay()
+  const screen = useRootNavigationState()
   const showList = split && segments[0] !== 'onboarding' && segments[0] !== 'pair'
   if (!showList) return <>{children}</>
   return (
     <View style={{ flex: 1, flexDirection: 'row' }}>
-      <DockedSidebar>
+      <DockedSidebar overlay={overlay} screen={screen}>
         <ProjectsHub />
       </DockedSidebar>
       <View style={{ flex: 1 }}>{children}</View>

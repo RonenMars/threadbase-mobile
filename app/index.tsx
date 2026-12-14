@@ -32,6 +32,7 @@ import { makeStyles as makeSearchStyles } from '@/components/sessions/SearchStyl
 import { FilterPresets } from '@/components/servers/FilterPresets'
 import { useAppDirection } from '@/lib/rtl'
 import { useWebSplit } from '@/lib/webModal'
+import { useDockedSidebar } from '@/components/sessions/DockedSidebar'
 import { SidebarRail } from '@/components/sessions/SidebarRail'
 import type { MergedItem } from '@/components/sessions/now/mergedItems'
 import { FilterSortSheet } from '@/components/servers/FilterSortSheet'
@@ -158,12 +159,9 @@ export function ProjectsHub() {
   const showBoard = useSettingsStore((s) => s.boardOpen)
   const setBoardOpen = useSettingsStore((s) => s.setBoardOpen)
   const { width: windowWidth } = useWindowDimensions()
-  const split = useWebSplit()
-  const collapsed = useSettingsStore((s) => s.sidebarCollapsed) && split
-  const setSidebarCollapsed = useSettingsStore((s) => s.setSidebarCollapsed)
-  const sidebarWidth = useSettingsStore((s) => s.sidebarWidth)
+  const sidebar = useDockedSidebar()
   // Docked, the header has one more button and only the sidebar's width.
-  const titleRoom = split ? sidebarWidth - COLLAPSE_BUTTON_WIDTH : windowWidth
+  const titleRoom = sidebar ? sidebar.width - COLLAPSE_BUTTON_WIDTH : windowWidth
   const onLayoutTab = hubTab === 'layout'
   const router = useRouter()
   const sessionsLayout = useSettingsStore((s) => s.sessionsLayout)
@@ -538,10 +536,10 @@ export function ProjectsHub() {
           >
             <Gear size={20} color={theme.text.secondary} />
           </Pressable>
-          {split ? (
+          {sidebar ? (
             <Pressable
               testID="sidebar-collapse-btn"
-              onPress={() => setSidebarCollapsed(true)}
+              onPress={() => sidebar.setCollapsed(true)}
               hitSlop={8}
               style={({ pressed }) => [styles.headerButton, { opacity: pressed ? 0.5 : 1 }]}
               accessibilityRole="button"
@@ -714,8 +712,8 @@ export function ProjectsHub() {
     </>
   )
 
-  if (collapsed) {
-    const expand = () => setSidebarCollapsed(false)
+  if (sidebar?.collapsed) {
+    const expand = () => sidebar.setCollapsed(false)
     return (
       <View style={styles.container} testID="hub-screen">
         {activeServerIds.map((sid) => <SessionNamesSyncer key={sid} serverId={sid} />)}

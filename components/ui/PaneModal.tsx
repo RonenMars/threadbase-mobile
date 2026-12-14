@@ -10,7 +10,7 @@ function useWebPaneInset(): ViewStyle | null {
   const { width } = useWindowDimensions()
   const { direction } = useAppDirection()
   const listWidth = useSplitListWidth()
-  if (Platform.OS !== 'web' || width <= WEB_MAX_CONTENT_WIDTH) return null
+  if (width <= WEB_MAX_CONTENT_WIDTH) return null
   if (width < WEB_SPLIT_MIN_WIDTH) {
     return { paddingHorizontal: (width - WEB_MAX_CONTENT_WIDTH) / 2, paddingVertical: WEB_FRAME_GUTTER }
   }
@@ -28,7 +28,11 @@ function useWebPaneInset(): ViewStyle | null {
  * renders every Modal over the whole browser window, so a "full screen" sheet
  * stretched to 2500px; native and narrow web are unchanged.
  */
-export function PaneModal({ children, ...props }: ModalProps) {
+export function PaneModal(props: ModalProps) {
+  return Platform.OS === 'web' ? <WebPaneModal {...props} /> : <Modal {...props} />
+}
+
+function WebPaneModal({ children, ...props }: ModalProps) {
   const theme = useTheme()
   const inset = useWebPaneInset()
   if (!inset) return <Modal {...props}>{children}</Modal>

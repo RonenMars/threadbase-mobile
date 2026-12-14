@@ -182,10 +182,15 @@ Feature parity with iOS/Android has **not** been verified past onboarding.
   `components/sessions/shared/ChromeBackdrop.tsx` adds a CSS `backdrop-filter`
   blur on web in place of the glass.
 
-- **On windows 1440px or wider the session list docks beside the open session.** Drag its
+- **On windows 1100px or wider the session list docks beside the open session.** Drag its
   inner edge (or focus it and press the arrow keys) to resize it between 300px and 720px,
   or collapse it to a 56px icon rail. The width and the collapsed state are saved per
-  browser in the settings store.
+  browser in the settings store. The drawn width is capped so the session keeps at least 400px.
+
+- **Between 800px and 1099px only the icon rail stays beside an open session.** The list
+  opens over the session and closes on a pick, a click outside, Escape or its collapse
+  button, without changing the saved collapsed state. With no session open it docks as above.
+  Below 800px the web app keeps the single-column phone layout.
 
   Code: `components/sessions/DockedSidebar.tsx` (width, drag), `components/sessions/SidebarRail.tsx`
   (the rail), `lib/sidebarWidth.ts` (limits). `PaneModal` reads the same width.
