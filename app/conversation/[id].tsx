@@ -15,7 +15,7 @@ import {
   type LayoutChangeEvent,
   type ListRenderItemInfo,
 } from 'react-native'
-import { ExportIcon, InfoIcon, MagnifyingGlass, Play, ArrowLeft, Star, ArrowsClockwise, Power } from 'phosphor-react-native'
+import { ExportIcon, InfoIcon, MagnifyingGlass, Play, ArrowLeft, Star, ArrowsClockwise, Power, PlugsConnected } from 'phosphor-react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { useLocalSearchParams, useRouter, useFocusEffect } from 'expo-router'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
@@ -44,6 +44,7 @@ import { startOpenTrace, mark as traceMark, finishOpenTrace, useLiveInstanceCoun
 import { useSessionActions, type ResumeResult } from '@/hooks/useSessionActions'
 import { useTerminateExternal } from '@/hooks/useTerminateExternal'
 import { isExternalLive, isExternalSession } from '@/lib/externalSession'
+import { serverSupportsLiveControl } from '@/lib/liveControl'
 import { ExternalSessionNotifyToggle } from '@/components/sessions/ExternalSessionNotifyToggle'
 import { useServersStore } from '@/stores/servers'
 import { font, spacing, type Theme } from '@/constants/theme'
@@ -97,7 +98,7 @@ interface SearchTargetResponse {
 
 export default function ConversationDetailScreen() {
   useLiveInstanceCount('ConversationDetail')
-  const { t } = useTranslation(['conversation', 'common', 'sessions'])
+  const { t } = useTranslation(['conversation', 'common', 'sessions', 'terminal'])
   const theme = useTheme()
   const { direction } = useAppDirection()
   const styles = useMemo(() => makeStyles(theme), [theme])
@@ -467,6 +468,10 @@ export default function ConversationDetailScreen() {
   const { resume, adoptSession, forkSession } = useSessionActions(serverId, id)
   const requestTerminate = useTerminateExternal(serverId, id)
   const canTerminate = conversation != null && isExternalSession(conversation) && isExternalLive(conversation)
+  // Connect live is offered on a live external agent when the server has it;
+  // whether this agent and this device qualify is the live screen's question.
+  const liveControlServer = useServersStore((s) => serverSupportsLiveControl(s.servers?.[serverId]?.serverInfo))
+  const canConnectLive = canTerminate && liveControlServer
 
   // Seed the session cache from the resume snapshot (so /session/:id renders
   // without a round-trip) then hand off to the live session, carrying the
@@ -786,6 +791,15 @@ export default function ConversationDetailScreen() {
             },
             testID: 'conversation-hard-reload',
           },
+          ...(canConnectLive
+            ? [{
+                key: 'connect-live',
+                label: t('terminal:liveControl.menu'),
+                icon: PlugsConnected,
+                onPress: () => router.push({ pathname: '/live/[id]', params: { id, server: serverId } }),
+                testID: 'conversation-connect-live',
+              }]
+            : []),
           ...(canTerminate
             ? [{
                 key: 'terminate',

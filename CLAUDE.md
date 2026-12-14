@@ -488,6 +488,7 @@ None of this is a reason to pin a minimum server version or to ask the streamer 
 ## Session ownership terms
 
 - **External**: a session the streamer discovered but does not own (`ownership: 'external'`, `isExternalSession`). The app shows it read-only: it never sends input to it and never takes it over.
+  The one exception is **Connect live** (`app/live/[id].tsx`, `hooks/useLiveControl.ts`): when the server advertises `externalControl.input` and the user granted this device on the computer, the app types into the agent's tmux pane under a lease. It never sends Enter with text, carries the seen screen and input revisions on every write, never retries an unknown outcome, and releases the lease on leave or background. The agent keeps running either way.
 - The user-facing word is "External", never "Observed". The session tier and its i18n key are `external`; the read-only capability flag is `isExternalOnly` and its locale key is `externalOnly`.
 - Allowed actions on an External session: favorite, rename, and terminate. Terminate calls `POST /sessions/:id/terminate`, asks for confirmation first, and is offered only while the process is alive.
 - **Managed**: a session the streamer spawned.
