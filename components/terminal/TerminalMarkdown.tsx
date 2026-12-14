@@ -40,7 +40,7 @@ function Spans({ spans }: { spans: InlineSpan[] }) {
           // Styled but not pressable. Opening an agent-supplied URL from a
           // terminal row is its own decision, not a side effect of rendering.
           case 'link':
-            return <Text key={i} style={styles.link}>{span.text}</Text>
+            return <Text key={i} style={[styles.link, span.within && styles[span.within]]}>{span.text}</Text>
         }
       })}
     </>

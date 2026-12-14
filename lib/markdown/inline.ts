@@ -34,6 +34,32 @@ function trimBareUrl(url: string): string {
   }
 }
 
+/**
+ * A strong or em run, split around any links inside it. The inner text is
+ * otherwise left literal, as for every other construct nested in emphasis.
+ */
+function emphasisSpans(kind: 'strong' | 'em', text: string): InlineSpan[] {
+  // The nested parse shares INLINE_RE and rewinds its lastIndex; the outer
+  // scan would restart from 0 and never end.
+  const resume = INLINE_RE.lastIndex
+  const inner = parseInline(text)
+  INLINE_RE.lastIndex = resume
+  if (!inner.some((s) => s.kind === 'link')) return [{ kind, text }]
+  const out: InlineSpan[] = []
+  let run = ''
+  for (const s of inner) {
+    if (s.kind !== 'link') {
+      run += spanSource(s)
+      continue
+    }
+    if (run.length > 0) out.push({ kind, text: run })
+    run = ''
+    out.push({ ...s, within: kind })
+  }
+  if (run.length > 0) out.push({ kind, text: run })
+  return out
+}
+
 function isWordChar(ch: string | undefined): boolean {
   return ch !== undefined && WORD_RE.test(ch)
 }
@@ -89,13 +115,13 @@ export function parseInline(text: string): InlineSpan[] {
 
     if (m[1] !== undefined) spans.push({ kind: 'code', text: m[1] })
     else if (m[2] !== undefined) spans.push({ kind: 'link', text: m[2] || m[3], href: m[3] })
-    else if (m[4] !== undefined) spans.push({ kind: 'strong', text: m[4] })
-    else if (m[5] !== undefined) spans.push({ kind: 'strong', text: m[5] })
-    else if (m[6] !== undefined) spans.push({ kind: 'strong', text: m[6] })
-    else if (m[7] !== undefined) spans.push({ kind: 'strong', text: m[7] })
+    else if (m[4] !== undefined) spans.push(...emphasisSpans('strong', m[4]))
+    else if (m[5] !== undefined) spans.push(...emphasisSpans('strong', m[5]))
+    else if (m[6] !== undefined) spans.push(...emphasisSpans('strong', m[6]))
+    else if (m[7] !== undefined) spans.push(...emphasisSpans('strong', m[7]))
     else if (m[8] !== undefined) spans.push({ kind: 'strike', text: m[8] })
-    else if (m[9] !== undefined) spans.push({ kind: 'em', text: m[9] })
-    else if (m[10] !== undefined) spans.push({ kind: 'em', text: m[10] })
+    else if (m[9] !== undefined) spans.push(...emphasisSpans('em', m[9]))
+    else if (m[10] !== undefined) spans.push(...emphasisSpans('em', m[10]))
     else if (bareUrl !== undefined) spans.push({ kind: 'link', text: bareUrl, href: bareUrl, bare: true })
 
     cursor = end
@@ -120,7 +146,11 @@ export function spanSource(span: InlineSpan): string {
       return `*${span.text}*`
     case 'strike':
       return `~~${span.text}~~`
-    case 'link':
-      return span.bare ? span.href : `[${span.text}](${span.href})`
+    case 'link': {
+      const link = span.bare ? span.href : `[${span.text}](${span.href})`
+      if (span.within === 'strong') return `**${link}**`
+      if (span.within === 'em') return `*${link}*`
+      return link
+    }
   }
 }

@@ -104,7 +104,7 @@ function Spans({ spans, styles, isUser }: { spans: InlineSpan[]; styles: ReturnT
             return (
               <Text
                 key={i}
-                style={[styles.link, isUser && styles.onAccentSpan]}
+                style={[styles.link, span.within && styles[span.within], isUser && styles.onAccentSpan]}
                 onPress={() => {
                   if (isOpenableLinkUrl(span.href)) void Linking.openURL(span.href)
                 }}
