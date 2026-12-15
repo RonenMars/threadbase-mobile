@@ -1,6 +1,16 @@
 {
   "_comment": "Template. Copy to .mcp.json (gitignored) and replace the GOOGLE_APPLICATION_CREDENTIALS placeholder with the absolute path printed by scripts/fetch-play-credentials.sh. See docs/google-play-mcp-setup.md.",
   "mcpServers": {
+    "android-skills": {
+      "type": "stdio",
+      "command": "npx",
+      "args": ["-y", "android-skills-mcp"]
+    },
+    "firebase": {
+      "type": "stdio",
+      "command": "/opt/homebrew/bin/firebase",
+      "args": ["mcp"]
+    },
     "google-play-mcp": {
       "type": "stdio",
       "command": "uvx",

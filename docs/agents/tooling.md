@@ -19,19 +19,32 @@ That gives `threadbase-skills:add-provider` and `threadbase-skills:integration-b
 
 Codex cannot install the plugin, so `.agents/skills/add-provider`, `.agents/skills/integration-by-batches` and `.agents/skills/threadwave` are a verbatim mirror of it, written by the umbrella's `scripts/sync-agents-skills.sh`. The `Skills mirror` workflow fails a PR if the mirror differs from the umbrella commit pinned in `.github/workflows/skills-mirror.yml`. Never hand-edit those three directories.
 
-## Codex
+## MCP servers in this repo
 
-`.codex/config.toml` declares MCP servers for this repo. Codex merges them once the project is trusted:
+There is no single MCP file every agent reads, and `.agents/` is not one either: that directory holds **skills** (Codex and the skills-mirror), not MCP servers. Each runtime has its own project MCP file; this repo declares the same secret-free servers in each one so a session started here — Claude Code, Cursor, Codex, VS Code Copilot, or Grok — picks them up without a user-scope install.
 
 | Server | Purpose |
 |---|---|
-| `github` | GitHub API access, via the official GitHub MCP server in Docker |
-| `playwright` | Browser automation |
+| `android-skills` | `npx android-skills-mcp` (Android / Compose guidance). Project-only; not user-scope. |
+| `firebase` | Homebrew `firebase mcp` (QA / App Distribution / project listing). Auth is the CLI login, not a repo secret. |
+| `playwright` | Browser automation (Claude `.mcp.json` and Codex only) |
+
+| Agent | Project file |
+|---|---|
+| Claude Code (and anything that reads the MCP standard file) | `.mcp.json` |
+| Cursor | `.cursor/mcp.json` |
+| Codex | `.codex/config.toml` |
+| VS Code Copilot | `.vscode/mcp.json` |
+| Grok | `.grok/config.toml` (also loads Cursor / `.mcp.json` for compatibility) |
+
+Copilot CLI has no project MCP file; it only reads `~/.copilot/mcp-config.json`. Leave Firebase off that user config so it does not spawn in every repo.
+
+Optional Play Console / Gradle servers stay in `.mcp.example.json` and are merged into a local `.mcp.json` working copy. See [google-play-mcp-setup.md](../google-play-mcp-setup.md) and [firebase-cli-and-mcp.md](../firebase-cli-and-mcp.md).
+
+## Codex
+
+`.codex/config.toml` declares MCP servers for this repo. Codex merges them once the project is trusted.
 
 Codex discovers the same four operational workflows from `.agents/skills/`. This repository does not require an Expo plugin or Expo MCP; native build, simulator, and release procedures use the checked-in scripts and documentation. Keep general-purpose plugins and skills at user scope so this repository does not enlarge every session's initial skill catalog.
-
-## Other agents
-
-Cursor, Copilot, and the rest read none of the files above — the formats are Claude Code's and Codex's own. This page is the whole handoff; equivalent optional tooling in another runtime is fine.
 
 No marketplace or plugin is registered by this repository.

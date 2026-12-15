@@ -1,6 +1,6 @@
 # Google Play MCP — per-developer setup
 
-The repo ships **`.mcp.example.json`** as a template. Your real **`.mcp.json`** is gitignored and contains the absolute path to your local copy of the Play Console service-account JSON. The credential is materialized on demand via `scripts/fetch-play-credentials.sh`.
+The repo ships a secret-free **`.mcp.json`** (Firebase + Playwright) and **`.mcp.example.json`** for optional servers that need a local credential path. Merge the Play / Gradle blocks into your working copy of `.mcp.json`; do not replace the tracked file. The Play Console service-account JSON is materialized on demand via `scripts/fetch-play-credentials.sh`.
 
 ## One-time setup
 
@@ -25,12 +25,7 @@ The repo ships **`.mcp.example.json`** as a template. Your real **`.mcp.json`** 
    ./scripts/fetch-play-credentials.sh
    ```
    It will print the absolute path it wrote, e.g. `/Users/you/.config/threadbase/play-console-sa.json` (mode 600).
-3. Copy the template to your real config and paste that path in:
-   ```sh
-   cp .mcp.example.json .mcp.json
-   # edit .mcp.json — replace <absolute-path-to-play-console-sa.json>
-   # with the path the script printed
-   ```
+3. Merge the `google-play-mcp` (and optional `gradle`) block from `.mcp.example.json` into `.mcp.json` and paste that path in. Do not `cp` over `.mcp.json` — that drops the shared Firebase and Playwright servers.
 4. Restart Claude Code so the MCP child picks up the new config.
 
 ## Rotation
