@@ -1,5 +1,5 @@
 import { act, fireEvent } from '@testing-library/react-native'
-import { Alert } from 'react-native'
+import { Alert, Linking } from 'react-native'
 import { WebAlertHost } from '@/components/alerts/WebAlertHost.web'
 import { renderWithI18n } from '@/test-utils/render'
 
@@ -69,5 +69,14 @@ describe('WebAlertHost', () => {
 
     expect(queryByLabelText('Cancel', { includeHiddenElements: true })).toBeNull()
     await fireEvent.press(getByText('Deny'))
+  })
+
+  it('answers Linking.openSettings with a pointer to the browser site settings', async () => {
+    const { getByText, queryByTestId } = await renderWithI18n(<WebAlertHost />)
+    await act(() => Linking.openSettings())
+
+    getByText("Change this in your browser's site settings.")
+    await fireEvent.press(getByText('OK'))
+    expect(queryByTestId('web-alert')).toBeNull()
   })
 })

@@ -73,6 +73,7 @@
     "cameraPermissionDenied": "تم رفض الوصول إلى الكاميرا. أعد المحاولة لالتقاط صورة.",
     "cameraAccessNeededTitle": "الوصول إلى الكاميرا مطلوب",
     "cameraAccessNeededMessage": "فعّل الوصول إلى الكاميرا من الإعدادات لالتقاط الصور.",
+    "browserSiteSettings": "غيّر هذا من إعدادات الموقع في المتصفح.",
     "attachFailed": "تعذّر إرفاق الملف. حاول مجدداً.",
     "cleartextBlocked": "هذا العنوان هو HTTP عادي وليس على شبكتك المحلية. استخدم عنوان https:// أو شغّل tb serve --tunnel.",
     "unexpected": "حدث خطأ غير متوقع"

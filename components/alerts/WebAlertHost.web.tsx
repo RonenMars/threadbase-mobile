@@ -1,6 +1,7 @@
 import React from 'react'
-import { Alert, type AlertButton, type AlertOptions } from 'react-native'
+import { Alert, Linking, type AlertButton, type AlertOptions } from 'react-native'
 import { useTranslation } from 'react-i18next'
+import i18n from '@/lib/i18n'
 import { create } from 'zustand'
 import { CriticalDialog } from '@/components/alerts/CriticalDialog'
 
@@ -17,6 +18,10 @@ Alert.alert = (title, message, buttons, options) =>
   useAlertQueue.setState((s) => ({
     queue: [...s.queue, { title: title ?? '', message: message ?? undefined, buttons, options }],
   }))
+
+// react-native-web has no Linking.openSettings, so every "Open Settings" button threw.
+// A page cannot open the browser's permission settings; say where they are instead.
+Linking.openSettings = async () => Alert.alert(i18n.t('common:error.browserSiteSettings'))
 
 export function WebAlertHost() {
   const { t } = useTranslation('common')

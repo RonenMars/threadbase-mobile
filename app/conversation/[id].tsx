@@ -704,7 +704,11 @@ export default function ConversationDetailScreen() {
         return `**${role}**\n\n${text}`
       })
       .join('\n\n---\n\n')
-    await Share.share({ message: md })
+    try {
+      await Share.share({ message: md })
+    } catch {
+      Alert.alert(t('share.failed'))
+    }
   }, [conversation, t])
 
   const lastMessageId = conversation?.messages[conversation.messages.length - 1]?.id

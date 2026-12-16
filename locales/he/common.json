@@ -58,6 +58,7 @@
     "cameraPermissionDenied": "הגישה למצלמה נדחתה. נסה שוב כדי לצלם תמונה.",
     "cameraAccessNeededTitle": "נדרשת גישה למצלמה",
     "cameraAccessNeededMessage": "אפשר גישה למצלמה בהגדרות כדי לצלם תמונות.",
+    "browserSiteSettings": "שנה זאת בהגדרות האתר של הדפדפן.",
     "attachFailed": "צירוף הקובץ נכשל. נסו שוב.",
     "cleartextBlocked": "הכתובת הזו היא HTTP רגיל ואינה נמצאת ברשת המקומית שלכם. השתמשו בכתובת https:// או הריצו tb serve --tunnel.",
     "unexpected": "אירעה שגיאה בלתי צפויה"

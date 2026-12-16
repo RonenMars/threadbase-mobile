@@ -119,6 +119,15 @@ Feature parity with iOS/Android has **not** been verified past onboarding.
   shows each alert, one at a time, in the app's own `CriticalDialog`. Call sites
   keep using `Alert.alert`; native builds are unaffected.
 
+- **`Linking.openSettings` does not exist in react-native-web**, so every "Open
+  Settings" / "Manage" permission button threw a TypeError and did nothing.
+  Fix: the same module replaces it on web with an alert pointing to the browser's
+  site settings, since a page cannot open them itself.
+
+- **`Share.share` rejects when the browser has no Web Share API** (Firefox, Chrome
+  on Linux). The conversation export awaited it uncaught, so the button did
+  nothing. It now shows a "Could not share" alert.
+
 - **`expo-secure-store` has no web implementation** and threw at runtime on load
   (`TypeError: n.default.getValueWithKeyAsync is not a function`), breaking
   `loadPersistedServers` and anything else touching stored servers/session
