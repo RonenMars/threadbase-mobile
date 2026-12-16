@@ -21,23 +21,24 @@ Codex cannot install the plugin, so `.agents/skills/add-provider`, `.agents/skil
 
 ## MCP servers in this repo
 
-There is no single MCP file every agent reads, and `.agents/` is not one either: that directory holds **skills** (Codex and the skills-mirror), not MCP servers. Each runtime has its own project MCP file; this repo declares the same secret-free servers in each one so a session started here — Claude Code, Cursor, Codex, VS Code Copilot, or Grok — picks them up without a user-scope install.
+There is no single MCP file every agent reads, and `.agents/` is not one either: that directory holds **skills** (Codex and the skills-mirror), not MCP servers. This repo declares its secret-free servers in `.mcp.json`, and only repeats them where a runtime can't read that file, so a session started here — Claude Code, Cursor, Codex, Copilot, or Grok — picks them up without a user-scope install.
 
 | Server | Purpose |
 |---|---|
 | `android-skills` | `npx android-skills-mcp` (Android / Compose guidance). Project-only; not user-scope. |
 | `firebase` | Homebrew `firebase mcp` (QA / App Distribution / project listing). Auth is the CLI login, not a repo secret. |
-| `playwright` | Browser automation (Claude `.mcp.json` and Codex only) |
+| `playwright` | Browser automation |
 
 | Agent | Project file |
 |---|---|
-| Claude Code (and anything that reads the MCP standard file) | `.mcp.json` |
-| Cursor | `.cursor/mcp.json` |
-| Codex | `.codex/config.toml` |
-| VS Code Copilot | `.vscode/mcp.json` |
-| Grok | `.grok/config.toml` (also loads Cursor / `.mcp.json` for compatibility) |
+| Claude Code, VS Code Copilot, Copilot CLI | `.mcp.json` |
+| Cursor, Grok | `.cursor/mcp.json`, a symlink to `.mcp.json` |
+| Codex | `.codex/config.toml`, a separate TOML copy: keep its servers in step with `.mcp.json` |
 
-Copilot CLI has no project MCP file; it only reads `~/.copilot/mcp-config.json`. Leave Firebase off that user config so it does not spawn in every repo.
+Grok also reads `.mcp.json` directly, but not once its Claude import prompt has been imported or dismissed, so keep the symlink.
+On Windows without symlink support (`core.symlinks=false`), Git checks `.cursor/mcp.json` out as a plain text file that Cursor and Grok can't read.
+VS Code's deprecated Local harness reads only `.vscode/mcp.json`, which this repo doesn't ship.
+Leave Firebase off `~/.copilot/mcp-config.json` so it does not spawn in every repo.
 
 Optional Play Console / Gradle servers stay in `.mcp.example.json` and are merged into a local `.mcp.json` working copy. See [google-play-mcp-setup.md](../google-play-mcp-setup.md) and [firebase-cli-and-mcp.md](../firebase-cli-and-mcp.md).
 

@@ -44,8 +44,7 @@ android/app/google-services.json
 .DS_Store
 
 # Local VS Code editor settings — not shared project config
-.vscode/*
-!.vscode/mcp.json
+.vscode/
 
 # Crash logs
 *.crash
