@@ -130,7 +130,8 @@
   },
   "share": {
     "roleUser": "User",
-    "roleAssistant": "Assistant"
+    "roleAssistant": "Assistant",
+    "failed": "Could not share this conversation."
   },
   "question": {
     "label": "Question"

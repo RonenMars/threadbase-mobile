@@ -133,7 +133,8 @@
   },
   "share": {
     "roleUser": "משתמש",
-    "roleAssistant": "עוזר"
+    "roleAssistant": "עוזר",
+    "failed": "לא ניתן לשתף את השיחה."
   },
   "question": {
     "label": "שאלה"
