@@ -161,10 +161,13 @@ export class PairExchangeError extends Error {
     | 'e2ee-refused'
     | 'e2ee-web-unsupported'
     | 'e2ee-web-server-unsupported'
-  constructor(kind: PairExchangeError['kind'], message: string) {
+  /** The refused address's host, on `cleartext` only: the message names it. */
+  readonly host?: string
+  constructor(kind: PairExchangeError['kind'], message: string, host?: string) {
     super(message)
     this.name = 'PairExchangeError'
     this.kind = kind
+    this.host = host
   }
 }
 
@@ -385,7 +388,8 @@ export async function exchangeToken({
   const exchangeUrl = `${trimmedUrl}/api/pair/exchange`
   if (!isCleartextAllowed(exchangeUrl)) {
     clearTimeout(timeoutId)
-    throw new PairExchangeError('cleartext', new CleartextBlockedError(exchangeUrl).message)
+    const blocked = new CleartextBlockedError(exchangeUrl)
+    throw new PairExchangeError('cleartext', blocked.message, blocked.host)
   }
 
   // The relay carries this request only when it is a Noise handshake (`started.ok`):

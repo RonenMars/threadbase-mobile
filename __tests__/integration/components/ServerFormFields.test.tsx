@@ -60,6 +60,44 @@ describe('ServerFormFields', () => {
     })
   })
 
+  describe('paste URL without a scheme', () => {
+    const originalOS = Platform.OS
+
+    afterEach(() => {
+      Platform.OS = originalOS
+    })
+
+    it('keeps the chosen protocol on web', async () => {
+      Platform.OS = 'web'
+      getStringAsync.mockResolvedValue('my-server.test/')
+      const { getByTestId, onUrlHostChange, onProtocolChange } = await renderFields({ protocol: 'https' })
+
+      await fireEvent.press(getByTestId('server-form-paste-url'))
+
+      await waitFor(() => expect(onUrlHostChange).toHaveBeenCalledWith('my-server.test'))
+      expect(onProtocolChange).not.toHaveBeenCalled()
+    })
+
+    it.each(['http', 'https'] as const)('takes %s from a full address on web', async (scheme) => {
+      Platform.OS = 'web'
+      getStringAsync.mockResolvedValue(`${scheme}://my-server.test`)
+      const { getByTestId, onProtocolChange } = await renderFields()
+
+      await fireEvent.press(getByTestId('server-form-paste-url'))
+
+      await waitFor(() => expect(onProtocolChange).toHaveBeenCalledWith(scheme))
+    })
+
+    it('falls back to http on a phone', async () => {
+      getStringAsync.mockResolvedValue('my-server.test')
+      const { getByTestId, onProtocolChange } = await renderFields({ protocol: 'https' })
+
+      await fireEvent.press(getByTestId('server-form-paste-url'))
+
+      await waitFor(() => expect(onProtocolChange).toHaveBeenCalledWith('http'))
+    })
+  })
+
   describe('paste API key', () => {
     it('clears the field first, then pastes the trimmed clipboard value', async () => {
       getStringAsync.mockResolvedValue('  secret-token  ')

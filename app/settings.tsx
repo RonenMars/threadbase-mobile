@@ -144,6 +144,7 @@ function PermissionRow({
   isLast,
   badge,
   canRequest = status === 'undetermined',
+  testID,
 }: {
   label: string
   description: string
@@ -152,6 +153,7 @@ function PermissionRow({
   onPress: () => void
   isLast?: boolean
   badge?: string
+  testID?: string
 }) {
   const theme = useTheme()
   const s = useMemo(() => styles(theme), [theme])
@@ -178,6 +180,7 @@ function PermissionRow({
 
   return (
     <TouchableOpacity
+      testID={testID}
       style={[s.row, isLast && { borderBottomWidth: 0 }]}
       onPress={onPress}
     >
@@ -658,25 +661,29 @@ await refreshServerInfo(serverId)
           ) : null}
         </View>
 
-        <SectionHeader title={t('section.notifications')} />
-        <View style={[s.card, isGlass && s.cardGlass]}>
-          <GlassFill material />
-          <SettingsRow label={t('notifications.waitingForInput')} value={notifications.waitingInput} onValueChange={(v) => setNotifications({ waitingInput: v })} />
-          <SettingsRow label={t('notifications.sessionFailed')} value={notifications.sessionFailed} onValueChange={(v) => setNotifications({ sessionFailed: v })} />
-          <SettingsRow label={t('notifications.quietHours')} value={notifications.quietHoursEnabled} onValueChange={(v) => setNotifications({ quietHoursEnabled: v })} />
-          {notifications.quietHoursEnabled && pushPrefsServerIds.length > 0 ? <QuietHoursEditor /> : null}
-          <TouchableOpacity style={s.testBtn} onPress={handleTestNotification} testID="settings-send-test-notification">
-            <Text style={s.testBtnText}>{t('notifications.sendTest')}</Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={s.row}
-            onPress={() => router.push('/notification-health')}
-            testID="settings-notification-health-row"
-          >
-            <Text style={s.rowLabel}>{t('notificationHealth.openRow')}</Text>
-            <SettingsChevron />
-          </TouchableOpacity>
-        </View>
+        {Platform.OS !== 'web' ? (
+          <>
+            <SectionHeader title={t('section.notifications')} />
+            <View style={[s.card, isGlass && s.cardGlass]}>
+              <GlassFill material />
+              <SettingsRow label={t('notifications.waitingForInput')} value={notifications.waitingInput} onValueChange={(v) => setNotifications({ waitingInput: v })} />
+              <SettingsRow label={t('notifications.sessionFailed')} value={notifications.sessionFailed} onValueChange={(v) => setNotifications({ sessionFailed: v })} />
+              <SettingsRow label={t('notifications.quietHours')} value={notifications.quietHoursEnabled} onValueChange={(v) => setNotifications({ quietHoursEnabled: v })} />
+              {notifications.quietHoursEnabled && pushPrefsServerIds.length > 0 ? <QuietHoursEditor /> : null}
+              <TouchableOpacity style={s.testBtn} onPress={handleTestNotification} testID="settings-send-test-notification">
+                <Text style={s.testBtnText}>{t('notifications.sendTest')}</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={s.row}
+                onPress={() => router.push('/notification-health')}
+                testID="settings-notification-health-row"
+              >
+                <Text style={s.rowLabel}>{t('notificationHealth.openRow')}</Text>
+                <SettingsChevron />
+              </TouchableOpacity>
+            </View>
+          </>
+        ) : null}
 
         <SectionHeader title={t('sessionNaming.title')} />
         <View style={[s.card, isGlass && s.cardGlass]}>
@@ -864,15 +871,19 @@ await refreshServerInfo(serverId)
           </View>
         </View>
 
-        <SectionHeader title={t('section.privacy')} />
-        <View style={s.card}>
-          <SettingsRow
-            label={t('privacy.biometricLock')}
-            value={biometricLock}
-            onValueChange={setBiometricLock}
-            testID="settings-biometric-lock-toggle"
-          />
-        </View>
+        {Platform.OS !== 'web' ? (
+          <>
+            <SectionHeader title={t('section.privacy')} />
+            <View style={s.card}>
+              <SettingsRow
+                label={t('privacy.biometricLock')}
+                value={biometricLock}
+                onValueChange={setBiometricLock}
+                testID="settings-biometric-lock-toggle"
+              />
+            </View>
+          </>
+        ) : null}
 
         <SectionHeader title={t('section.anonymousDiagnostics')} />
         <View style={[s.card, isGlass && s.cardGlass]}>
@@ -934,31 +945,38 @@ await refreshServerInfo(serverId)
         <View style={[s.card, isGlass && s.cardGlass]}>
           <GlassFill material />
           <PermissionRow
+            testID="settings-permission-camera"
             label={t('permissions.camera')}
             description={t('permissions.cameraDesc')}
             status={permStatuses.camera}
             onPress={permStatuses.camera === 'undetermined' ? () => requestPermission('camera') : openPermissionSettings}
           />
           <PermissionRow
+            testID="settings-permission-microphone"
             label={t('permissions.microphone')}
             description={t('permissions.microphoneDesc')}
             status={permStatuses.microphone}
             onPress={permStatuses.microphone === 'undetermined' ? () => requestPermission('microphone') : openPermissionSettings}
           />
           <PermissionRow
+            testID="settings-permission-photos"
             label={t('permissions.photos')}
             description={t('permissions.photosDesc')}
             status={permStatuses.photos}
             onPress={permStatuses.photos === 'undetermined' ? () => requestPermission('photos') : openPermissionSettings}
+            isLast={Platform.OS === 'web'}
           />
-          <PermissionRow
-            label={t('permissions.notifications')}
-            description={t('permissions.notificationsDesc')}
-            status={permStatuses.notifications}
-            canRequest={notificationsCanRequest}
-            onPress={notificationsCanRequest ? () => requestPermission('notifications') : openPermissionSettings}
-            isLast
-          />
+          {Platform.OS !== 'web' ? (
+            <PermissionRow
+              testID="settings-permission-notifications"
+              label={t('permissions.notifications')}
+              description={t('permissions.notificationsDesc')}
+              status={permStatuses.notifications}
+              canRequest={notificationsCanRequest}
+              onPress={notificationsCanRequest ? () => requestPermission('notifications') : openPermissionSettings}
+              isLast
+            />
+          ) : null}
         </View>
 
         <SectionHeader title={t('section.about')} />

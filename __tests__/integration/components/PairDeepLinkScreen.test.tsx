@@ -1,9 +1,11 @@
 import React from 'react'
+import { Platform } from 'react-native'
 import { act, fireEvent, waitFor } from '@testing-library/react-native'
 import { useLocalSearchParams, useRouter } from 'expo-router'
 import * as pairExchange from '@/services/pair-exchange'
 import { useServersStore } from '@/stores/servers'
 import { renderWithI18n } from '@/test-utils/render'
+import { takeReturnTarget } from '@/lib/return-target'
 import PairDeepLinkScreen from '@/app/pair'
 
 jest.mock('@/services/pair-exchange', () => {
@@ -21,6 +23,8 @@ jest.mock('@/services/pair-exchange', () => {
   }
 })
 
+jest.mock('@/lib/return-target', () => ({ takeReturnTarget: jest.fn(() => null) }))
+
 jest.mock('@/services/pair-device-name', () => ({
   defaultPairDeviceName: () => 'Test Phone',
 }))
@@ -33,6 +37,8 @@ const parsePairUri = pairExchange.parsePairUri as jest.MockedFunction<
 >
 
 const mockReplace = jest.fn()
+const mockPush = jest.fn()
+const takeTarget = takeReturnTarget as jest.MockedFunction<typeof takeReturnTarget>
 const FUTURE_EXP = String(Math.floor(Date.now() / 1000) + 180)
 
 async function confirmAndAdd() {
@@ -61,8 +67,10 @@ beforeEach(() => {
   // Clear, not reset — reset would drop the real implementation it wraps.
   parsePairUri.mockClear()
   mockReplace.mockReset()
+  mockPush.mockReset()
+  takeTarget.mockReset().mockReturnValue(null)
   ;(useRouter as jest.Mock).mockReturnValue({
-    push: jest.fn(),
+    push: mockPush,
     replace: mockReplace,
     back: jest.fn(),
     navigate: jest.fn(),
@@ -463,5 +471,78 @@ describe('PairDeepLinkScreen', () => {
 
     expect(back).not.toHaveBeenCalled()
     expect(mockReplace).toHaveBeenCalledWith('/')
+  })
+
+  describe('where it leaves to', () => {
+    const EXCHANGED = {
+      url: 'https://example.test',
+      apiKey: 'tb_sealed',
+      publicUrl: null,
+      relayUrl: null,
+      machineName: 'mac.local',
+      deviceId: null,
+      deviceToken: null,
+      capabilities: null,
+      serverPublicKey: null,
+      e2eeRequired: false,
+    }
+    const PAIRED = {
+      servers: {
+        'srv-1': {
+          id: 'srv-1',
+          url: 'https://other.test',
+          apiKey: 'k',
+          isConnected: false,
+          serverInfo: null,
+          connectionError: null,
+        },
+      },
+      activeServerIds: ['srv-1'],
+    }
+
+    // Not restoreAllMocks: it would also reset the module-mocked parsePairUri.
+    let platform: jest.ReplaceProperty<typeof Platform.OS> | undefined
+    afterEach(() => platform?.restore())
+
+    it('opens the list and then the saved link after confirming', async () => {
+      takeTarget.mockReturnValueOnce('/session/abc')
+      setParams({ url: 'https://example.test', token: 'pt_abc', exp: FUTURE_EXP })
+      exchangeToken.mockResolvedValue(EXCHANGED)
+      await confirmAndAdd()
+      expect(mockPush).toHaveBeenCalledWith('/session/abc')
+      expect(mockReplace.mock.calls).toEqual([['/']])
+      expect(mockReplace.mock.invocationCallOrder[0]).toBeLessThan(mockPush.mock.invocationCallOrder[0])
+    })
+
+    // '/' with no saved server is an empty home: AuthGate does not react to a
+    // route change alone, so nothing would move the visitor on.
+    it.each([
+      ['web', false, '/onboarding'],
+      ['web', true, '/'],
+      ['ios', false, '/'],
+    ] as const)('on %s with a saved server: %s, every way out goes to %s', async (os, paired, home) => {
+      platform = jest.replaceProperty(Platform, 'OS', os)
+      if (paired) useServersStore.setState(PAIRED)
+      ;(useRouter as jest.Mock).mockReturnValue({
+        push: mockPush,
+        replace: mockReplace,
+        back: jest.fn(),
+        canGoBack: () => false,
+      })
+
+      setParams({ url: 'https://example.test', token: 'pt_abc', exp: FUTURE_EXP })
+      exchangeToken.mockResolvedValue(EXCHANGED)
+      const confirming = await renderWithI18n(<PairDeepLinkScreen />)
+      await fireEvent.press(await confirming.findByTestId('pair-confirm-cancel-btn'))
+      await waitFor(() => expect(mockReplace).toHaveBeenCalledTimes(1))
+
+      setParams({ url: 'https://example.test', token: 'pt_x', exp: '1' })
+      const expired = await renderWithI18n(<PairDeepLinkScreen />)
+      await fireEvent.press(await expired.findByTestId('pair-deep-link-close'))
+      await fireEvent.press(expired.getByTestId('screen-header-back-button'))
+
+      expect(mockReplace.mock.calls).toEqual([[home], [home], [home]])
+      expect(takeTarget).not.toHaveBeenCalled()
+    })
   })
 })

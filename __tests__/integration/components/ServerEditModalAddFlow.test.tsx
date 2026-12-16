@@ -11,6 +11,7 @@
  * `Onboarding – API key visibility toggle` blocks.
  */
 import React from 'react'
+import { Platform } from 'react-native'
 import { render, fireEvent, waitFor, act } from '@testing-library/react-native'
 import { ServerEditModal } from '@/components/servers/ServerEditModal'
 import en from '@/locales/en/common.json'
@@ -71,6 +72,13 @@ describe('ServerEditModal – add mode error handling', () => {
     expect(await screen.findByText(/localhost/)).toBeTruthy()
   })
 
+  it('keeps the app sentence for a refused http address', async () => {
+    const screen = await render(<ServerEditModal visible serverId={null} onClose={jest.fn()} />)
+    await fillAndSave(screen, 'example.com:7070', 'some-key')
+
+    expect(await screen.findByText(en.error.cleartextBlocked)).toBeTruthy()
+  })
+
   it('shows network error on 500 response (non-ok is treated as network error)', async () => {
     mockFetch.mockResolvedValueOnce({ ok: false, status: 500, json: jest.fn().mockResolvedValue({}) })
 
@@ -78,6 +86,37 @@ describe('ServerEditModal – add mode error handling', () => {
     await fillAndSave(screen, '192.168.1.1:7070', 'key')
 
     expect(await screen.findByText(/Could not reach that server/)).toBeTruthy()
+  })
+})
+
+describe('ServerEditModal – add mode connection problems on web', () => {
+  const location = Object.getOwnPropertyDescriptor(window, 'location')
+  let platform: jest.ReplaceProperty<typeof Platform.OS>
+  beforeEach(() => {
+    platform = jest.replaceProperty(Platform, 'OS', 'web')
+    Object.defineProperty(window, 'location', { value: { protocol: 'https:' }, configurable: true })
+  })
+  afterEach(() => {
+    platform.restore()
+    if (location) Object.defineProperty(window, 'location', location)
+    else Reflect.deleteProperty(window, 'location')
+  })
+
+  it.each(['https://streamer.example.com', 'localhost:8766'])('says this browser could not reach %s', async (url) => {
+    mockFetch.mockRejectedValue(new TypeError('Failed to fetch'))
+
+    const screen = await render(<ServerEditModal visible serverId={null} onClose={jest.fn()} />)
+    await fillAndSave(screen, url, 'some-key')
+
+    expect(await screen.findByText(/^This browser couldn't reach your streamer\./)).toBeTruthy()
+  })
+
+  it('says a refused http address must be https', async () => {
+    const screen = await render(<ServerEditModal visible serverId={null} onClose={jest.fn()} />)
+    await fillAndSave(screen, '192.168.1.1:7070', 'some-key')
+
+    expect(await screen.findByText(/^This page can only reach/)).toBeTruthy()
+    expect(mockFetch).not.toHaveBeenCalled()
   })
 })
 

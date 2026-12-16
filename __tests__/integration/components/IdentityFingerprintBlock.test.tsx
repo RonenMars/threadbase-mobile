@@ -1,4 +1,5 @@
 import React from 'react'
+import { Platform } from 'react-native'
 import { fireEvent } from '@testing-library/react-native'
 import { IdentityFingerprintBlock } from '@/components/pair/IdentityFingerprintBlock'
 import { renderWithI18n } from '@/test-utils/render'
@@ -26,6 +27,25 @@ describe('IdentityFingerprintBlock', () => {
     expect(
       getByText("If it doesn't match, tap Cancel. This is not that computer."),
     ).toBeTruthy()
+  })
+
+  it('names this side of the comparison by what it runs on', async () => {
+    const onPhone = await renderWithI18n(
+      <IdentityFingerprintBlock fingerprint={FINGERPRINT} variant="deep-link" />,
+    )
+    expect(onPhone.getByText('On this phone')).toBeTruthy()
+    await onPhone.unmount()
+
+    const platform = jest.replaceProperty(Platform, 'OS', 'web')
+    try {
+      const onWeb = await renderWithI18n(
+        <IdentityFingerprintBlock fingerprint={FINGERPRINT} variant="deep-link" />,
+      )
+      expect(onWeb.getByText('In this browser')).toBeTruthy()
+      expect(onWeb.queryByText('On this phone')).toBeNull()
+    } finally {
+      platform.restore()
+    }
   })
 
   it('variant "camera": match-the-QR hint, no CLI accordion', async () => {

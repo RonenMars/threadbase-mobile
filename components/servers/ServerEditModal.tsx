@@ -7,6 +7,7 @@ import {
   TouchableWithoutFeedback,
   StyleSheet,
   Alert,
+  Platform,
 } from 'react-native'
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller'
 import { X, QrCode, XCircle } from 'phosphor-react-native'
@@ -19,6 +20,7 @@ import { formatFingerprint } from '@/services/e2ee/fingerprint'
 import { authedFetch, authToken, AuthError } from '@/services/authed-fetch'
 import { NetworkError } from '@/services/api-client'
 import { CleartextBlockedError } from '@/services/cleartext-policy'
+import { resolveNotHttpsMessage, resolveUnreachableMessage } from '@/services/pair-failure-message'
 import { ServerClaudeFlagsSection } from '@/components/servers/ServerClaudeFlagsSection'
 import { ServerEncryptionSection } from '@/components/servers/ServerEncryptionSection'
 import { WrappedKeyWarning } from '@/components/servers/WrappedKeyWarning'
@@ -42,6 +44,7 @@ interface Props {
 
 export function ServerEditModal({ visible, serverId, onClose }: Props) {
   const { t } = useTranslation(['common', 'servers', 'pair'])
+  const { t: tPair } = useTranslation('pair')
   const theme = useTheme()
   const { addServer, editServer } = useServersStore()
   const isEditMode = serverId !== null
@@ -166,13 +169,15 @@ export function ServerEditModal({ visible, serverId, onClose }: Props) {
           if (!res.ok) throw new NetworkError(`HTTP ${res.status}`)
           await res.json()
         } catch (err) {
+          const isWeb = Platform.OS === 'web'
           if (err instanceof AuthError) {
             setError(t('common:error.authKeyRejectedOnConnect'))
           } else if (err instanceof CleartextBlockedError) {
-            setError(t('common:error.cleartextBlocked'))
+            setError(isWeb ? resolveNotHttpsMessage(tPair) : t('common:error.cleartextBlocked'))
           } else if (err instanceof NetworkError || err instanceof TypeError) {
-            const usesLocalhost = /localhost|127\.0\.0\.1/.test(trimmedUrl)
-            setError(usesLocalhost ? t('servers:error.localhostUnreachable') : t('pair:scanner.errors.exchange.network'))
+            // The localhost sentence is about a phone; a browser may be on the streamer's own computer.
+            const usesLocalhost = !isWeb && /localhost|127\.0\.0\.1/.test(trimmedUrl)
+            setError(usesLocalhost ? t('servers:error.localhostUnreachable') : resolveUnreachableMessage(tPair))
           } else {
             setError(t('servers:error.connectionFailed'))
           }

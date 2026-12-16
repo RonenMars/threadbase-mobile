@@ -46,7 +46,7 @@ npx serve dist -p 4173           # serves ./dist at http://localhost:4173
 
 ## Smoke tests (Playwright)
 
-A six-test chromium suite in `e2e/web/` runs against the static export and `e2e/mock-server.js`:
+A chromium suite in `e2e/web/` runs against the static export and `e2e/mock-server.js`:
 
 ```bash
 npm run web:export     # bundles into ./dist; the tests read it, so re-run after app changes
@@ -68,11 +68,13 @@ Options, all Windows-safe (extra Playwright flags go after `--`, e.g. `npm run t
 
 Env vars, set in your own shell: `PW_SLOWMO=500` slows each action by that many ms; `CI=1` switches to CI behaviour (retry once, HTML report, no server reuse).
 
-It covers: boot to onboarding, manual pairing through the UI and a reload, a rejected key, and (with a seeded server) the hub, a conversation and a session.
+It covers the first screen: the opening question in English and in a Hebrew browser (right to left), both steps with the keyboard alone, and no sideways scroll at 390, 768 and 1440 pixels.
+It covers connecting: manual pairing and a reload, a rejected key that saves nothing, and a remembered session link, including one that names another server.
+With a seeded server it covers the hub, a conversation, a session, and `/notification-health` leading to Settings.
 Tests that need a paired server seed `threadbase_servers` and `threadbase_api_key_srv_smoke` through `storageState`, because `secure-store.web.ts` maps straight to `localStorage`.
 
 Limits:
-- `expo serve` has no SPA fallback, so a deep route 404s on a direct load. Tests enter at `/` and reach routes by clicking.
+- `expo serve` has no SPA fallback, so a deep route 404s on a direct load. Tests enter at `/`, or answer the deep route themselves with `dist/index.html` through `page.route`. Chromium can't tell where such a page came from, so a test that then calls the mock server also grants `local-network-access`.
 - The mock server speaks no Noise, so only an unpinned server (no `serverPublicKey`) is covered. Sealed pairing is still unverified in a browser.
 - QR pairing is covered only as far as opening the scanner: with a fake camera and no `BarcodeDetector`, the decoder wasm must load from this origin and nothing may contact a third party. Actually scanning a code, biometrics, dictation, push, bottom sheets, the terminal and `/board` are not covered.
 - CI runs it as the non-required `Web E2E` workflow.
@@ -108,6 +110,20 @@ Then check that `https://app.threadbase.sh` answers `200` without a `WWW-Authent
 `web` was added to `app.json`'s `platforms` array and the app boots and renders —
 onboarding was verified end-to-end with zero console errors after the fix below.
 Feature parity with iOS/Android has **not** been verified past onboarding.
+
+### First screen
+
+The browser does not run the phone onboarding.
+`components/onboarding/OnboardingNavigator.web.tsx` replaces it with two steps: one question, "Do you already run a Threadbase streamer?", then a connect step that takes a pairing link or an address and token, next to what the streamer needs first (an `https` address, `public_url` and `browser_cors`).
+"Not yet" opens the setup page on threadbase.sh.
+The phone files (`OnboardingNavigator.tsx` and `steps/`) are unchanged.
+
+- **Language** follows the browser on a first visit, and can be changed on either step.
+- **A session or conversation link opened before connecting is remembered** in the tab's `sessionStorage` (`lib/return-target.ts`) and opened once after connecting. It is dropped when it names a server that isn't connected.
+- **Plain `http` is refused before any request only when the page itself is `https`**, because the browser would block it anyway. A local `http://localhost` build can still use it.
+- **QR scanning is not on the first screen.** It stays in Settings, under adding a server.
+- **"Restart onboarding" in Settings** opens this screen with a way back.
+- **Push and the biometric lock are hidden in Settings**, because a browser has neither here. `/notification-health` leads to Settings.
 
 ### Fixed
 
@@ -209,10 +225,10 @@ addressed:
 
 | Dependency | Used for | Web status |
 |---|---|---|
-| `expo-local-authentication` | Face ID / biometric unlock | No web API — needs a stub or feature-gate |
+| `expo-local-authentication` | Face ID / biometric unlock | No web API. The setting is hidden on web |
 | `expo-speech-recognition` | Voice-to-text prompt dictation | No/partial web support |
 | `expo-camera` | QR code pairing | Partial web support (browser camera permissions differ). Browsers without a native `BarcodeDetector` (Firefox) decode through `barcode-detector`, whose wasm `services/qr-decoder.web.ts` serves from our own origin instead of jsDelivr |
-| `expo-notifications` | Push notifications | Listener cold-start gated off on web; browser push / service workers not implemented |
+| `expo-notifications` | Push notifications | Listener cold-start gated off on web; browser push / service workers not implemented. The settings are hidden on web |
 | `react-native-keyboard-controller` | Keyboard-avoiding input | Mobile-keyboard-specific, likely no-op on web |
 | `@gorhom/bottom-sheet` | Modals/sheets throughout the UI | Touch-gesture-first; needs visual/interaction testing on desktop |
 | `react-native-draggable-flatlist` | Reorderable lists | Touch-gesture-first; needs testing with mouse input |
@@ -225,6 +241,16 @@ addressed:
 
 Verified 2026-09-13 against a macOS streamer through its Cloudflare tunnel: manual server entry (URL + API key), the session and conversation lists, conversation detail, and the live WebSocket all work from the hosted build.
 QR pairing, starting or resuming a session, and the terminal were not exercised.
+
+Verified 2026-12-13 against a throwaway streamer (1.168.1), with the page and the streamer each behind its own Cloudflare tunnel, in Chrome 158.0.8127.109, Firefox 162.0 and Safari 27.2:
+
+- Pasting a pairing link on the first screen shows the streamer's identity code, and confirming it opens the session list.
+- The server is saved as encrypted: every REST call after `POST /api/e2ee/open` is sealed and the WebSocket carries only binary frames.
+- A reload stays connected.
+- A used link, a link with a local `http://` address (refused before any request is sent) and a page missing from `browser_cors` each show their own message.
+
+In Safari the controls were triggered by page script, so typing, pasting and clicking by hand were not exercised there.
+Removing the only server from Settings returns to the first screen, checked in Chrome and Firefox.
 
 A browser is a stricter client than the native app, and each of these fails with a generic error rather than a useful one:
 

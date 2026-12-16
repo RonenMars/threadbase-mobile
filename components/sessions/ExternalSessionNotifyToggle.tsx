@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react'
-import { StyleSheet, Switch, Text, View } from 'react-native'
+import { Platform, StyleSheet, Switch, Text, View } from 'react-native'
 import { useTranslation } from 'react-i18next'
 import { type Theme, font, spacing } from '@/constants/theme'
 import { useTheme } from '@/contexts/ThemeContext'
@@ -26,7 +26,7 @@ export function ExternalSessionNotifyToggle({ serverId, conversationId }: Props)
   const { t } = useTranslation('terminal')
   const theme = useTheme()
   const styles = makeStyles(theme)
-  const supported = serverSupportsPushSubscriptions(serverId)
+  const supported = Platform.OS !== 'web' && serverSupportsPushSubscriptions(serverId)
   const subscribed = useExternalSubscriptionsStore((s) => s.isSubscribed(serverId, conversationId))
   const setSubscribed = useExternalSubscriptionsStore((s) => s.setSubscribed)
   const [busy, setBusy] = useState(false)

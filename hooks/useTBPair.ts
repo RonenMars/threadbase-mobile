@@ -1,8 +1,10 @@
 import { useCallback, useRef, useState } from 'react'
+import { Platform } from 'react-native'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
 import { NetworkError } from '@/services/api-client'
 import { authedFetch, AuthError } from '@/services/authed-fetch'
+import { CleartextBlockedError } from '@/services/cleartext-policy'
 import {
   classifyPairCredential,
   exchangeToken,
@@ -10,7 +12,11 @@ import {
   PairExchangeError,
   PairUriError,
 } from '@/services/pair-exchange'
-import { resolvePairFailureMessage } from '@/services/pair-failure-message'
+import {
+  resolveNotHttpsMessage,
+  resolvePairFailureMessage,
+  resolveUnreachableMessage,
+} from '@/services/pair-failure-message'
 import { defaultPairDeviceName } from '@/services/pair-device-name'
 import type { DeviceCapability } from '@/types/devices'
 
@@ -56,6 +62,10 @@ const SCHEDULE = {
   paired: 1700,
   done: 2400,
 }
+
+// A browser can leave a request to a dead address pending for minutes. Matches
+// the limit `exchangeToken` puts on links and pair tokens.
+const WEB_ADDRESS_TIMEOUT_MS = 15_000
 
 function defaultDeviceName(): string {
   return defaultPairDeviceName()
@@ -119,17 +129,37 @@ async function resolveCredentials(
   }
 
   // Long-lived API key (`tb_…`): Bearer-check /api/profiles.
-  const res = await authedFetch({ url: trimmedUrl, apiKey: trimmedToken }, '/api/profiles')
-  if (!res.ok) throw new NetworkError(`HTTP ${res.status}`)
-  await res.json()
+  const controller = new AbortController()
+  const timer =
+    Platform.OS === 'web' ? setTimeout(() => controller.abort(), WEB_ADDRESS_TIMEOUT_MS) : undefined
+  try {
+    const res = await authedFetch({ url: trimmedUrl, apiKey: trimmedToken }, '/api/profiles', {
+      signal: controller.signal,
+    })
+    if (!res.ok) throw new NetworkError(`HTTP ${res.status}`)
+    await res.json()
+  } catch (err) {
+    if (controller.signal.aborted) throw new NetworkError('timeout')
+    throw err
+  } finally {
+    clearTimeout(timer)
+  }
   return { url: trimmedUrl, apiKey: trimmedToken }
 }
 
 function messageForPairFailure(
   err: Error,
+  token: string,
   tPair: TFunction<'pair'>,
   tCommon: TFunction<'common'>,
 ): string {
+  const refusedHttp =
+    err instanceof CleartextBlockedError ||
+    (err instanceof PairExchangeError && err.kind === 'cleartext')
+  // A link names its own address; here the person typed the address themselves.
+  if (Platform.OS === 'web' && refusedHttp && classifyPairCredential(token) !== 'pair-uri') {
+    return resolveNotHttpsMessage(tPair)
+  }
   if (err instanceof PairUriError || err instanceof PairExchangeError) {
     return resolvePairFailureMessage(err, tPair)
   }
@@ -137,7 +167,7 @@ function messageForPairFailure(
     return tCommon('error.authKeyRejectedOnConnect')
   }
   if (err instanceof NetworkError || err instanceof TypeError) {
-    return tPair('scanner.errors.exchange.network')
+    return resolveUnreachableMessage(tPair)
   }
   return tPair('scanner.errors.generic')
 }
@@ -243,6 +273,7 @@ export function useTBPair() {
         } catch (err) {
           fail(messageForPairFailure(
             err instanceof Error ? err : new Error('handshake failed'),
+            token,
             tPair,
             tCommon,
           ))

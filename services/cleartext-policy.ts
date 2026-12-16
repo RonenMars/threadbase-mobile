@@ -16,6 +16,8 @@
  * having no expressible middle ground, not a gap to be closed here.
  */
 
+import { Platform } from 'react-native'
+
 /** A dotted quad, captured. Anything else is a hostname or an IPv6 literal. */
 const IPV4 = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/
 
@@ -75,6 +77,20 @@ function isLocalHost(host: string): boolean {
 }
 
 /**
+ * Whether the browser would block plain HTTP to another machine: it does on an
+ * https page, as mixed content, and exempts only the computer it runs on.
+ * The platform check matters, because Expo can define `window.location` on
+ * native too.
+ */
+function isSecureWebPage(): boolean {
+  return Platform.OS === 'web' && window.location.protocol === 'https:'
+}
+
+function isThisComputer(host: string): boolean {
+  return host === 'localhost' || host === '::1' || (isLocalIPv4(host) && host.startsWith('127.'))
+}
+
+/**
  * The host a URL addresses, with userinfo, port and IPv6 brackets removed.
  *
  * Hand-parsed rather than via `URL`: Hermes' implementation has shipped in
@@ -103,6 +119,7 @@ export function hostOf(url: string): string {
 export function isCleartextAllowed(url: string): boolean {
   if (!/^(?:http|ws):\/\//i.test(url)) return true
   const host = hostOf(url)
+  if (isSecureWebPage()) return isThisComputer(host)
   return host !== '' && isLocalHost(host)
 }
 

@@ -6,14 +6,17 @@ import { AuthGate } from '@/app/_layout'
 import { wsManager } from '@/services/ws-client'
 import { queryClient } from '@/services/query-client'
 import { useServerFetchStatusStore } from '@/stores/serverFetchStatus'
+import { saveReturnTarget, takeReturnTarget } from '@/lib/return-target'
+import { useServersStore } from '@/stores/servers'
 import type { Session } from '@/types/api'
 
 const mockReplace = jest.fn()
 const mockPush = jest.fn()
+let mockSegments = ['onboarding']
 
 jest.mock('expo-router', () => ({
   useRouter: () => ({ push: mockPush, replace: mockReplace }),
-  useSegments: () => ['onboarding'],
+  useSegments: () => mockSegments,
   useGlobalSearchParams: () => ({}),
   useRootNavigationState: () => ({ key: 'root' }),
   ThemeProvider: ({ children }: { children: React.ReactNode }) => children,
@@ -83,6 +86,7 @@ jest.mock('@/services/live-activity', () => ({
   reconcile: jest.fn().mockResolvedValue(undefined),
 }))
 jest.mock('@/components/servers/CacheAlertSync', () => ({ CacheAlertSync: () => null }))
+jest.mock('@/lib/return-target', () => ({ saveReturnTarget: jest.fn(), takeReturnTarget: jest.fn() }))
 
 describe('AuthGate review reload bootstrap', () => {
   beforeEach(() => {
@@ -271,5 +275,44 @@ describe('AuthGate subagents_changed', () => {
     })
     expect(queryClient.getQueryData(['subagent-count', 'server-1', 'p1'])).toBe(3)
     expect(queryClient.getQueryData(['subagent-count', 'server-1', 'p2'])).toBe(5)
+  })
+})
+
+describe('AuthGate and a link opened before any server was connected', () => {
+  const save = saveReturnTarget as jest.Mock
+  const take = takeReturnTarget as jest.Mock
+
+  beforeEach(() => {
+    jest.clearAllMocks()
+    ;(AsyncStorage.getItem as jest.Mock).mockResolvedValue(null)
+    take.mockReturnValue(null)
+  })
+  afterEach(() => {
+    mockSegments = ['onboarding']
+    useServersStore.getState().activeServerIds = ['server-1']
+  })
+
+  it('saves the link before sending an unpaired visitor to onboarding', async () => {
+    mockSegments = ['session', '[id]']
+    useServersStore.getState().activeServerIds = []
+    await render(<AuthGate><></></AuthGate>)
+    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/onboarding'))
+    expect(save).toHaveBeenCalledTimes(1)
+    expect(save.mock.invocationCallOrder[0]).toBeLessThan(mockReplace.mock.invocationCallOrder[0])
+    expect(take).not.toHaveBeenCalled()
+  })
+
+  it('opens the list first and then the link once a server is connected', async () => {
+    take.mockReturnValueOnce('/session/abc?server=server-1')
+    await render(<AuthGate><></></AuthGate>)
+    await waitFor(() => expect(mockPush).toHaveBeenCalledWith('/session/abc?server=server-1'))
+    expect(mockReplace.mock.calls).toEqual([['/']])
+    expect(mockReplace.mock.invocationCallOrder[0]).toBeLessThan(mockPush.mock.invocationCallOrder[0])
+  })
+
+  it('opens only the list when nothing was saved', async () => {
+    await render(<AuthGate><></></AuthGate>)
+    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/'))
+    expect(mockPush).not.toHaveBeenCalled()
   })
 })
