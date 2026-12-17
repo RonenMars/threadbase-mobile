@@ -150,70 +150,27 @@ A local stdio MCP server shipped inside the Firebase CLI (`firebase mcp`).
 It runs on the machine with the credentials the CLI is signed in with, so it can reach every project that account can.
 The official page is <https://firebase.google.com/docs/ai-assistance/mcp-server>.
 
-### Registration on this machine
+### Registration (this repo, project scope)
 
-Registered at user scope for Claude Code on 2026-11-16, pointing at the Homebrew binary rather than `npx`:
+Firebase MCP is **not** registered at user scope. A user-scope `claude mcp add` started a `firebase mcp` process in every Claude / Grok session on this Mac, including repos that never touch Firebase.
 
-```bash
-claude mcp add --scope user firebase -- /opt/homebrew/bin/firebase mcp
-claude mcp get firebase       # Scope: User config, Status: ✔ Connected, Type: stdio, Args: mcp
-claude mcp remove firebase -s user
-```
+This repository declares the Homebrew CLI (`/opt/homebrew/bin/firebase mcp`) in each agent's project file instead. There is no one file all agents share; see [docs/agents/tooling.md](./agents/tooling.md) for the table.
 
-The official instructions use `npx` instead (`claude mcp add firebase npx -- -y firebase-tools@latest mcp`), and the Claude plugin route is `claude plugin marketplace add firebase/firebase-tools` then `claude plugin install firebase@firebase`.
+The official instructions use `npx` (`firebase-tools@latest mcp`), and the Claude plugin route is `claude plugin marketplace add firebase/firebase-tools` then `claude plugin install firebase@firebase`.
 This repo uses the Homebrew binary so no second copy of `firebase-tools` is fetched.
-Codex needs its own registration; it does not read Claude's config (see "Other MCP clients" below).
 
-The tools appear only after a session starts, and they are deferred: load them with `ToolSearch("firebase")` before calling one.
+Do not add it back with `claude mcp add --scope user` or by putting it in `~/.cursor/mcp.json` / `~/.codex/config.toml` / `~/.grok/config.toml` / `~/.copilot/mcp-config.json`.
+
+The tools appear only after a session starts in this repo, and they are deferred: load them with `ToolSearch("firebase")` before calling one.
 
 ### Other MCP clients
 
 Every client launches the same command, `/opt/homebrew/bin/firebase mcp`, over stdio.
-Only where the config lives differs.
-The `npx` form in the official docs (`"command": "npx", "args": ["-y", "firebase-tools@latest", "mcp"]`) also works, but fetches its own copy of `firebase-tools`; this repo's examples use the Homebrew binary.
-Restart the client after editing its config.
+Restart the client after the project files change.
 
-**Codex** — syntax checked against `codex-cli` 0.169.0 (`codex mcp add --help`: `codex mcp add [OPTIONS] <NAME> (--url <URL> | -- <COMMAND>...)`):
+**Claude Desktop** (user-level, not this repo) — Settings → Developer → Edit Config, which opens `claude_desktop_config.json`. Leave Firebase off there unless a Desktop chat is meant to hit App Distribution from any folder.
 
-```bash
-codex mcp add firebase -- /opt/homebrew/bin/firebase mcp
-codex mcp list                      # firebase should be listed
-codex mcp remove firebase
-```
-
-The command writes this table to `~/.codex/config.toml`, which can also be edited by hand:
-
-```toml
-[mcp_servers.firebase]
-command = "/opt/homebrew/bin/firebase"
-args = ["mcp"]
-```
-
-`--env KEY=VALUE` passes environment variables to the server; `-c 'mcp_servers.firebase.args=["mcp","--only","core"]'` overrides one value for a single run.
-Firebase was **not** registered with Codex on this machine as of 2026-11-17; the commands above are what to run if the user asks for it.
-Only the `add --help` text was checked, so run `codex mcp list` after adding.
-
-**Claude Desktop** — Settings → Developer → Edit Config, which opens `claude_desktop_config.json`:
-
-```json
-{ "mcpServers": { "firebase": { "command": "/opt/homebrew/bin/firebase", "args": ["mcp"] } } }
-```
-
-**Cursor** — `~/.cursor/mcp.json` for every project, or `.cursor/mcp.json` for one (do not commit it here):
-
-```json
-{ "mcpServers": { "firebase": { "command": "/opt/homebrew/bin/firebase", "args": ["mcp"] } } }
-```
-
-**VS Code Copilot** — `.vscode/mcp.json` in a workspace, or the user settings for every project:
-
-```json
-{ "servers": { "firebase": { "type": "stdio", "command": "/opt/homebrew/bin/firebase", "args": ["mcp"] } } }
-```
-
-(In user settings the same object sits under an `"mcp"` key.)
-
-The Claude Desktop, Cursor and VS Code snippets are the official ones with the `npx` command swapped for the Homebrew path; they were not run here.
+The `npx` form in the official docs also works, but fetches its own copy of `firebase-tools`.
 To limit what a client sees, append `"--only", "core"` to `args` (see the options below).
 
 ### `firebase mcp` options

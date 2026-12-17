@@ -1,0 +1,20 @@
+{
+  "mcpServers": {
+    "android-skills": {
+      "type": "stdio",
+      "command": "npx",
+      "args": ["-y", "android-skills-mcp"]
+    },
+    "firebase": {
+      "type": "stdio",
+      "command": "/opt/homebrew/bin/firebase",
+      "args": ["mcp"]
+    },
+    "playwright": {
+      "type": "stdio",
+      "command": "npx",
+      "args": ["-y", "@playwright/mcp@latest"],
+      "env": {}
+    }
+  }
+}

@@ -9,8 +9,8 @@ npm-debug.*
 # Local scratchpad — brainstorm + restored stashes, never committed
 .scratch/
 
-# Real MCP config with developer-specific credential paths — see .mcp.example.json
-.mcp.json
+# Shared, secret-free MCP servers are tracked in .mcp.json.
+# Play Console credential paths stay in the local working copy only — see .mcp.example.json.
 
 # Local ship build logs and audit artifacts — large + ephemeral
 logs/

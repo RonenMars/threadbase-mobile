@@ -4,6 +4,14 @@ inherit = "core"
 [shell_environment_policy.set]
 GH_TOKEN = ""
 
+[mcp_servers.android-skills]
+command = "npx"
+args = ["-y", "android-skills-mcp"]
+
+[mcp_servers.firebase]
+command = "/opt/homebrew/bin/firebase"
+args = ["mcp"]
+
 [mcp_servers.playwright]
 command = "npx"
 args = [
