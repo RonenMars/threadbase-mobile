@@ -13,6 +13,7 @@ import { ScreenHeader } from '@/components/shared/ScreenHeader'
 import { IdentityFingerprintBlock } from '@/components/pair/IdentityFingerprintBlock'
 import { isolateLtr } from '@/components/pair/ltr-isolate'
 import { textDirectionStyle, useAppDirection, useDirectionStyle } from '@/lib/rtl'
+import { useModalWatchdog } from '@/lib/modalWatchdog'
 
 /**
  * A deep link or a pasted credential has no out-of-band channel — a camera
@@ -53,6 +54,9 @@ export function PairConfirmGate({ visible, target, onConfirm, onCancel }: Props)
   const directionStyle = useDirectionStyle()
   const { direction } = useAppDirection()
   const copyStyle = textDirectionStyle(direction)
+  // Unmounts rather than hides when there is no target, so only presentation is watched.
+  // eslint-disable-next-line i18next/no-literal-string -- diagnostic tag, not copy
+  const watchdog = useModalWatchdog('PairConfirmGate', visible && target !== null, { watchDismiss: false })
 
   if (!target) return null
 
@@ -87,6 +91,7 @@ export function PairConfirmGate({ visible, target, onConfirm, onCancel }: Props)
       visible={visible}
       animationType="slide"
       onRequestClose={onCancel}
+      onShow={watchdog.onShow}
       presentationStyle="fullScreen"
       statusBarTranslucent
     >
