@@ -293,7 +293,7 @@ function makeStyles(theme: Theme) {
   return StyleSheet.create({
     scroll: { flex: 1 },
     pad: { paddingVertical: spacing.md, paddingHorizontal: spacing.md },
-    note: { color: theme.text.secondary, fontSize: font.sm },
+    note: { color: theme.text.secondary, fontSize: font.sm, fontWeight: '600' },
     eyebrow: { marginHorizontal: spacing.md },
     cardWrap: { marginHorizontal: spacing.md, marginBottom: spacing.sm },
     footer: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: spacing.sm },
