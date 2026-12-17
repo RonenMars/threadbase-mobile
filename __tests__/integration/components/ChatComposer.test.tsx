@@ -11,6 +11,7 @@ import { ChatComposer, type ChatComposerProps } from '@/components/conversation/
 import { lendComposerFocus, returnComposerFocus } from '@/hooks/useComposerFocus'
 import { DirectionRoot } from '@/lib/direction-root'
 import { renderWithI18n } from '@/test-utils/render'
+import { pressComposerMenuItem } from '@/test-utils/composer-menu'
 import i18n from '@/test-utils/i18n-setup'
 
 // Capture every AppState 'change' listener so a test can drive a background →
@@ -218,7 +219,7 @@ describe('ChatComposer', () => {
   it('lifts the expanded editor by the keyboard height', async () => {
     mockKeyboardHeight.value = -300
     await renderComposer({ value: 'draft' })
-    await fireEvent.press(screen.getByTestId('expand-input-button'))
+    await pressComposerMenuItem('expand-input-button')
     const container = screen.getByTestId('expanded-composer-container')
     expect(StyleSheet.flatten(container.props.style).paddingBottom).toBe(300)
     mockKeyboardHeight.value = 0
@@ -228,7 +229,7 @@ describe('ChatComposer', () => {
   // iOS, so attachment chips sat under the notch. Pad from the app provider.
   it('keeps the expanded editor below the status bar', async () => {
     await renderComposer({ value: 'draft' })
-    await fireEvent.press(screen.getByTestId('expand-input-button'))
+    await pressComposerMenuItem('expand-input-button')
     const safeTop = screen.getByTestId('expanded-composer-safe-top')
     expect(StyleSheet.flatten(safeTop.props.style).paddingTop).toBe(59)
   })
@@ -304,7 +305,7 @@ describe('ChatComposer', () => {
       closeWith?: 'expanded-send-button' | 'minimize-input-button'
     }) {
       const rendered = await renderComposer({ value: 'draft' })
-      await fireEvent.press(screen.getByTestId('expand-input-button'))
+      await pressComposerMenuItem('expand-input-button')
       // The editor's input autofocuses, so it always starts focused; `focused:
       // false` is the user putting the keyboard away again before sending.
       await fireEvent(screen.getByTestId('message-input-expanded'), 'focus')
@@ -377,7 +378,7 @@ describe('ChatComposer', () => {
 
   it('calls onAttach when the attach button is pressed', async () => {
     const { props } = await renderComposer()
-    await fireEvent.press(screen.getByTestId('chat-attach-button'))
+    await pressComposerMenuItem('chat-attach-button')
     expect(props.onAttach).toHaveBeenCalled()
   })
 
@@ -415,7 +416,7 @@ describe('ChatComposer', () => {
   it('opens and closes the full-screen expand modal', async () => {
     await renderComposer({ value: 'draft' })
     expect(screen.queryByTestId('message-input-expanded')).toBeNull()
-    await fireEvent.press(screen.getByTestId('expand-input-button'))
+    await pressComposerMenuItem('expand-input-button')
     expect(screen.getByTestId('message-input-expanded')).toBeTruthy()
     await fireEvent.press(screen.getByTestId('minimize-input-button'))
     expect(screen.queryByTestId('message-input-expanded')).toBeNull()
@@ -438,21 +439,26 @@ describe('ChatComposer', () => {
   })
 
   describe('upload cancel', () => {
-    it('turns the upload spinner into a cancel button', async () => {
+    it('turns the attach item into a cancel while uploading', async () => {
       const onCancelUpload = jest.fn()
       const { props } = await renderComposer({ isUploading: true, onCancelUpload })
-      screen.getByTestId('chat-attach-cancel')
-      fireEvent.press(screen.getByTestId('chat-attach-button'))
+      await pressComposerMenuItem('chat-attach-button')
       expect(onCancelUpload).toHaveBeenCalledTimes(1)
       expect(props.onAttach).not.toHaveBeenCalled()
     })
 
-    it('keeps the spinner inert when no cancel is offered', async () => {
+    it('keeps the attach item inert when no cancel is offered', async () => {
       const { props } = await renderComposer({ isUploading: true })
-      expect(screen.queryByTestId('chat-attach-cancel')).toBeNull()
-      fireEvent.press(screen.getByTestId('chat-attach-button'))
+      await pressComposerMenuItem('chat-attach-button')
       expect(props.onAttach).not.toHaveBeenCalled()
     })
+  })
+
+  it('keeps attach and expand out of the inline row until the more menu opens', async () => {
+    await renderComposer()
+    expect(screen.queryByTestId('chat-attach-button')).toBeNull()
+    expect(screen.queryByTestId('expand-input-button')).toBeNull()
+    expect(screen.getByTestId('chat-more-button')).toBeTruthy()
   })
 
   describe('attachment preview', () => {
@@ -509,7 +515,7 @@ describe('ChatComposer', () => {
   it('keeps the attachment chip row at its natural height in the expanded editor', async () => {
     const photo = { id: 'a1', path: '/u/a.jpg', originalName: 'a.jpg', mimeType: 'image/jpeg', sizeBytes: 1, localUri: 'file:///a.jpg' }
     await renderComposer({ attachments: [photo] })
-    await fireEvent.press(screen.getByTestId('expand-input-button'))
+    await pressComposerMenuItem('expand-input-button')
 
     const rows = screen.getAllByTestId('attachment-chips')
     expect(rows).toHaveLength(2)
