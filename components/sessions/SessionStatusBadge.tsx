@@ -38,6 +38,7 @@ export function SessionStatusBadge({ session, isRefetching }: Props) {
   const styles = makeStyles(theme)
 
   const presentation = deriveSessionPresentation(session)
+  if (presentation.tier === 'resumable') return null
   const color = colorForToken(theme, presentation.colorToken)
   const label = getSessionTierLabel(presentation.tier, t)
 

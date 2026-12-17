@@ -13,7 +13,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import type { TFunction } from 'i18next'
 import { DisplayedServersList } from '@/components/servers/DisplayedServersList'
 import { colorForToken } from '@/components/sessions/SessionStatusBadge'
-import { getSessionTierLabel } from '@/components/sessions/StateBadge'
+import { getSessionTierLabel, type LabeledTier } from '@/components/sessions/StateBadge'
 import { useServersStore } from '@/stores/servers'
 import { type ProviderName, providerLabelKey } from '@/constants/providers'
 import { type Theme, font, radius, spacing } from '@/constants/theme'
@@ -59,6 +59,8 @@ interface Props {
 }
 
 const ORDER_OPTIONS: readonly SortBy[] = ['state', 'lastActivity', 'projectName']
+// No Resumable chip: those rows stay listed unless a preset narrows the tiers.
+const TIER_CHIPS = ALL_TIERS.filter((tier): tier is LabeledTier => tier !== 'resumable')
 const WITHIN_OPTIONS: readonly ActiveWithin[] = ['any', 'today', '7d', '30d']
 const DEFAULT_ORDER: SortBy = 'state'
 const DEFAULT_DIRECTION: SortOrder = 'desc'
@@ -218,11 +220,11 @@ export function FilterSortSheet({
         <>
           <FilterPresets filters={filters} onChange={onChangeFilters} />
 
-          {/* Show — the five tiers, multi-select with live counts */}
+          {/* Show — the labelled tiers, multi-select with live counts */}
           <View style={styles.section}>
             <Text style={[styles.sectionTitle, styles.standaloneSectionTitle]}>{eyebrow(t('servers:filter.show'))}</Text>
             <View style={styles.chipRow}>
-              {ALL_TIERS.map((tier) => {
+              {TIER_CHIPS.map((tier) => {
                 const selected = filters.tiers.includes(tier)
                 const color = colorForToken(theme, tierColorToken(tier))
                 return (
