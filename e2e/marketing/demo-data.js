@@ -252,7 +252,7 @@ const MACHINES = {
         provider: 'codex-cli',
         endedMinutesAgo: 60 * 24 * 49,
         turns: [
-          ['user', 'TestFlight uploads fail with a signing error. What is wrong?'],
+          ['user', 'The uploads fail with a signing error. What is wrong?'],
           ['assistant', 'The provisioning profile is time sensitive: it expires in 7 days, and the archive was signed with the old one. Regenerate the profile, download it and re-run the archive.'],
         ],
       }),
