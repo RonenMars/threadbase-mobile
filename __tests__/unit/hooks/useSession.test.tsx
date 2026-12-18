@@ -399,178 +399,46 @@ describe('useEagerSessions', () => {
   })
 })
 
-describe('useEagerSessions external-session liveness refetch', () => {
-  const INTERVAL_MS = 60_000
-
-  function externalPage(ids: string[]): SessionListPage {
-    return {
-      sessions: ids.map((id) => ({ ...makeSession(id), ownership: 'external' as const })),
-      nextCursor: null,
-      total: ids.length,
-    }
-  }
-
-  function setAppState(value: 'active' | 'background') {
-    Object.defineProperty(AppState, 'currentState', {
-      value,
-      configurable: true,
-      writable: true,
-    });
-  }
-
+describe('useEagerSessions with External sessions', () => {
   beforeEach(() => {
     jest.useFakeTimers()
-    setAppState('active')
+    // A foreground-only timer would stay quiet under jest's default AppState.
+    Object.defineProperty(AppState, 'currentState', { value: 'active', configurable: true, writable: true })
   })
+  afterEach(() => jest.useRealTimers())
 
-  afterEach(() => {
-    jest.useRealTimers()
-  })
-
-  it('drops an external row that vanished from the server list after an interval refetch', async () => {
+  it('never polls: an exit arrives as a conversation_updated push', async () => {
     setActiveServers([{ id: 'srv-A', label: 'A' }])
-    mockGet
-      .mockResolvedValueOnce(externalPage(['ext1']))
-      .mockResolvedValueOnce(pageOf([], { total: 0 }))
-
-    const { result } = await renderHook(() => useEagerSessions(), { wrapper: createWrapper() })
-    await waitFor(() => expect(result.current.isDone).toBe(true))
-    expect(result.current.sessions.map((s) => s.id)).toEqual(['ext1'])
-
-    await act(async () => {
-      await jest.advanceTimersByTimeAsync(INTERVAL_MS - 1)
+    mockGet.mockResolvedValue({
+      sessions: [{ ...makeSession('ext1'), ownership: 'external' as const }],
+      nextCursor: null,
+      total: 1,
     })
-    expect(mockGet).toHaveBeenCalledTimes(1)
-
-    await act(async () => {
-      await jest.advanceTimersByTimeAsync(1)
-    })
-    await waitFor(() => expect(mockGet).toHaveBeenCalledTimes(2))
-    await waitFor(() => expect(result.current.sessions).toEqual([]))
-  })
-
-  it('does not poll a server list that holds no external session', async () => {
-    setActiveServers([{ id: 'srv-A', label: 'A' }])
-    mockGet.mockResolvedValue(pageOf(['a1']))
 
     const { result } = await renderHook(() => useEagerSessions(), { wrapper: createWrapper() })
     await waitFor(() => expect(result.current.isDone).toBe(true))
 
     await act(async () => {
-      await jest.advanceTimersByTimeAsync(INTERVAL_MS * 3)
+      await jest.advanceTimersByTimeAsync(5 * 60_000)
     })
     expect(mockGet).toHaveBeenCalledTimes(1)
   })
 
-  it('keeps the loading counters steady while the interval refetch is in flight', async () => {
+  it('reports isDone false while a foreground refetch is in flight', async () => {
     setActiveServers([{ id: 'srv-A', label: 'A' }])
-    let releaseRefetch: (page: SessionListPage) => void = () => {}
     mockGet
-      .mockResolvedValueOnce(externalPage(['ext1', 'ext2']))
-      .mockReturnValueOnce(new Promise<SessionListPage>((resolve) => { releaseRefetch = resolve }))
+      .mockResolvedValueOnce({ sessions: [makeSession('s1')], nextCursor: null, total: 1 })
+      .mockReturnValueOnce(new Promise<SessionListPage>(() => {}))
 
     const { result } = await renderHook(() => useEagerSessions(), { wrapper: createWrapper() })
     await waitFor(() => expect(result.current.isDone).toBe(true))
-    expect(result.current).toMatchObject({ loaded: 2, total: 2, inFlightCount: 0 })
-
-    await act(async () => {
-      await jest.advanceTimersByTimeAsync(INTERVAL_MS)
-    })
-    await waitFor(() => expect(mockGet).toHaveBeenCalledTimes(2))
-    expect(result.current).toMatchObject({ loaded: 2, total: 2, inFlightCount: 0, isCounting: false })
-
-    await act(async () => {
-      releaseRefetch(externalPage(['ext1']))
-      await jest.advanceTimersByTimeAsync(0)
-    })
-    await waitFor(() => expect(result.current.sessions.map((s) => s.id)).toEqual(['ext1']))
-    expect(result.current).toMatchObject({ loaded: 2, total: 2, inFlightCount: 0, isCounting: false })
-  })
-
-  it('keeps isDone true while the interval refetch is in flight so the sync notice stays hidden', async () => {
-    setActiveServers([{ id: 'srv-A', label: 'A' }])
-    mockGet
-      .mockResolvedValueOnce(externalPage(['ext1']))
-      .mockReturnValueOnce(new Promise<SessionListPage>(() => {}))
-
-    const { result } = await renderHook(() => useEagerSessions(), {
-      wrapper: createWrapper(),
-    })
-    await waitFor(() => expect(result.current.isDone).toBe(true))
-
-    await act(async () => {
-      await jest.advanceTimersByTimeAsync(INTERVAL_MS)
-    })
-    await waitFor(() => expect(mockGet).toHaveBeenCalledTimes(2))
-    await act(async () => {
-      await jest.advanceTimersByTimeAsync(10)
-    })
-    expect(result.current.isDone).toBe(true)
-  })
-
-  it('still reports isDone false while a user-triggered refetch is in flight', async () => {
-    setActiveServers([{ id: 'srv-A', label: 'A' }])
-    mockGet
-      .mockResolvedValueOnce(externalPage(['ext1']))
-      .mockReturnValueOnce(new Promise<SessionListPage>(() => {}))
-
-    const { result } = await renderHook(() => useEagerSessions(), {
-      wrapper: createWrapper(),
-    })
-    await waitFor(() => expect(result.current.isDone).toBe(true))
-
-    await act(async () => {
-      await result.current.refetch()
-    })
-    await waitFor(() => expect(mockGet).toHaveBeenCalledTimes(2))
-    await act(async () => {
-      await jest.advanceTimersByTimeAsync(10)
-    })
-    expect(result.current.isDone).toBe(false)
-  })
-
-  it('reports isDone false for a foreground refetch after an interval refetch finished', async () => {
-    setActiveServers([{ id: 'srv-A', label: 'A' }])
-    mockGet
-      .mockResolvedValueOnce(externalPage(['ext1']))
-      .mockResolvedValueOnce(externalPage(['ext1']))
-      .mockReturnValueOnce(new Promise<SessionListPage>(() => {}))
-
-    const { result } = await renderHook(() => useEagerSessions(), {
-      wrapper: createWrapper(),
-    })
-    await waitFor(() => expect(result.current.isDone).toBe(true))
-
-    await act(async () => {
-      await jest.advanceTimersByTimeAsync(INTERVAL_MS)
-    })
-    await waitFor(() => expect(mockGet).toHaveBeenCalledTimes(2))
 
     await act(async () => {
       focusManager.setFocused(false)
       focusManager.setFocused(true)
       await jest.advanceTimersByTimeAsync(10)
     })
-    await waitFor(() => expect(mockGet).toHaveBeenCalledTimes(3))
-    await act(async () => {
-      await jest.advanceTimersByTimeAsync(10)
-    })
+    await waitFor(() => expect(mockGet).toHaveBeenCalledTimes(2))
     expect(result.current.isDone).toBe(false)
-  })
-
-  it('does not poll while the app is in the background', async () => {
-    setActiveServers([{ id: 'srv-A', label: 'A' }])
-    mockGet.mockResolvedValue(externalPage(['ext1']))
-
-    const { result } = await renderHook(() => useEagerSessions(), {
-      wrapper: createWrapper(),
-    })
-    await waitFor(() => expect(result.current.isDone).toBe(true))
-
-    setAppState('background')
-    await act(async () => {
-      await jest.advanceTimersByTimeAsync(INTERVAL_MS * 3)
-    })
-    expect(mockGet).toHaveBeenCalledTimes(1)
   })
 })

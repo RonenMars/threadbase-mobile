@@ -244,3 +244,60 @@ describe('applyConversationUpdate', () => {
     expect(rowsOf(qc)?.[0].messageCount).toBe(9)
   })
 })
+
+describe('applyConversationUpdate on the eager session list', () => {
+  const external = (id: string, serverId = 'srv1'): MultiSession => ({
+    ...makeSession({ id, conversationId: id, ownership: 'external', processLiveness: 'alive' }),
+    serverId,
+    serverLabel: serverId,
+  })
+  const frame = (processLiveness?: string) => ({
+    conversationId: 'ext1',
+    messageCount: 1,
+    lastActivity: '2026-02-02T00:00:00Z',
+    processLiveness,
+  })
+  const ids = (qc: QueryClient) => qc.getQueryData<MultiSession[]>(EAGER_KEY)?.map((s) => `${s.serverId}/${s.id}`)
+
+  it('drops the External row whose process is gone, without refetching the list', () => {
+    const qc = new QueryClient()
+    qc.setQueryData(EAGER_KEY, [external('ext1'), external('ext1', 'srv2'), external('ext2')])
+    const spy = jest.spyOn(qc, 'invalidateQueries')
+
+    applyConversationUpdate(qc, 'srv1', frame('gone'))
+
+    expect(ids(qc)).toEqual(['srv2/ext1', 'srv1/ext2'])
+    expect(spy).not.toHaveBeenCalledWith({ queryKey: ['sessions-eager'] })
+  })
+
+  it('keeps a managed row that shares the id', () => {
+    const qc = new QueryClient()
+    qc.setQueryData(EAGER_KEY, [{ ...external('ext1'), ownership: 'managed' }])
+
+    applyConversationUpdate(qc, 'srv1', frame('gone'))
+
+    expect(ids(qc)).toEqual(['srv1/ext1'])
+  })
+
+  it('refetches the list when a newly alive External session is not listed yet', () => {
+    const qc = new QueryClient()
+    qc.setQueryData(EAGER_KEY, [external('ext2')])
+    const spy = jest.spyOn(qc, 'invalidateQueries')
+
+    applyConversationUpdate(qc, 'srv1', frame('alive'))
+
+    expect(spy).toHaveBeenCalledWith({ queryKey: ['sessions-eager'] })
+  })
+
+  it('does not refetch the list for an alive session it already holds, or for a line-driven frame', () => {
+    const qc = new QueryClient()
+    qc.setQueryData(EAGER_KEY, [external('ext1')])
+    const spy = jest.spyOn(qc, 'invalidateQueries')
+
+    applyConversationUpdate(qc, 'srv1', frame('alive'))
+    applyConversationUpdate(qc, 'srv1', frame())
+
+    expect(spy).not.toHaveBeenCalledWith({ queryKey: ['sessions-eager'] })
+    expect(ids(qc)).toEqual(['srv1/ext1'])
+  })
+})

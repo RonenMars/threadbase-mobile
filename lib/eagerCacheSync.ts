@@ -1,4 +1,5 @@
 import type { QueryClient } from '@tanstack/react-query'
+import { isExternalSession } from '@/lib/externalSession'
 import { isAgentPhase } from '@/lib/sessionPresentation'
 import type { AgentPhase, MultiSession, Session } from '@/types/api'
 
@@ -93,12 +94,39 @@ type ConversationCacheData =
   | { pages: { conversations: CachedConversation[] }[] }
 
 /**
+ * Apply an External session's liveness to the eager session list. The streamer
+ * lists an External session under its conversation id, and only while its process
+ * is alive, so an exit drops the row and an unlisted start needs a refetch.
+ */
+function applyLivenessToEagerSessions(
+  queryClient: QueryClient,
+  serverId: string,
+  conversationId: string,
+  liveness: 'alive' | 'gone',
+): void {
+  const isRow = (s: MultiSession) =>
+    s.serverId === serverId && s.id === conversationId && isExternalSession(s)
+
+  if (liveness === 'gone') {
+    queryClient.setQueriesData<MultiSession[]>({ queryKey: ['sessions-eager'] }, (old) =>
+      Array.isArray(old) ? old.filter((s) => !isRow(s)) : old,
+    )
+    return
+  }
+  const listed = queryClient
+    .getQueriesData<MultiSession[]>({ queryKey: ['sessions-eager'] })
+    .some(([, data]) => Array.isArray(data) && data.some(isRow))
+  if (!listed) void queryClient.invalidateQueries({ queryKey: ['sessions-eager'] })
+}
+
+/**
  * Apply a `conversation_updated` frame to the cached conversation rows
  * (`['conversations', …]`, whichever shape the query holds). A frame carrying
  * `processLiveness` flips that row's liveness in place; one without it is a
  * line-driven ping and updates the count and last activity. A value this build
  * does not know is read as a line-driven ping. A row that is not cached yet is
- * fetched, since the list may have it on a page that was never loaded.
+ * fetched, since the list may have it on a page that was never loaded. A liveness
+ * frame also updates the eager session list.
  */
 export function applyConversationUpdate(
   queryClient: QueryClient,
@@ -139,6 +167,7 @@ export function applyConversationUpdate(
   })
 
   if (!liveness) return
+  applyLivenessToEagerSessions(queryClient, serverId, frame.conversationId, liveness)
   void queryClient.invalidateQueries({ queryKey: ['project-summaries'] })
   if (liveness === 'alive' && !found) refreshEagerConversations(queryClient)
 }

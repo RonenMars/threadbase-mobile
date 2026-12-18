@@ -1,8 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { AppState } from 'react-native'
 import { useThrottledCallback } from 'use-debounce'
-import { isExternalSession } from '@/lib/externalSession'
 import { narrowSessionStatus } from '@/lib/sessionPresentation'
 import { createApiForServer } from '@/services/api-client'
 import { withSilentRetries } from '@/services/error-policy'
@@ -24,9 +22,6 @@ const DEFAULT_PAGE_SIZE = 50
 // Initial Hub loading must fail promptly when a phone cannot reach a configured
 // server. The user can explicitly retry from the non-blocking server alert.
 const SESSIONS_FETCH_TIMEOUT_MS = 12_000
-// The streamer reports an external process's death by dropping its row from the
-// list — there is no removal frame — so the only way to notice is to re-ask.
-const EXTERNAL_LIVENESS_REFETCH_MS = 60_000
 
 // The home screen's `SortBy` (UI) uses 'lastActivity'; the wire format is
 // 'lastActivityAt' to match the field on SessionResponse. All other names
@@ -261,23 +256,6 @@ export function useEagerSessions(args: UseEagerSessionsArgs = {}): UseEagerSessi
     enabled: activeServerIds.length > 0,
   })
 
-  // A plain timer rather than `refetchInterval`: React Query cannot tell an interval
-  // fetch from a foreground or invalidation fetch, and only the latter should show
-  // the sync notice (it reads `isDone`).
-  const hasExternalSession = query.data?.some(isExternalSession) ?? false
-  const [isPolling, setIsPolling] = useState(false)
-  useEffect(() => {
-    if (!hasExternalSession) return
-    const id = setInterval(() => {
-      if (AppState.currentState !== 'active' || queryClient.isFetching({ queryKey }) > 0) return
-      setIsPolling(true)
-      void queryClient.refetchQueries({ queryKey, exact: true }).finally(() => {
-        setIsPolling(false)
-      })
-    }, EXTERNAL_LIVENESS_REFETCH_MS)
-    return () => clearInterval(id)
-  }, [hasExternalSession, queryClient, queryKey])
-
   const refetch = useCallback(async () => {
     setPreservedSessions(query.data ?? preservedSessions)
     setFetchRequest((previous) => ({
@@ -315,7 +293,7 @@ export function useEagerSessions(args: UseEagerSessionsArgs = {}): UseEagerSessi
   // A targeted retry uses a new query key. Keep the prior successful sessions
   // visible while that fresh query has no data yet.
   const sessions = query.data ?? preservedSessions
-  const isDone = activeServerIds.length === 0 || (query.isFetched && (!query.isFetching || isPolling))
+  const isDone = activeServerIds.length === 0 || (query.isFetched && !query.isFetching)
   // "Counting" = fetches are running but no server has returned its first page yet
   const isCounting = !isDone && aggregateProgress.total === 0 && aggregateProgress.inFlightCount > 0
 
