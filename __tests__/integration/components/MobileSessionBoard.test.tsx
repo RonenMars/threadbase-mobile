@@ -147,6 +147,13 @@ const settle = async (r: Rendered, hidden: BoardColumnId) => {
   await waitFor(() => expect(animated(r)).toBeGreaterThan(0))
 }
 
+// An instant reply can land before the first assertion on a slow runner, so a test that checks the loading board holds it.
+const holdSubagents = () => {
+  let release: () => void = () => {}
+  mockGet.mockReturnValue(new Promise((resolve) => { release = () => resolve({ conversations: [], hasMore: false, offset: 0, total: 0 }) }))
+  return () => act(async () => release())
+}
+
 beforeEach(() => {
   useServersStore.setState({ activeServerIds: ['server-1'] })
   useSettingsStore.setState({ boardColumn: null })
@@ -177,8 +184,10 @@ describe('SessionBoard columns', () => {
 
   it('starts on the remembered column when nothing waits, and leaves it once it turns out empty', async () => {
     useSettingsStore.setState({ boardColumn: 'external' })
+    const release = holdSubagents()
     const r = await renderBoard()
     expect(selected(r, 'external')).toBe(true)
+    await release()
     await settle(r, 'external')
     expect(selected(r, 'working')).toBe(true)
     expect(r.getByTestId('board-pager')).toBeTruthy()
@@ -204,8 +213,10 @@ describe('SessionBoard columns', () => {
   })
 
   it('paints the first load in place, with nothing animated', async () => {
+    const release = holdSubagents()
     const r = await renderBoard()
     expect(animated(r)).toBe(0)
+    await release()
     await settle(r, 'external')
     expect(mockSetPage).not.toHaveBeenCalled()
     expect(mockSnapPage).toHaveBeenCalledWith(0)
