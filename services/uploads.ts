@@ -89,12 +89,43 @@ export async function pickFromFiles(): Promise<PickedImage[]> {
 
   return Promise.all(
     result.assets.map(async (asset) => {
+      // Only web sets `file`, and there expo-file-system can't read the blob URI.
+      if (asset.file) return readWebFile(asset.file)
       const mimeType = asset.mimeType ?? guessMimeFromUri(asset.uri)
       const base64 = await FileSystem.readAsStringAsync(asset.uri, { encoding: FileSystem.EncodingType.Base64 })
       const filename = asset.name ?? deriveFilename(asset.uri, mimeType)
       return { uri: asset.uri, base64, filename, mimeType }
     }),
   )
+}
+
+export function readWebFile(file: File): Promise<PickedImage> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onerror = () => reject(reader.error)
+    reader.onload = () => {
+      const dataUrl = reader.result as string
+      resolve({
+        uri: URL.createObjectURL(file),
+        base64: dataUrl.slice(dataUrl.indexOf(',') + 1),
+        filename: file.name,
+        mimeType: file.type || 'application/octet-stream',
+      })
+    }
+    reader.readAsDataURL(file)
+  })
+}
+
+/**
+ * The files a paste should attach. Office apps put a picture of the selection on the
+ * clipboard beside its text, so text that isn't just the file names wins.
+ */
+export function pastedFiles(data: { files: ArrayLike<File>; getData: (format: string) => string } | null): File[] {
+  const files = Array.from(data?.files ?? [])
+  if (!data || files.length === 0) return []
+  const text = data.getData('text/plain').trim()
+  const isFileNames = text.split(/\r?\n/).every((line) => files.some((f) => f.name === line))
+  return !text || isFileNames ? files : []
 }
 
 function guessMimeFromUri(uri: string): string {

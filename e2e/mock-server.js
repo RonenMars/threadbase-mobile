@@ -531,6 +531,23 @@ async function handleRequest(req, res) {
     return json(res, 200, readFixture('terminal-output.json'))
   }
 
+  const uploadMatch = p.match(/^\/api\/sessions\/([^/]+)\/files$/)
+  if (method === 'POST' && uploadMatch) {
+    let text = ''
+    req.on('data', (chunk) => (text += chunk))
+    req.on('end', () => {
+      const { filename, mimeType, dataBase64 } = JSON.parse(text)
+      json(res, 200, {
+        id: `up_${filename}`,
+        path: `/tmp/.threadbase-uploads/${filename}`,
+        originalName: filename,
+        mimeType,
+        sizeBytes: Buffer.from(dataBase64, 'base64').length,
+      })
+    })
+    return
+  }
+
   // Stub info endpoint — used by the app on connect
   if (method === 'GET' && p === '/api/info') {
     return json(res, 200, {

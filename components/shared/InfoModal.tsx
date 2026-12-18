@@ -46,42 +46,45 @@ export function InfoModal({ visible, onClose, title, fields, action }: Props) {
 
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <Pressable style={styles.backdrop} onPress={onClose} />
-      <View style={[styles.sheet, directionStyle]}>
-        <View style={styles.header}>
-          <Text style={[styles.headerTitle, copyStyle]}>{title}</Text>
-          <View style={styles.headerActions}>
-            {action ? (
-              <TouchableOpacity
-                onPress={action.onPress}
-                hitSlop={8}
-                accessibilityLabel={action.accessibilityLabel}
-                testID={action.testID}
-              >
-                <action.icon size={22} color={theme.text.secondary} />
+      <View style={styles.container}>
+        {/* Behind the sheet, not above it: a capped-width web sheet leaves both sides dimmed and clickable. */}
+        <Pressable testID="info-modal-backdrop" style={styles.backdrop} onPress={onClose} />
+        <View style={[styles.sheet, directionStyle]}>
+          <View style={styles.header}>
+            <Text style={[styles.headerTitle, copyStyle]}>{title}</Text>
+            <View style={styles.headerActions}>
+              {action ? (
+                <TouchableOpacity
+                  onPress={action.onPress}
+                  hitSlop={8}
+                  accessibilityLabel={action.accessibilityLabel}
+                  testID={action.testID}
+                >
+                  <action.icon size={22} color={theme.text.secondary} />
+                </TouchableOpacity>
+              ) : null}
+              <TouchableOpacity testID="info-modal-close-button" onPress={onClose} hitSlop={8} accessibilityLabel={t('button.close')}>
+                <X size={22} color={theme.text.secondary} />
               </TouchableOpacity>
-            ) : null}
-            <TouchableOpacity testID="info-modal-close-button" onPress={onClose} hitSlop={8} accessibilityLabel={t('button.close')}>
-              <X size={22} color={theme.text.secondary} />
-            </TouchableOpacity>
+            </View>
           </View>
-        </View>
-        <ScrollView style={styles.scroll} contentContainerStyle={styles.scrollContent}>
-          {fields.map(({ label, value }) => {
-            if (value == null || value === '') return null
-            return (
-              <View key={label} style={styles.row}>
-                <View style={styles.rowLeft}>
-                  <Text style={[styles.label, copyStyle]}>{label}</Text>
-                  <Text style={[styles.value, ltrContentStyle]} selectable>
-                    {value}
-                  </Text>
+          <ScrollView style={styles.scroll} contentContainerStyle={styles.scrollContent}>
+            {fields.map(({ label, value }) => {
+              if (value == null || value === '') return null
+              return (
+                <View key={label} style={styles.row}>
+                  <View style={styles.rowLeft}>
+                    <Text style={[styles.label, copyStyle]}>{label}</Text>
+                    <Text style={[styles.value, ltrContentStyle]} selectable>
+                      {value}
+                    </Text>
+                  </View>
+                  <CopyButton value={value} accessibilityLabel={`Copy ${label}`} />
                 </View>
-                <CopyButton value={value} accessibilityLabel={`Copy ${label}`} />
-              </View>
-            )
-          })}
-        </ScrollView>
+              )
+            })}
+          </ScrollView>
+        </View>
       </View>
     </Modal>
   )
@@ -89,8 +92,12 @@ export function InfoModal({ visible, onClose, title, fields, action }: Props) {
 
 function makeStyles(theme: Theme) {
   return StyleSheet.create({
-    backdrop: {
+    container: {
       flex: 1,
+      justifyContent: 'flex-end',
+    },
+    backdrop: {
+      ...StyleSheet.absoluteFill,
       backgroundColor: 'rgba(0,0,0,0.5)',
     },
     sheet: {
