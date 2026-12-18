@@ -84,6 +84,7 @@ jest.mock('expo-router', () => {
     useFocusEffect: (cb: EffectCallback) => {
       React.useEffect(() => cb(), [cb])
     },
+    useIsFocused: () => true,
   }
 })
 jest.mock('@tanstack/react-query', () => ({

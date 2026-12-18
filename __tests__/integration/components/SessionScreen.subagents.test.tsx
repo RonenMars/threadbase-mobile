@@ -25,12 +25,13 @@ jest.mock('@/components/terminal/TerminalView', () => ({
 jest.mock('@/components/conversation/SubagentSection', () => {
   const { Text } = require('react-native')
   return {
-    SubagentSection: ({ serverId, parentId }: { serverId: string; parentId: string }) => (
-      <Text testID="subagent-section">{`${serverId}:${parentId}`}</Text>
+    SubagentSection: ({ serverId, parentId, active }: { serverId: string; parentId: string; active?: boolean }) => (
+      <Text testID="subagent-section" accessibilityHint={String(active)}>{`${serverId}:${parentId}`}</Text>
     ),
   }
 })
 jest.mock('@/components/terminal/MatrixRain', () => ({ MatrixRain: () => null }))
+let mockIsFocused = true
 let mockConversation: { boundConversationId?: string; conversationId?: string } = {}
 const mockSetSessionView = jest.fn()
 jest.mock('@/hooks/useSession', () => ({
@@ -95,6 +96,7 @@ jest.mock('expo-router', () => {
     useFocusEffect: (cb: EffectCallback) => {
       React.useEffect(() => cb(), [cb])
     },
+    useIsFocused: () => mockIsFocused,
   }
 })
 jest.mock('@tanstack/react-query', () => ({
@@ -116,6 +118,20 @@ describe('SessionScreen — sub-agents accordion', () => {
     mockConversation = { conversationId: 'conv-1' }
     await render(<SessionDetailScreen />, { wrapper: createWrapper() })
     expect(screen.getByTestId('subagent-section').props.children).toBe('srv1:conv-1')
+  })
+
+  // Web keeps every visited screen mounted in the stack; a blurred one must stop the count poll.
+  it('is inactive while the screen is not focused', async () => {
+    mockConversation = { conversationId: 'conv-1' }
+    try {
+      await render(<SessionDetailScreen />, { wrapper: createWrapper() })
+      expect(screen.getByTestId('subagent-section').props.accessibilityHint).toBe('true')
+      mockIsFocused = false
+      await screen.rerender(<SessionDetailScreen />)
+      expect(screen.getByTestId('subagent-section').props.accessibilityHint).toBe('false')
+    } finally {
+      mockIsFocused = true
+    }
   })
 
   it('is absent before the session has a conversation', async () => {

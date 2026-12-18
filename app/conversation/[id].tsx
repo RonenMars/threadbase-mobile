@@ -17,7 +17,7 @@ import {
 } from 'react-native'
 import { ExportIcon, InfoIcon, MagnifyingGlass, Play, ArrowLeft, Star, ArrowsClockwise, Power } from 'phosphor-react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
-import { useLocalSearchParams, useRouter, useFocusEffect } from 'expo-router'
+import { useLocalSearchParams, useRouter, useFocusEffect, useIsFocused } from 'expo-router'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { ProgressBar } from '@/components/ui/ProgressBar'
 import { SearchInput } from '@/components/shared/SearchInput'
@@ -111,6 +111,7 @@ export default function ConversationDetailScreen() {
     openSearch?: string
   }>()
   const router = useRouter()
+  const isFocused = useIsFocused()
 
   // Fall back to first server if no server param provided
   const fallbackServerId = useServersStore((s) => s.activeServerIds[0] ?? '')
@@ -246,7 +247,12 @@ export default function ConversationDetailScreen() {
     totalMessages,
     loadedMessages,
     triggerDelta,
-  } = useConversation(serverId, id, { anchorIndex: fetchAnchorIndex, enabled: !isResolvingTarget })
+  } = useConversation(serverId, id, {
+    anchorIndex: fetchAnchorIndex,
+    enabled: !isResolvingTarget,
+    // Web keeps visited screens mounted in the stack; only the focused one drains.
+    drainEnabled: isFocused,
+  })
   // Guarded page loaders for both list views below. Newer-direction paging only
   // exists on the anchored search window; the tail view's "newer" is the delta
   // drain, which the hook runs on its own triggers, never from a scroll edge.
@@ -945,7 +951,7 @@ export default function ConversationDetailScreen() {
     <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
       <ScreenHeader title={conversation.title} titleRight={providerDot} right={headerActions} />
       {searchBar}
-      {isSubagentTranscript ? null : <SubagentSection serverId={serverId} parentId={id} />}
+      {isSubagentTranscript ? null : <SubagentSection serverId={serverId} parentId={id} active={isFocused} />}
       <View style={styles.inner}>
         {isGated ? (
           <View style={styles.skeletonOverlay} pointerEvents="none" testID="skeleton-overlay">

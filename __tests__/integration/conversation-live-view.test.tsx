@@ -16,7 +16,7 @@
 import React from 'react'
 import { AppState } from 'react-native'
 import { render, act, fireEvent, type RenderResult } from '@testing-library/react-native'
-import { useLocalSearchParams } from 'expo-router'
+import { useIsFocused, useLocalSearchParams } from 'expo-router'
 import ConversationDetailScreen from '@/app/conversation/[id]'
 import { useServersStore } from '@/stores/servers'
 import { createWrapper } from '@/test-utils'
@@ -25,22 +25,34 @@ import type { Message } from '@/types/api'
 // ── observable delta trigger + controllable REST history ─────────────────────
 const mockTriggerDelta = jest.fn()
 const mockConversationRef: { current: unknown } = { current: null }
+const mockUseConversationOpts: { current: { drainEnabled?: boolean } | undefined } = { current: undefined }
 
 jest.mock('@/hooks/useConversations', () => ({
-  useConversation: () => ({
-    data: mockConversationRef.current,
-    isLoading: false,
-    error: null,
-    refetch: jest.fn(),
-    fetchNextPage: jest.fn(),
-    hasNextPage: false,
-    isFetchingNextPage: false,
-    fetchNewerPage: jest.fn(),
-    isFetchingNewerPage: false,
-    totalMessages: 0,
-    loadedMessages: 0,
-    triggerDelta: mockTriggerDelta,
-  }),
+  useConversation: (_serverId: string, _id: string, opts?: { drainEnabled?: boolean }) => {
+    mockUseConversationOpts.current = opts
+    return {
+      data: mockConversationRef.current,
+      isLoading: false,
+      error: null,
+      refetch: jest.fn(),
+      fetchNextPage: jest.fn(),
+      hasNextPage: false,
+      isFetchingNextPage: false,
+      fetchNewerPage: jest.fn(),
+      isFetchingNewerPage: false,
+      totalMessages: 0,
+      loadedMessages: 0,
+      triggerDelta: mockTriggerDelta,
+    }
+  },
+}))
+
+const mockSubagentSectionProps: { current: { active?: boolean } | undefined } = { current: undefined }
+jest.mock('@/components/conversation/SubagentSection', () => ({
+  SubagentSection: (props: { active?: boolean }) => {
+    mockSubagentSectionProps.current = props
+    return null
+  },
 }))
 
 // ── ws-client: shared handler registry so getClient()'s per-call objects all
@@ -341,5 +353,23 @@ describe('conversation live view — freshness triggers (P2.1)', () => {
       fireEvent.press(root.getByTestId('live-pause-toggle'))
     })
     expect(mockTriggerDelta).toHaveBeenCalledTimes(1)
+  })
+
+  // Web keeps every visited screen mounted in the stack; a blurred one must not poll.
+  it('holds the drain and the sub-agent count poll while the screen is not focused', async () => {
+    const focused = useIsFocused as jest.Mock
+    try {
+      focused.mockReturnValue(true)
+      const root = await render(<ConversationDetailScreen />, { wrapper: createWrapper() })
+      expect(mockUseConversationOpts.current?.drainEnabled).toBe(true)
+      expect(mockSubagentSectionProps.current?.active).toBe(true)
+
+      focused.mockReturnValue(false)
+      await root.rerender(<ConversationDetailScreen />)
+      expect(mockUseConversationOpts.current?.drainEnabled).toBe(false)
+      expect(mockSubagentSectionProps.current?.active).toBe(false)
+    } finally {
+      focused.mockReturnValue(true)
+    }
   })
 })

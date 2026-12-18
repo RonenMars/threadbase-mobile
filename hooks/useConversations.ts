@@ -481,7 +481,9 @@ const CONVERSATION_ANCHORED_LIMIT = 120
 export function useConversation(
   serverId: string,
   id: string,
-  opts?: { anchorIndex?: number; enabled?: boolean; maxBytes?: number },
+  // drainEnabled: false holds the delta drain (every trigger) without disabling the
+  // query, whose re-enable would refetch every cached page; true again drains once.
+  opts?: { anchorIndex?: number; enabled?: boolean; maxBytes?: number; drainEnabled?: boolean },
 ) {
   const anchorIndex = opts?.anchorIndex
   const maxBytes = opts?.maxBytes
@@ -666,7 +668,7 @@ export function useConversation(
   const triggerDeltaRef = useRef<() => void>(() => {})
   const triggerDelta = useCallback(() => triggerDeltaRef.current(), [])
 
-  const triggerEnabled = opts?.enabled !== false
+  const triggerEnabled = opts?.enabled !== false && opts?.drainEnabled !== false
   useEffect(() => {
     // Reset the imperative handle first; only the active tail-view path below
     // re-points it at a live runDelta.

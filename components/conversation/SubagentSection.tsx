@@ -16,6 +16,8 @@ import type { Conversation } from '@/types/api'
 interface Props {
   serverId: string
   parentId: string
+  /** False while the host screen is blurred: web keeps visited screens mounted. */
+  active?: boolean
 }
 
 /**
@@ -23,7 +25,7 @@ interface Props {
  * but the header count is live either way (`useSubagentCount`).
  * Rows are read-only transcripts: a status badge, but no resume and no input.
  */
-export function SubagentSection({ serverId, parentId }: Props) {
+export function SubagentSection({ serverId, parentId, active = true }: Props) {
   const { t } = useTranslation('sessions')
   const theme = useTheme()
   const styles = useMemo(() => makeStyles(theme), [theme])
@@ -33,7 +35,7 @@ export function SubagentSection({ serverId, parentId }: Props) {
   const { items, isLoading, unsupported, isError, hasNextPage, fetchNextPage, isFetchingNextPage, refetch } =
     useSubagents(serverId, parentId, { enabled: expanded })
 
-  const count = useSubagentCount(serverId, parentId)
+  const count = useSubagentCount(serverId, parentId, { enabled: active })
 
   const toggle = useCallback(() => {
     if (expanded) setExpanded(false)

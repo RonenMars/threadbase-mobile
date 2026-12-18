@@ -79,6 +79,31 @@ describe('SubagentSection', () => {
     }
   })
 
+  // On web every visited screen stays mounted in the stack, so a blurred one must stop polling.
+  it('stops polling the count while inactive and fetches once on reactivation', async () => {
+    jest.useFakeTimers()
+    try {
+      mockGet.mockResolvedValue({ conversations: [child('a')], hasMore: true, offset: 0, total: 1 })
+      const r = await render(<SubagentSection serverId="s1" parentId="p1" active />, { wrapper: createWrapper() })
+      await waitFor(() => expect(r.getByText('Sub-agents (1)')).toBeTruthy())
+      expect(mockGet).toHaveBeenCalledTimes(1)
+
+      await r.rerender(<SubagentSection serverId="s1" parentId="p1" active={false} />)
+      await act(async () => {
+        jest.advanceTimersByTime(SUBAGENT_COUNT_POLL_MS * 4 + 100)
+      })
+      expect(mockGet).toHaveBeenCalledTimes(1)
+      expect(r.getByText('Sub-agents (1)')).toBeTruthy()
+
+      mockGet.mockResolvedValue({ conversations: [child('a')], hasMore: true, offset: 0, total: 3 })
+      await r.rerender(<SubagentSection serverId="s1" parentId="p1" active />)
+      await waitFor(() => expect(r.getByText('Sub-agents (3)')).toBeTruthy())
+      expect(mockGet).toHaveBeenCalledTimes(2)
+    } finally {
+      jest.useRealTimers()
+    }
+  })
+
   it('on expand lists children with label fallback, type tag and active dot, and opens read-only on tap', async () => {
     const push = jest.fn()
     ;(useRouter as jest.Mock).mockReturnValue({ push, back: jest.fn(), replace: jest.fn() })
