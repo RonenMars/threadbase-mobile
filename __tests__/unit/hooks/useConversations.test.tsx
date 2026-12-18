@@ -1143,6 +1143,35 @@ describe('useConversation — consolidated delta trigger', () => {
     expect(paths).toHaveLength(0)
   })
 
+  it('drainEnabled: false holds every trigger; re-enabling drains exactly once', async () => {
+    setActiveServers(['srv_blur'])
+    const paths: string[] = []
+    handlers.srv_blur = (path) => {
+      paths.push(path)
+      return Promise.resolve(rawAnchoredPage('c_blur', 3, 1, 4, { has_more_newer: false, next_after_index: null }))
+    }
+    metaHandlers.srv_blur = () => Promise.reject(new Error('no tail fetch expected'))
+    const { qc, wrapper } = wrapperWithClient()
+    qc.setQueryData(['conversation', 'srv_blur', 'c_blur'], warmTailCache('c_blur'))
+
+    const { result, rerender } = await renderHook(
+      ({ drainEnabled }: { drainEnabled: boolean }) => useConversation('srv_blur', 'c_blur', { drainEnabled }),
+      { wrapper, initialProps: { drainEnabled: false } },
+    )
+    await act(async () => {
+      statusListener?.('srv_blur', 'connected')
+      result.current.triggerDelta()
+      await new Promise((r) => setTimeout(r, 50))
+    })
+    expect(paths).toHaveLength(0)
+    // Held, not disabled: the cached transcript still renders.
+    expect(result.current.data!.messages.length).toBe(3)
+
+    await rerender({ drainEnabled: true })
+    await waitFor(() => expect(paths.filter((p) => p.includes('after_index=3'))).toHaveLength(1))
+    expect(paths).toHaveLength(1)
+  })
+
   it('fires one after_index delta on mount when a cursor exists in the warm cache', async () => {
     setActiveServers(['srv_mt'])
     const paths: string[] = []

@@ -48,6 +48,7 @@ jest.mock('expo-router', () => {
     useFocusEffect: (cb) => {
       React.useEffect(() => cb(), [cb])
     },
+    useIsFocused: jest.fn(() => true),
     router: { push: jest.fn(), replace: jest.fn(), back: jest.fn(), canGoBack: jest.fn(() => true) },
     Redirect: () => null,
     Link: ({ children }) => children,

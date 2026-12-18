@@ -13,7 +13,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
 import { SafeAreaView } from 'react-native-safe-area-context'
-import { useLocalSearchParams, useRouter, useNavigation, useFocusEffect } from 'expo-router'
+import { useLocalSearchParams, useRouter, useNavigation, useFocusEffect, useIsFocused } from 'expo-router'
 import type { Href } from 'expo-router'
 import * as Clipboard from 'expo-clipboard'
 import { ArrowsClockwise, ArrowUUpLeft, CopySimple, HourglassMedium, InfoIcon, Lightning, PencilSimple, Power, Sparkle, Star, StopCircle, GitDiff, TerminalWindow, Trash, Warning } from 'phosphor-react-native'
@@ -501,6 +501,8 @@ export default function SessionDetailScreen() {
   }>()
   const router = useRouter()
   const navigation = useNavigation()
+  // Web keeps visited screens mounted in the stack; a blurred one stops its count poll.
+  const isFocused = useIsFocused()
   // Leaving a session always lands on the homepage, never on whatever screen
   // happens to sit under this one — and it must go through the router rather
   // than a replayed navigation action; see LeaveContinuation in
@@ -1428,7 +1430,7 @@ export default function SessionDetailScreen() {
             ) : null}
           </View>
         ) : null}
-        {historyConversationId ? <SubagentSection serverId={serverId} parentId={historyConversationId} /> : null}
+        {historyConversationId ? <SubagentSection serverId={serverId} parentId={historyConversationId} active={isFocused} /> : null}
         {(isLive || isMultiAgent) && (endSession.armed || endSession.terminatingAt != null) ? (
           <View style={styles.endStatus}>
             <EndSessionStatus

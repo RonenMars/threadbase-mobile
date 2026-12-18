@@ -65,8 +65,9 @@ export function useSubagents(serverId: string, parentId: string, opts?: { enable
  * Live sub-agent count for the header, independent of expansion. The streamer
  * pushes `subagents_changed` (full total, never a delta); polling `?parent=`
  * with `limit=1` backs it up. `null` = unknown or unsupported by the streamer.
+ * `enabled: false` stops the poll; turning it back on fetches once (staleTime 0).
  */
-export function useSubagentCount(serverId: string, parentId: string): number | null {
+export function useSubagentCount(serverId: string, parentId: string, opts?: { enabled?: boolean }): number | null {
   const { data } = useQuery({
     queryKey: ['subagent-count', serverId, parentId] as const,
     queryFn: async ({ signal }): Promise<number | null> => {
@@ -77,7 +78,7 @@ export function useSubagentCount(serverId: string, parentId: string): number | n
       if (Array.isArray(raw) || typeof raw?.total !== 'number') return null
       return isSubagentPageSupported((raw.conversations ?? []).filter(Boolean), parentId) ? raw.total : null
     },
-    enabled: !!serverId && !!parentId,
+    enabled: (opts?.enabled ?? true) && !!serverId && !!parentId,
     refetchInterval: SUBAGENT_COUNT_POLL_MS,
   })
 
