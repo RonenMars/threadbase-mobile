@@ -1,8 +1,8 @@
 import { renderHook, act } from '@testing-library/react-native'
-import { Alert, Keyboard, Linking } from 'react-native'
+import { Alert, Keyboard, Linking, Platform } from 'react-native'
 import { onlineManager } from '@tanstack/react-query'
 import { useComposerState } from '@/hooks/useComposerState'
-import { pickFromCamera, uploadAttachment } from '@/services/uploads'
+import { pickFromCamera, pickFromFiles, readWebFile, uploadAttachment } from '@/services/uploads'
 import { AuthError, NetworkError, NotFoundError } from '@/services/api-client'
 import { useAttachmentDraftsStore } from '@/stores/attachmentDrafts'
 
@@ -50,6 +50,7 @@ jest.mock('@/services/uploads', () => ({
   pickFromLibraryMulti: jest.fn(),
   pickFromFiles: jest.fn(),
   uploadAttachment: jest.fn(),
+  readWebFile: jest.fn(),
 }))
 
 jest.mock('expo-haptics', () => ({
@@ -96,6 +97,27 @@ describe('useComposerState', () => {
     process.env.EXPO_PUBLIC_SLASH_COMMANDS = '1'
     await act(() => { result.current.handleInputChange('/usage') })
     expect(result.current.slashBoardVisible).toBe(true)
+  })
+
+  it('handleAttach on web opens the file picker at once, with no chooser dialog', async () => {
+    const os = Platform.OS
+    Platform.OS = 'web'
+    try {
+      const { result } = await renderComposer()
+      await act(async () => { result.current.handleAttach() })
+      expect(pickFromFiles).toHaveBeenCalledTimes(1)
+      expect(Alert.alert).not.toHaveBeenCalled()
+    } finally {
+      Platform.OS = os
+    }
+  })
+
+  it('attachFiles uploads pasted files into the attachment list', async () => {
+    jest.mocked(readWebFile).mockResolvedValue({ uri: 'blob:1', base64: 'aGk=', filename: 'a.txt', mimeType: 'text/plain' })
+    jest.mocked(uploadAttachment).mockResolvedValue({ id: 'up_1', originalName: 'a.txt', path: '/p/a.txt', mimeType: 'text/plain', sizeBytes: 2 })
+    const { result } = await renderComposer()
+    await act(async () => { result.current.attachFiles([{ name: 'a.txt' } as File]) })
+    expect(result.current.attachments).toEqual([expect.objectContaining({ id: 'up_1', localUri: 'blob:1' })])
   })
 
   it('handleSend cancels a running dictation instead of stopping it', async () => {

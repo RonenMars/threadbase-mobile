@@ -95,6 +95,38 @@ test.describe('with a seeded server', () => {
     await page.getByTestId('session-row-session-def456').click({ timeout: 20_000 })
     await expect(page.getByTestId('session-detail-screen')).toBeVisible({ timeout: 15_000 })
   })
+
+  test('attach and paste upload files; session info dims the whole screen', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await page.goto('/')
+    await page.getByTestId('session-row-session-def456').click({ timeout: 20_000 })
+
+    const chooser = page.waitForEvent('filechooser')
+    await page.getByTestId('chat-attach-button').click()
+    const uploaded = page.waitForRequest(/\/files$/)
+    await (await chooser).setFiles({ name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('hi') })
+    expect((await uploaded).postDataJSON()).toEqual({ filename: 'notes.txt', mimeType: 'text/plain', dataBase64: 'aGk=' })
+
+    await page.getByTestId('chat-message-input').focus()
+    const pasted = page.waitForRequest(/\/files$/)
+    await page.evaluate(() => {
+      const data = new DataTransfer()
+      data.items.add(new File(['png'], 'image.png', { type: 'image/png' }))
+      document.activeElement?.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }))
+    })
+    expect((await pasted).postDataJSON()).toEqual({ filename: 'image.png', mimeType: 'image/png', dataBase64: 'cG5n' })
+
+    await page.getByTestId('session-overflow-menu').click()
+    await page.getByTestId('session-info-button').click()
+    await expect(page.getByTestId('info-modal-close-button')).toBeVisible()
+    // Beside the sheet, level with its lower half: the area that used to be undimmed.
+    // Polls because the sheet and its backdrop slide in together.
+    await expect
+      .poll(() => page.evaluate(() => document.elementFromPoint(60, 860)?.getAttribute('data-testid')))
+      .toBe('info-modal-backdrop')
+    await page.mouse.click(60, 860)
+    await expect(page.getByTestId('info-modal-close-button')).toHaveCount(0)
+  })
 })
 
 test.describe('QR scanner in a browser without BarcodeDetector', () => {

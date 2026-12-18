@@ -481,6 +481,7 @@ export function LiveConversationView({
     isUploading,
     attachError,
     handleAttach,
+    attachFiles,
     cancelUpload,
     removeAttachment,
     voice,
@@ -745,6 +746,7 @@ export function LiveConversationView({
         // terminal scrape takes over from a server card dropped on a status flip.
         sendDisabled={answerPhase === 'active' || scrapedCardShown}
         onAttach={handleAttach}
+        onPasteFiles={attachFiles}
         onCancelUpload={cancelUpload}
         attachments={attachments}
         onRemoveAttachment={removeAttachment}

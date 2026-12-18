@@ -31,7 +31,7 @@ import {
   Sparkle,
   Quotes,
 } from 'phosphor-react-native'
-import { isPreviewableImage, type ComposerAttachment } from '@/services/uploads'
+import { isPreviewableImage, pastedFiles, type ComposerAttachment } from '@/services/uploads'
 import { lendComposerFocus, returnComposerFocus, useComposerFocus } from '@/hooks/useComposerFocus'
 import { AttachmentPreview } from '@/components/conversation/AttachmentPreview'
 import { FileMentionPanel, SkillMentionPanel } from '@/components/conversation/FileMentionBoard'
@@ -47,6 +47,8 @@ export interface ChatComposerProps {
   onChangeText: (text: string) => void
   onSend: () => void
   onAttach: () => void
+  /** Web: files pasted while the input is focused. */
+  onPasteFiles?: (files: File[]) => void
   /** Aborts an in-flight upload; when given, the spinner becomes a stop button. */
   onCancelUpload?: () => void
   attachments: ComposerAttachment[]
@@ -135,6 +137,7 @@ export function ChatComposer({
   onChangeText,
   onSend,
   onAttach,
+  onPasteFiles,
   onCancelUpload,
   attachments,
   onRemoveAttachment,
@@ -202,6 +205,22 @@ export function ChatComposer({
     expandedRef: expandedInputRef,
     disabled,
   })
+
+  // react-native-web forwards no onPaste, so this listens on the document and
+  // acts only while one of this composer's inputs holds focus.
+  useEffect(() => {
+    if (Platform.OS !== 'web' || disabled || !onPasteFiles) return
+    const onPaste = (e: ClipboardEvent) => {
+      const focused = [inputRef, expandedInputRef].some((ref) => Object.is(ref.current, document.activeElement))
+      if (!focused) return
+      const files = pastedFiles(e.clipboardData)
+      if (files.length === 0) return
+      e.preventDefault()
+      onPasteFiles(files)
+    }
+    document.addEventListener('paste', onPaste)
+    return () => document.removeEventListener('paste', onPaste)
+  }, [disabled, onPasteFiles])
 
   // Sending from the expanded editor hands focus back to the inline input, but
   // only if the editor had it — preserving focus must never summon a keyboard

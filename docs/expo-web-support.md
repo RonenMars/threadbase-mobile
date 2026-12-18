@@ -182,6 +182,24 @@ Feature parity with iOS/Android has **not** been verified past onboarding.
   `components/sessions/shared/ChromeBackdrop.tsx` adds a CSS `backdrop-filter`
   blur on web in place of the glass.
 
+- **The composer's attach button did nothing.** Its camera/gallery/files chooser is
+  an `Alert.alert`, a no-op on web, and `pickFromFiles` read the picked file through
+  `expo-file-system`, which is empty on web.
+
+  Fix: on web `hooks/useComposerState.ts` opens the browser's file chooser directly,
+  and `services/uploads.ts` reads the DOM `File` with `FileReader`.
+
+- **Pasting a file or image into the composer did nothing.** react-native-web forwards
+  no `onPaste`.
+
+  Fix: `components/conversation/ChatComposer.tsx` listens for `paste` on the document
+  and uploads the clipboard's files while its input has focus. A paste that carries
+  real text (spreadsheet cells also carry a picture) stays a text paste.
+
+- **The Session Info dim stopped at the sheet.** The sheet is capped at 768px, and the
+  backdrop sat only above it. `components/shared/InfoModal.tsx` now puts the backdrop
+  behind the sheet, so the whole screen dims and a click on it closes the sheet.
+
 ### Known unverified blockers
 
 Tracked in [#1705](https://github.com/RonenMars/threadbase-mobile/issues/1705).

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Alert, AppState, Keyboard, Linking } from 'react-native'
+import { Alert, AppState, Keyboard, Linking, Platform } from 'react-native'
 import { useTranslation } from 'react-i18next'
 import { onlineManager } from '@tanstack/react-query'
 import { ExpoSpeechRecognitionModule } from 'expo-speech-recognition'
@@ -10,6 +10,7 @@ import {
   pickFromCamera,
   pickFromLibraryMulti,
   pickFromFiles,
+  readWebFile,
   uploadAttachment,
   type ComposerAttachment,
 } from '@/services/uploads'
@@ -44,6 +45,8 @@ export interface ComposerState {
   isUploading: boolean
   attachError: string | null
   handleAttach: () => void
+  /** Web: upload files pasted into the input. */
+  attachFiles: (files: File[]) => void
   cancelUpload: () => void
   removeAttachment: (id: string) => void
   voice: { listening: boolean; start: () => Promise<void>; stop: () => void }
@@ -215,11 +218,13 @@ export function useComposerState({ serverId, sessionId, onSend }: UseComposerSta
     [t],
   )
 
-  const runUpload = async (source: 'camera' | 'library' | 'files') => {
+  const runUpload = async (source: 'camera' | 'library' | 'files' | File[]) => {
     setAttachError(null)
     try {
       let images: Awaited<ReturnType<typeof pickFromLibraryMulti>>
-      if (source === 'camera') {
+      if (Array.isArray(source)) {
+        images = await Promise.all(source.map(readWebFile))
+      } else if (source === 'camera') {
         const single = await pickFromCamera()
         if (!single) return
         images = [single]
@@ -274,12 +279,22 @@ export function useComposerState({ serverId, sessionId, onSend }: UseComposerSta
       await runUpload(source)
       returnComposerFocus('attach')
     }
+    // Web has no Alert dialog, and the browser's own file chooser already covers
+    // gallery and camera. It only opens inside this click, so nothing may await first.
+    if (Platform.OS === 'web') {
+      void pick('files')()
+      return
+    }
     Alert.alert(t('composer.attachTitle'), undefined, [
       { text: t('composer.takePhoto'), onPress: pick('camera') },
       { text: t('composer.chooseFromGallery'), onPress: pick('library') },
       { text: t('composer.chooseFiles'), onPress: pick('files') },
       { text: t('button.cancel'), style: 'cancel', onPress: () => returnComposerFocus('attach') },
     ])
+  }
+
+  const attachFiles = (files: File[]) => {
+    if (!isUploading) void runUpload(files)
   }
 
   const removeAttachment = (attachmentId: string) => {
@@ -320,6 +335,7 @@ export function useComposerState({ serverId, sessionId, onSend }: UseComposerSta
     isUploading,
     attachError,
     handleAttach,
+    attachFiles,
     cancelUpload,
     removeAttachment,
     voice,
