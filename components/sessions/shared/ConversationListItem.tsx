@@ -207,7 +207,7 @@ export function ConversationListItem(props: ConversationListItemProps) {
   )
   const externalLiveDot = !serverVisible && tier === 'external'
   const externalDot = externalDotFor(externalTurnState, theme)
-  const externalDotLabel = externalLiveDot ? externalDotText(externalTurnState, t) : undefined
+  const externalDotLabel = tier === 'external' ? externalDotText(externalTurnState, t) : undefined
   const stripColor = serverVisible
     ? (serverColor ?? SERVER_COLOR_DEFAULT)
     : (liveRow && !externalLiveDot ? tierColor : null)
@@ -289,7 +289,7 @@ export function ConversationListItem(props: ConversationListItemProps) {
         ]}
         testID={externalLiveDot && testID ? `${testID}-status-marker` : undefined}
         // Not `accessible`: the row's button reads this label along with its own text.
-        accessibilityLabel={externalDotLabel}
+        accessibilityLabel={externalLiveDot ? externalDotLabel : undefined}
         onLayout={externalLiveDot
           ? ({ nativeEvent }) => {
               const height = nativeEvent.layout.height
@@ -324,7 +324,17 @@ export function ConversationListItem(props: ConversationListItemProps) {
           <Text style={styles.parent} numberOfLines={1}>{pathParts.parent}</Text>
         ) : null}
 
-        {renderTitle()}
+        {serverVisible && tier === 'external' ? (
+          <View style={styles.titleRow}>
+            <View
+              testID={testID ? `${testID}-status-marker` : undefined}
+              accessibilityLabel={externalDotLabel}
+            >
+              <LiveDot {...externalDot} size={7} />
+            </View>
+            <View style={styles.titleBody}>{renderTitle()}</View>
+          </View>
+        ) : renderTitle()}
 
         {showPreview ? (
           <MessagePreview
@@ -436,6 +446,15 @@ function makeStyles(theme: Theme) {
       flex: 1,
       minWidth: 0,
       gap: 2,
+    },
+    titleRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.sm,
+    },
+    titleBody: {
+      flex: 1,
+      minWidth: 0,
     },
     parent: {
       color: theme.text.secondary,

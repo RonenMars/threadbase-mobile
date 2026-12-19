@@ -59,6 +59,18 @@ export const ExternalIdle: Story = {
   args: { ...ExternalSession.args, externalTurnState: 'idle' },
 }
 
+export const ExternalWorkingMultiServer: Story = {
+  args: { ...ExternalWorking.args, serverLabel: 'Mac', serverColor: '#60a5fa', activeServerCount: 2, leading: 'none' },
+}
+
+export const ExternalWaitingMultiServer: Story = {
+  args: { ...ExternalWorkingMultiServer.args, externalTurnState: 'waiting' },
+}
+
+export const ExternalIdleMultiServer: Story = {
+  args: { ...ExternalWorkingMultiServer.args, externalTurnState: 'idle' },
+}
+
 export const NoPreview: Story = {
   args: { ...base, messageCount: 42, previewMode: 'none' },
 }
