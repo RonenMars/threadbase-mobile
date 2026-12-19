@@ -12,7 +12,9 @@ import type {
   HostPressureLevel,
   HostPressureReason,
   AgentPhase,
+  RunPosition,
 } from '@/types/api'
+import type { AgentOutputPayload, SessionStageAddendum } from '@threadbase-sh/agent-types'
 import { getDeviceClientId } from './device-id'
 import { isCleartextAllowed } from './cleartext-policy'
 import { clientLog } from '@/lib/clientLog'
@@ -26,15 +28,13 @@ export type WSMessage =
   // A multi-agent stage change: names the session but carries no `session`
   // object, so it must never reach code that merges `session` into a cache.
   // Passed through to listeners untouched; each one skips it.
-  | {
+  | ({
       type: 'session_update'
       session?: undefined
       sessionId: string
       turnId: string
       stage: string
-      reworkAttempt?: number
-      stalledSinceMs?: number
-    }
+    } & SessionStageAddendum & RunPosition)
   // `seq` is a per-session monotonically increasing chunk counter from the
   // streamer (starts at 1). Additive; old streamers omit it. Lets the client
   // detect a stale chunk delivered after a reconnect race instead of
@@ -109,18 +109,14 @@ export type WSMessage =
   | { type: 'conversation_event'; sessionId: string; line: string }
   // Multi-agent turn output. Only `stage: 'done'` is the answer the user sees;
   // it is also the only one the streamer saves to the conversation.
-  | {
+  | ({
       type: 'agent_output'
       sessionId: string
       turnId: string
-      role: 'worker' | 'reviewer' | 'signoff'
-      content: string
-      partial?: boolean
-      reviewerOverruled?: boolean
-      stage?: string
-      reworkAttempt?: number
-    }
-  | { type: 'turn_failure'; sessionId: string; turnId: string; reason: string }
+      // Any role name a flow declares, not only the three of the default flow.
+      role: string
+    } & AgentOutputPayload & SessionStageAddendum & RunPosition)
+  | ({ type: 'turn_failure'; sessionId: string; turnId: string; reason: string } & RunPosition)
   // Additive batched variant (streamer #202): one frame carries all lines from
   // a single watcher read. `seqs`, when present, is parallel to `lines` —
   // seqs[i] is the message_index of lines[i], or null for a non-message line.

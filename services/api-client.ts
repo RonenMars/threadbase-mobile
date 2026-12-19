@@ -8,13 +8,17 @@ import { getServerWarmupState, getWarmingMarker, WARMING_HEADER } from './server
 import { mark as traceMark, isTracing } from '@/lib/openTrace'
 import { isProviderName, type ProviderName } from '@/constants/providers'
 import type {
+  AttemptOutput,
   CacheAlert,
   CacheAlertResolveAction,
   ClaudeFlagsConfig,
   ClaudeFlagValues,
   FeatureFlagsConfig,
+  FlowsResponse,
+  RunState,
   ServerWarmupState,
 } from '@/types/api'
+import type { FlowDefinition } from '@threadbase-sh/agent-types'
 import { authedFetch, AuthError, EnvelopeError, serverUrl } from './authed-fetch'
 
 export { AuthError }
@@ -612,6 +616,42 @@ export async function handoffSession(
     opts,
     { retry: false, timeoutMs: 15_000 },
   )
+}
+
+// GET /api/flows. Any failure throws: the picker says the list could not be read
+// and offers the default flow, so a 404 is not a separate case.
+export async function getFlows(serverId: string): Promise<FlowDefinition[]> {
+  return (await createApiForServer(serverId).get<FlowsResponse>('/api/flows')).flows
+}
+
+// GET /api/sessions/:id/run. Null when the session has no run, and when the
+// server predates the route.
+export async function getRunState(serverId: string, sessionId: string): Promise<RunState | null> {
+  try {
+    const api = createApiForServer(serverId)
+    return (await api.get<{ run: RunState | null }>(`/api/sessions/${encodeURIComponent(sessionId)}/run`)).run
+  } catch (e) {
+    if (e instanceof NotFoundError) return null
+    throw e
+  }
+}
+
+export function getAttemptOutput(
+  serverId: string,
+  sessionId: string,
+  step: string,
+  attempt: number,
+): Promise<AttemptOutput> {
+  return createApiForServer(serverId).get<AttemptOutput>(
+    `/api/sessions/${encodeURIComponent(sessionId)}/run/attempts/${encodeURIComponent(step)}/${attempt}`,
+  )
+}
+
+// POST /api/sessions/:id/cancel ends the run and keeps the session. `/stop` would
+// end the session, so the two must never be swapped. Stopping twice is harmless
+// on the server, so this keeps the default retry after a lost connection.
+export async function cancelRun(serverId: string, sessionId: string): Promise<void> {
+  await createApiForServer(serverId).post(`/api/sessions/${encodeURIComponent(sessionId)}/cancel`, {})
 }
 
 // Conditional GET that surfaces the response status + ETag to the caller.

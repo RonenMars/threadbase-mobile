@@ -229,6 +229,44 @@ describe('WSClient – message handling', () => {
     unsub()
   })
 
+  // The relay adds the flow and the step beside every older field. Reading them
+  // without a cast here is what holds the two frame types to the shared package.
+  it('delivers the flow and the step of a stage change and of an output, both typed', () => {
+    const seen: (string | number | undefined)[] = []
+    const offUpdate = wsClient.on('session_update', (msg) => {
+      if (msg.type === 'session_update' && !msg.session) seen.push(msg.flow?.name, msg.step?.id, msg.step?.attempt, msg.ending)
+    })
+    const offOutput = wsClient.on('agent_output', (msg) => {
+      if (msg.type === 'agent_output') seen.push(msg.role, msg.flow?.version, msg.step?.kind, msg.ending)
+    })
+    const flow = { name: 'build-feature', version: 1 }
+    const step = { id: 'dev', label: { en: 'Build' }, kind: 'agent', position: 5, attempt: 2, role: 'weaver' }
+
+    wsClient.connect('http://test.local', 'key')
+    mockSocket.onopen!()
+    mockSocket.onmessage!({ data: JSON.stringify({ type: 'session_update', sessionId: 's', turnId: 't', stage: 'rework', flow, step }) })
+    mockSocket.onmessage!({ data: JSON.stringify({ type: 'agent_output', sessionId: 's', turnId: 't', role: 'weaver', content: 'x', stage: 'done', flow, step, ending: 'finished' }) })
+
+    expect(seen).toEqual(['build-feature', 'dev', 2, undefined, 'weaver', 1, 'agent', 'finished'])
+    offUpdate()
+    offOutput()
+  })
+
+  it('drops a frame type this build does not know and keeps delivering', () => {
+    const update = jest.fn()
+    const unsub = wsClient.on('session_update', update)
+    const frame = { type: 'session_update', sessionId: 's', turnId: 't', stage: 'processing' }
+
+    wsClient.connect('http://test.local', 'key')
+    mockSocket.onopen!()
+    expect(() => mockSocket.onmessage!({ data: JSON.stringify({ type: 'step_budget', sessionId: 's' }) })).not.toThrow()
+    mockSocket.onmessage!({ data: JSON.stringify(frame) })
+
+    expect(update).toHaveBeenCalledTimes(1)
+    expect(update).toHaveBeenCalledWith(frame)
+    unsub()
+  })
+
   it('narrows an unknown session status to idle before dispatching it', () => {
     const update = jest.fn()
     const ready = jest.fn()
