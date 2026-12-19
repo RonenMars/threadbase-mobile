@@ -10,6 +10,7 @@ appId: com.ronenmars.threadbase
     element:
       id: "settings-multi-agent-sessions-toggle"
     direction: DOWN
+    speed: 40
     centerElement: true
     timeout: 30000
 - tapOn:
