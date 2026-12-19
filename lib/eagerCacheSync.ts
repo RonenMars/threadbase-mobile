@@ -105,8 +105,30 @@ type ExternalEvent = { at: number } & (
 const externalEvents = new Map<string, ExternalEvent>()
 const externalEventKey = (serverId: string, conversationId: string) => `${serverId}::${conversationId}`
 
+// The rows kept while a fetch has no data yet are a copy, so no cache patch reaches
+// them; whoever shows them reapplies the events and needs to know when one changed.
+let externalEventsVersion = 0
+const externalEventListeners = new Set<() => void>()
+
+function changeExternalEvents(change: () => void): void {
+  change()
+  externalEventsVersion++
+  for (const listener of externalEventListeners) listener()
+}
+
+export function subscribeExternalEvents(listener: () => void): () => void {
+  externalEventListeners.add(listener)
+  return () => {
+    externalEventListeners.delete(listener)
+  }
+}
+
+export function getExternalEventsVersion(): number {
+  return externalEventsVersion
+}
+
 export function _resetExternalEventsForTests(): void {
-  externalEvents.clear()
+  changeExternalEvents(() => externalEvents.clear())
 }
 
 /**
@@ -132,11 +154,13 @@ export function applyExternalTurnChange(
   serverId: string,
   frame: { conversationId: string; externalTurn: ExternalTurn | null },
 ): void {
-  externalEvents.set(externalEventKey(serverId, frame.conversationId), {
-    at: Date.now(),
-    kind: 'turn',
-    turn: frame.externalTurn,
-  })
+  changeExternalEvents(() =>
+    externalEvents.set(externalEventKey(serverId, frame.conversationId), {
+      at: Date.now(),
+      kind: 'turn',
+      turn: frame.externalTurn,
+    }),
+  )
   const isRow = (s: MultiSession) =>
     s.serverId === serverId && s.id === frame.conversationId && isExternalSession(s)
 
@@ -163,14 +187,14 @@ function applyLivenessToEagerSessions(
 
   const key = externalEventKey(serverId, conversationId)
   if (liveness === 'gone') {
-    externalEvents.set(key, { at: Date.now(), kind: 'gone' })
+    changeExternalEvents(() => externalEvents.set(key, { at: Date.now(), kind: 'gone' }))
     queryClient.setQueriesData<MultiSession[]>({ queryKey: ['sessions-eager'] }, (old) =>
       Array.isArray(old) ? old.filter((s) => !isRow(s)) : old,
     )
     return
   }
   // A new process: neither the old exit nor the old process's turn applies to it.
-  externalEvents.delete(key)
+  changeExternalEvents(() => externalEvents.delete(key))
   const listed = queryClient
     .getQueriesData<MultiSession[]>({ queryKey: ['sessions-eager'] })
     .some(([, data]) => Array.isArray(data) && data.some(isRow))

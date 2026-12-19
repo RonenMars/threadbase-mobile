@@ -743,6 +743,110 @@ describe('useEagerSessions with External turn and exit pushes', () => {
       expect(turnOf(result, 'extB')?.state).toBe('waiting')
     })
 
+    it('shows a turn that lands while a refetch has no data yet on the rows on screen', async () => {
+      setActiveServers([{ id: 'srv-A' }])
+      const refetch = pending()
+      answer('srv-A', page([external('ext1', turn('idle'))]), refetch.promise)
+      const result = await mount()
+
+      await act(async () => {
+        await result.current.eager.refetch()
+      })
+      await waitFor(() => expect(mockGet).toHaveBeenCalledTimes(2))
+      later()
+      await pushTurn(result.current.qc, 'srv-A', 'ext1', turn('busy'))
+
+      expect(turnOf(result, 'ext1')?.state).toBe('busy')
+
+      await act(async () => refetch.resolve(page([external('ext1', turn('idle'))])))
+      await waitFor(() => expect(result.current.eager.isDone).toBe(true))
+      expect(turnOf(result, 'ext1')?.state).toBe('busy')
+      expect(mockGet).toHaveBeenCalledTimes(2)
+    })
+
+    it('reapplies a turn that landed after the render the refetch was started from', async () => {
+      setActiveServers([{ id: 'srv-A' }])
+      const refetch = pending()
+      answer('srv-A', page([external('ext1', turn('idle'))]), refetch.promise)
+      const result = await mount()
+      const startedFromOldRender = result.current.eager.refetch
+
+      later()
+      // the cache is patched but this render has not seen it, as when a frame lands mid-gesture
+      applyExternalTurnChange(result.current.qc, 'srv-A', {
+        conversationId: 'ext1',
+        externalTurn: turn('busy'),
+      })
+      later()
+      await act(async () => {
+        await startedFromOldRender()
+      })
+      await waitFor(() => expect(mockGet).toHaveBeenCalledTimes(2))
+
+      expect(turnOf(result, 'ext1')?.state).toBe('busy')
+    })
+
+    it('drops a row whose process exits while a refetch has no data yet', async () => {
+      setActiveServers([{ id: 'srv-A' }])
+      const refetch = pending()
+      answer('srv-A', page([external('ext1'), makeSession('s2')]), refetch.promise)
+      const result = await mount()
+
+      await act(async () => {
+        await result.current.eager.refetch()
+      })
+      await waitFor(() => expect(mockGet).toHaveBeenCalledTimes(2))
+      later()
+      await pushLiveness(result.current.qc, 'srv-A', 'ext1', 'gone')
+
+      expect(idsOf(result)).toEqual(['s2'])
+    })
+
+    it("shows another server's turn while a retried server has no data yet", async () => {
+      const result = await mountWithFailedServer()
+      const retry = pending()
+      answer('srv-A', retry.promise)
+
+      later()
+      await act(async () => result.current.eager.retryFailed())
+      await waitFor(() => expect(mockGet).toHaveBeenCalledTimes(5))
+      later()
+      await pushTurn(result.current.qc, 'srv-B', 'extB', turn('busy'))
+
+      expect(turnOf(result, 'extB')?.state).toBe('busy')
+    })
+
+    it('fetches again when the list is invalidated while the first load is running', async () => {
+      setActiveServers([{ id: 'srv-A' }])
+      const first = pending()
+      answer('srv-A', first.promise, page([external('ext1', turn('busy'))]))
+      const view = await renderHook(() => ({ eager: useEagerSessions(), qc: useQueryClient() }), {
+        wrapper: createWrapper(),
+      })
+      await waitFor(() => expect(mockGet).toHaveBeenCalledTimes(1))
+
+      later()
+      await act(async () => {
+        void view.result.current.qc.invalidateQueries({ queryKey: ['sessions-eager'] })
+      })
+      await act(async () => first.resolve(page([external('ext1', turn('idle'))])))
+
+      await waitFor(() => expect(mockGet).toHaveBeenCalledTimes(2))
+      await waitFor(() => expect(turnOf(view.result, 'ext1')?.state).toBe('busy'))
+      await waitFor(() => expect(view.result.current.eager.isDone).toBe(true))
+      expect(mockGet).toHaveBeenCalledTimes(2)
+    })
+
+    it('does not fetch a second time when nothing invalidated the first load', async () => {
+      setActiveServers([{ id: 'srv-A' }])
+      answer('srv-A', page([external('ext1')]))
+      await mount()
+      await act(async () => {
+        await jest.advanceTimersByTimeAsync(5_000)
+      })
+      expect(mockGet).toHaveBeenCalledTimes(1)
+    })
+
     it('keeps a turn for a server whose fetch finished while another server was still loading', async () => {
       setActiveServers([{ id: 'srv-A' }, { id: 'srv-B' }])
       const slow = pending()
@@ -864,6 +968,46 @@ describe('useEagerSessions with External turn and exit pushes', () => {
       await waitFor(() => expect(mockGet).toHaveBeenCalledTimes(4))
       await waitFor(() => expect(idsOf(result)).toEqual(['ext1']))
       expect(turnOf(result, 'ext1')?.state).toBe('idle')
+    })
+
+    it("reads the new process after 'gone' then 'alive' land during the first load", async () => {
+      setActiveServers([{ id: 'srv-A' }])
+      const first = pending()
+      const second = pending()
+      answer('srv-A', first.promise, second.promise)
+      const view = await renderHook(() => ({ eager: useEagerSessions(), qc: useQueryClient() }), {
+        wrapper: createWrapper(),
+      })
+      await waitFor(() => expect(mockGet).toHaveBeenCalledTimes(1))
+
+      later()
+      await pushLiveness(view.result.current.qc, 'srv-A', 'ext1', 'gone')
+      later()
+      await pushLiveness(view.result.current.qc, 'srv-A', 'ext1', 'alive')
+      // the first request may have been answered by the process that exited
+      await act(async () => first.resolve(page([external('ext1', turn('busy'))])))
+
+      await waitFor(() => expect(mockGet).toHaveBeenCalledTimes(2))
+      await act(async () => second.resolve(page([external('ext1', turn('waiting'))])))
+
+      await waitFor(() => expect(turnOf(view.result, 'ext1')?.state).toBe('waiting'))
+      await waitFor(() => expect(view.result.current.eager.isDone).toBe(true))
+      expect(mockGet).toHaveBeenCalledTimes(2)
+    })
+
+    it("shows the new process's turn when a refetch starts in the same millisecond as 'alive'", async () => {
+      setActiveServers([{ id: 'srv-A' }])
+      answer('srv-A', page([external('ext1', turn('idle'))]), page([external('ext1', turn('busy'))]))
+      const result = await mount()
+
+      later()
+      await pushLiveness(result.current.qc, 'srv-A', 'ext1', 'gone')
+      await waitFor(() => expect(idsOf(result)).toEqual([]))
+      // no clock move: the refetch that 'alive' starts is stamped with the same time
+      await pushLiveness(result.current.qc, 'srv-A', 'ext1', 'alive')
+
+      await waitFor(() => expect(idsOf(result)).toEqual(['ext1']))
+      expect(turnOf(result, 'ext1')?.state).toBe('busy')
     })
 
     it("keeps the row away when 'gone' lands after its server's refetch finished but another's had not", async () => {

@@ -470,7 +470,7 @@ export function deriveConversationPresentation(
         isExternalOnly: true,
       },
       subStatus: null,
-    externalTurnState: null,
+      externalTurnState: null,
     }
   }
   return null

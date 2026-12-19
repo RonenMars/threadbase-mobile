@@ -33,7 +33,7 @@ export type AgentPhase = 'thinking' | 'streaming' | 'hooks' | 'acting' | 'workin
  */
 export interface ExternalTurn {
   state: 'idle' | 'busy' | 'shell' | 'waiting' | 'unknown'
-  /** When the state began, not when it was last checked. */
+  /** When a known state began, not when it was last checked. `unknown` has no known start, so do not read one into it. */
   updatedAt: string
   observedAt?: string
   source: 'claude-registry' | 'codex-rollout' | 'codex-screen'
