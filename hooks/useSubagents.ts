@@ -85,9 +85,24 @@ export function useSubagentCount(serverId: string, parentId: string, opts?: { en
   return data ?? null
 }
 
+const BOARD_REFETCH_DELAY_MS = 500
+const boardTimers = new Map<string, ReturnType<typeof setTimeout>>()
+
+/** A wave of sub-agents sends one frame per parent, so frames fold into one board fetch per server. */
+function refetchBoardSoon(qc: QueryClient, serverId: string) {
+  clearTimeout(boardTimers.get(serverId))
+  boardTimers.set(serverId, setTimeout(() => {
+    const queryKey = ['subagents-board', serverId]
+    // The response in flight may predate the frame: let it finish, then fetch again.
+    if (qc.isFetching({ queryKey }) > 0) return refetchBoardSoon(qc, serverId)
+    void qc.invalidateQueries({ queryKey })
+  }, BOARD_REFETCH_DELAY_MS))
+}
+
 /** Apply a `subagents_changed` frame: existing queries only, so an unmounted parent costs nothing. */
 export function applySubagentsChanged(qc: QueryClient, serverId: string, parentId: string, total: number) {
   qc.setQueriesData({ queryKey: ['subagent-count', serverId, parentId] }, total)
   // Only refetches the list if it is mounted, i.e. the section is expanded.
   void qc.invalidateQueries({ queryKey: ['subagents', serverId, parentId] })
+  refetchBoardSoon(qc, serverId)
 }

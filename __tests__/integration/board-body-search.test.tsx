@@ -1,5 +1,6 @@
 import React from 'react'
 import { fireEvent, render, waitFor } from '@testing-library/react-native'
+import { useIsFocused } from 'expo-router'
 import { ProjectsHub } from '@/app/index'
 import { useServersStore } from '@/stores/servers'
 import { useSettingsStore } from '@/stores/settings'
@@ -20,8 +21,15 @@ jest.mock('@/hooks/useProjectSummaries', () => ({
   useProjectSummaries: () => ({ summaries: [], unsupportedServerIds: [], isLoading: false, isFetching: false }),
 }))
 
+const mockUseAllSubagents = jest.fn((_serverIds: readonly string[], _opts?: { enabled?: boolean }) => ({
+  items: [],
+  unsupportedServerIds: [],
+  isLoading: false,
+  isError: false,
+  refetch: jest.fn(),
+}))
 jest.mock('@/hooks/useAllSubagents', () => ({
-  useAllSubagents: () => ({ items: [], isError: false }),
+  useAllSubagents: (serverIds: readonly string[], opts?: { enabled?: boolean }) => mockUseAllSubagents(serverIds, opts),
 }))
 
 const conv = (id: string, title: string): MultiConversation => ({
@@ -102,5 +110,43 @@ describe('home board search', () => {
     expect(r.queryByTestId('board-open-body')).toBeNull()
     expect(mockSearch).not.toHaveBeenCalledWith('wombat')
     await waitFor(() => expect(mockSearch).toHaveBeenCalledWith('wombat'))
+  })
+})
+
+describe('home sub-agent polling', () => {
+  const mockIsFocused = jest.mocked(useIsFocused)
+  // One observer left enabled keeps the whole query polling, so every caller counts.
+  const polling = () => mockUseAllSubagents.mock.calls.some(([, opts]) => opts?.enabled ?? true)
+  afterEach(() => mockIsFocused.mockReturnValue(true))
+
+  const views = {
+    board: async () => {},
+    'sub-agents only board': async (r: Awaited<ReturnType<typeof render>>) => {
+      await fireEvent.press(r.getByTestId('filter-sort-button'))
+      await fireEvent(r.getByTestId('filter-sort-subagents-only-toggle'), 'valueChange', true)
+    },
+    'Sub-agents tab': async (r: Awaited<ReturnType<typeof render>>) => {
+      await fireEvent.press(r.getByTestId('layout-subagents'))
+    },
+  }
+
+  it.each(Object.entries(views))('stops on the %s while another screen covers home, and resumes after', async (name, open) => {
+    useSettingsStore.setState({ boardOpen: name !== 'Sub-agents tab' })
+    const r = await render(<ProjectsHub />, { wrapper: createWrapper() })
+    await open(r)
+    mockUseAllSubagents.mockClear()
+    await r.rerender(<ProjectsHub />)
+    expect(polling()).toBe(true)
+
+    mockIsFocused.mockReturnValue(false)
+    mockUseAllSubagents.mockClear()
+    await r.rerender(<ProjectsHub />)
+    expect(mockUseAllSubagents).toHaveBeenCalled()
+    expect(polling()).toBe(false)
+
+    mockIsFocused.mockReturnValue(true)
+    mockUseAllSubagents.mockClear()
+    await r.rerender(<ProjectsHub />)
+    expect(polling()).toBe(true)
   })
 })
