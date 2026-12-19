@@ -1,6 +1,10 @@
+import React from 'react'
 import { renderHook, waitFor } from '@testing-library/react-native'
-import { useSubagents } from '@/hooks/useSubagents'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { applySubagentsChanged, useSubagents } from '@/hooks/useSubagents'
 import { createWrapper } from '@/test-utils'
+import { useServersStore } from '@/stores/servers'
+import type { ServerConfig } from '@/types/api'
 
 const mockGet = jest.fn()
 
@@ -93,5 +97,34 @@ describe('useSubagents polling', () => {
     await waitFor(() => expect(result.current.items).toHaveLength(1))
     await jest.advanceTimersByTimeAsync(20000)
     expect(mockGet).toHaveBeenCalledTimes(1)
+  })
+
+  it('polls every 30s on a server that pushes when a child stops, and shows the stop from the frame', async () => {
+    const before = useServersStore.getState().servers
+    useServersStore.setState({
+      servers: {
+        s1: { id: 's1', serverInfo: { version: '1', machineName: 'm', platform: 'darwin', activeSessions: 0, subagentsActive: true } } as ServerConfig,
+      },
+    })
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    try {
+      mockGet.mockResolvedValue({ conversations: [child('a', 'p1', { subagentActive: true })], hasMore: false })
+      const { result } = await renderHook(() => useSubagents('s1', 'p1'), {
+        wrapper: ({ children }: { children: React.ReactNode }) => <QueryClientProvider client={qc}>{children}</QueryClientProvider>,
+      })
+      await waitFor(() => expect(result.current.items).toHaveLength(1))
+      await jest.advanceTimersByTimeAsync(25_000)
+      expect(mockGet).toHaveBeenCalledTimes(1)
+      await jest.advanceTimersByTimeAsync(6000)
+      expect(mockGet).toHaveBeenCalledTimes(2)
+
+      // The finish arrives as a frame with an unchanged total.
+      mockGet.mockResolvedValue({ conversations: [child('a', 'p1', { subagentActive: false })], hasMore: false })
+      applySubagentsChanged(qc, 's1', 'p1', 1)
+      await jest.advanceTimersByTimeAsync(1000)
+      expect(result.current.items[0].subagentActive).toBe(false)
+    } finally {
+      useServersStore.setState({ servers: before })
+    }
   })
 })

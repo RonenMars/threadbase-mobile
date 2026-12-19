@@ -1,13 +1,26 @@
 import { useInfiniteQuery, useQuery, type QueryClient } from '@tanstack/react-query'
 import { createApiForServer } from '@/services/api-client'
 import { isSubagentPageSupported } from '@/lib/subagents'
+import { useServersStore } from '@/stores/servers'
 import type { Conversation, ConversationPage } from '@/types/api'
 
 const LIMIT = 50
-export const SUBAGENT_POLL_MS = 5000
+const SUBAGENT_POLL_MS = 5000
+export const SUBAGENT_SLOW_POLL_MS = 30_000
 // Backstop for the count only: the `subagents_changed` frame is the fast path,
 // this heals a frame a backgrounded socket missed and an older streamer.
 export const SUBAGENT_COUNT_POLL_MS = 15000
+
+/**
+ * Poll interval while a sub-agent runs. A server that pushes the finish needs
+ * only the slow poll, which keeps message counts moving and heals a frame that
+ * a closed socket missed. Read per fetch, so a server update applies by itself.
+ */
+export function activeSubagentPollMs(serverId: string): number {
+  return useServersStore.getState().servers[serverId]?.serverInfo?.subagentsActive === true
+    ? SUBAGENT_SLOW_POLL_MS
+    : SUBAGENT_POLL_MS
+}
 
 interface SubagentPage {
   items: Conversation[]
@@ -44,7 +57,9 @@ export function useSubagents(serverId: string, parentId: string, opts?: { enable
     enabled: (opts?.enabled ?? true) && !!serverId && !!parentId,
     // Poll only while a loaded child is still running; an idle parent costs nothing.
     refetchInterval: (q) =>
-      q.state.data?.pages.some((p) => p.items.some((c) => c.subagentActive === true)) ? SUBAGENT_POLL_MS : false,
+      q.state.data?.pages.some((p) => p.items.some((c) => c.subagentActive === true))
+        ? activeSubagentPollMs(serverId)
+        : false,
   })
 
   const pages = query.data?.pages ?? []

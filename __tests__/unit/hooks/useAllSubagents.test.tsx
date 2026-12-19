@@ -4,6 +4,8 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { useAllSubagents } from '@/hooks/useAllSubagents'
 import { applySubagentsChanged } from '@/hooks/useSubagents'
 import { createWrapper } from '@/test-utils'
+import { useServersStore } from '@/stores/servers'
+import type { ServerConfig } from '@/types/api'
 
 const mockGet = jest.fn()
 
@@ -162,5 +164,36 @@ describe('useAllSubagents on a subagents_changed frame', () => {
 
     await jest.advanceTimersByTimeAsync(5000)
     expect(requests()).toEqual(['s1', 's1'])
+  })
+})
+
+describe('useAllSubagents on a server that pushes when a sub-agent stops', () => {
+  const server = (id: string, subagentsActive?: boolean) =>
+    ({ id, serverInfo: { version: '1', machineName: 'm', platform: 'darwin', activeSessions: 0, subagentsActive } }) as ServerConfig
+  const before = useServersStore.getState().servers
+  afterEach(() => useServersStore.setState({ servers: before }))
+
+  it('polls it every 30s while a row is active, and an older server on the same board every 5s', async () => {
+    useServersStore.setState({
+      servers: {
+        s1: server('s1', true),
+        s2: server('s2'),
+      },
+    })
+    mockGet.mockResolvedValue({ conversations: [child('a', { subagentActive: true })] })
+    const { qc, result } = await renderBoards()
+    await waitFor(() => expect(result.current.items).toHaveLength(2))
+    mockGet.mockClear()
+
+    await jest.advanceTimersByTimeAsync(25_500)
+    expect(requests()).toEqual(['s2', 's2', 's2', 's2', 's2'])
+    await jest.advanceTimersByTimeAsync(5000)
+    expect(requests().filter((s) => s === 's1')).toHaveLength(1)
+
+    // The finish arrives as a frame with an unchanged total.
+    mockGet.mockResolvedValue({ conversations: [child('a', { subagentActive: false })] })
+    applySubagentsChanged(qc, 's1', 'p1', 1)
+    await jest.advanceTimersByTimeAsync(1000)
+    expect(result.current.items.find((i) => i.serverId === 's1')?.conversation.subagentActive).toBe(false)
   })
 })
