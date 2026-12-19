@@ -135,3 +135,28 @@ describe('DrillView', () => {
     expect(queryByText('tb-streamer')).toBeNull()
   })
 })
+
+describe('DrillView External turn', () => {
+  it('passes a session turn to its row', async () => {
+    const external: MultiSession = {
+      ...session,
+      status: 'idle',
+      ptyAttached: false,
+      lifecycle: 'detached',
+      ownership: 'external',
+      processLiveness: 'alive',
+      externalTurn: {
+        state: 'idle',
+        updatedAt: '2026-12-01T00:00:00Z',
+        source: 'claude-registry',
+        confidence: 'inferred',
+      },
+    }
+    const { getByLabelText } = await renderWithI18n(
+      <QueryClientProvider client={new QueryClient()}>
+        <DrillView node={{ ...node, sessions: [external] }} serverId="srv-1" onBack={() => {}} />
+      </QueryClientProvider>,
+    )
+    expect(getByLabelText('External, idle')).toBeTruthy()
+  })
+})

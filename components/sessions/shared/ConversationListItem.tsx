@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react'
 import { View, Text, Pressable, StyleSheet } from 'react-native'
 import { useTranslation } from 'react-i18next'
+import type { TFunction } from 'i18next'
 import { HighlightText } from 'one-more-highlight/native'
 import { font, spacing, type Theme } from '@/constants/theme'
 import type { ProviderName } from '@/constants/providers'
@@ -10,7 +11,7 @@ import { useTheme } from '@/contexts/ThemeContext'
 import { LiveDot } from '@/components/sessions/LiveDot'
 import { colorForToken } from '@/components/sessions/SessionStatusBadge'
 import { StateBadge, isLiveTier } from '@/components/sessions/StateBadge'
-import { tierColorToken, type SessionTier } from '@/lib/sessionPresentation'
+import { tierColorToken, type ExternalTurnState, type SessionTier } from '@/lib/sessionPresentation'
 import { formatListTime, formatListTimeAccessible } from './formatListTime'
 import { pathDisplay, type PathDisplayMode } from './pathDisplay'
 import { MessagePreview, type MessagePreviewMode } from './MessagePreview'
@@ -44,6 +45,8 @@ export interface ConversationListItemProps {
    * live, and the state word at the head of the meta line.
    */
   tier?: SessionTier
+  /** The turn shown by the External dot; rows without one show the not-known dot. */
+  externalTurnState?: ExternalTurnState | null
 
   /** Optional message snapshots used by `MessagePreview`. */
   firstMessage?: { text: string } | null
@@ -107,6 +110,33 @@ export interface ConversationListItemProps {
 const STRIP_WIDTH = 3
 const STRIP_RADIUS = 2
 
+function externalDotFor(state: ExternalTurnState | null | undefined, theme: Theme) {
+  switch (state) {
+    case 'working':
+      return { live: true, color: theme.status.running }
+    case 'waiting':
+      return { live: true, color: theme.status.waiting }
+    case 'idle':
+      return { live: false, color: theme.status.idle }
+    default:
+      // Static, so "alive, state not known" does not look like working.
+      return { live: false, color: theme.status.running }
+  }
+}
+
+function externalDotText(state: ExternalTurnState | null | undefined, t: TFunction<'sessions'>) {
+  switch (state) {
+    case 'working':
+      return t('externalDot.working')
+    case 'waiting':
+      return t('externalDot.waiting')
+    case 'idle':
+      return t('externalDot.idle')
+    default:
+      return t('externalDot.unknown')
+  }
+}
+
 function shouldShowServer(
   mode: ConversationListServerMode,
   activeServerCount: number | undefined,
@@ -133,6 +163,7 @@ export function ConversationListItem(props: ConversationListItemProps) {
     messageCount,
     branch,
     tier,
+    externalTurnState,
     firstMessage,
     lastMessage,
     preview,
@@ -175,6 +206,8 @@ export function ConversationListItem(props: ConversationListItemProps) {
     forceServerChip,
   )
   const externalLiveDot = !serverVisible && tier === 'external'
+  const externalDot = externalDotFor(externalTurnState, theme)
+  const externalDotLabel = externalLiveDot ? externalDotText(externalTurnState, t) : undefined
   const stripColor = serverVisible
     ? (serverColor ?? SERVER_COLOR_DEFAULT)
     : (liveRow && !externalLiveDot ? tierColor : null)
@@ -255,6 +288,8 @@ export function ConversationListItem(props: ConversationListItemProps) {
           stripColor ? { backgroundColor: stripColor } : null,
         ]}
         testID={externalLiveDot && testID ? `${testID}-status-marker` : undefined}
+        // Not `accessible`: the row's button reads this label along with its own text.
+        accessibilityLabel={externalDotLabel}
         onLayout={externalLiveDot
           ? ({ nativeEvent }) => {
               const height = nativeEvent.layout.height
@@ -263,7 +298,7 @@ export function ConversationListItem(props: ConversationListItemProps) {
           : undefined}
       >
         {externalLiveDot && stripHeight > 0 ? (
-          <LiveDot live color={theme.status.running} size={stripHeight * 0.25} />
+          <LiveDot {...externalDot} size={stripHeight * 0.25} />
         ) : null}
       </View>
 

@@ -12,6 +12,7 @@ import type {
   HostPressureLevel,
   HostPressureReason,
   AgentPhase,
+  ExternalTurn,
   RunPosition,
 } from '@/types/api'
 import type { AgentOutputPayload, SessionStageAddendum } from '@threadbase-sh/agent-types'
@@ -128,6 +129,9 @@ export type WSMessage =
   // when the push reports the outside process starting or exiting; `messageCount`
   // and `lastActivity` are then the streamer's best value, not a fresh read.
   | { type: 'conversation_updated'; conversationId: string; messageCount: number; lastActivity: string; ownership: 'external' | 'managed'; processLiveness?: string }
+  // The turn of an External session changed. `conversationId` is that row's `id`.
+  // Broadcast to all clients. Additive; old streamers never send it.
+  | { type: 'external_turn_changed'; conversationId: string; externalTurn: ExternalTurn | null }
   | QuestionWsMessage
   | QuestionCancelledWsMessage
   | PermissionWsMessage

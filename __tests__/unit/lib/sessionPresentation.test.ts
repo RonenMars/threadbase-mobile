@@ -9,6 +9,7 @@ import {
   sessionPhase,
   tierColorToken,
 } from '@/lib/sessionPresentation'
+import type { ExternalTurn } from '@/types/api'
 
 function base(
   overrides: Partial<Parameters<typeof deriveSessionPresentation>[0]> & { status: string },
@@ -491,5 +492,54 @@ describe('sessionMessageCount', () => {
 describe('tierColorToken', () => {
   it('colors an external session as completed', () => {
     expect(tierColorToken('external')).toBe('completed')
+  })
+})
+
+describe('externalTurnState', () => {
+  const turn = (state: string): ExternalTurn => ({
+    state: state as ExternalTurn['state'],
+    updatedAt: '2026-01-01T00:00:00Z',
+    source: 'claude-registry',
+    confidence: 'inferred',
+  })
+  const external = (externalTurn?: ExternalTurn | null, processLiveness: 'alive' | 'gone' = 'alive') =>
+    deriveSessionPresentation(
+      base({ status: 'idle', ptyAttached: false, ownership: 'external', processLiveness, externalTurn }),
+    )
+
+  it.each([
+    ['busy', turn('busy'), 'working'],
+    ['shell', turn('shell'), 'working'],
+    ['waiting', turn('waiting'), 'waiting'],
+    ['idle', turn('idle'), 'idle'],
+    ['unknown', turn('unknown'), null],
+    ['a state this build does not know', turn('compacting'), null],
+    ['null', null, null],
+    ['missing', undefined, null],
+  ])('reads %s', (_name, externalTurn, expected) => {
+    const presentation = external(externalTurn)
+    expect(presentation.externalTurnState).toBe(expected)
+    expect(presentation).toMatchObject({
+      tier: 'external',
+      kind: 'external_live',
+      capabilities: external(undefined).capabilities,
+    })
+  })
+
+  it('is null for an External session that is not live', () => {
+    expect(external(turn('busy'), 'gone').externalTurnState).toBeNull()
+  })
+
+  it('is null for a managed session', () => {
+    expect(
+      deriveSessionPresentation(base({ status: 'running', externalTurn: turn('busy') })).externalTurnState,
+    ).toBeNull()
+  })
+
+  it('is null for a conversation row', () => {
+    expect(
+      deriveConversationPresentation({ resumable: false, unavailableReason: 'worktree_removed' })
+        ?.externalTurnState,
+    ).toBeNull()
   })
 })

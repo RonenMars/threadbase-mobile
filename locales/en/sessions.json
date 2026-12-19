@@ -153,6 +153,12 @@
     "acting": "Acting",
     "working": "Working"
   },
+  "externalDot": {
+    "working": "External, working",
+    "waiting": "External, waiting",
+    "idle": "External, idle",
+    "unknown": "External"
+  },
   "capability": {
     "externalOnly": "View only"
   },

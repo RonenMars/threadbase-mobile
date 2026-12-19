@@ -68,6 +68,7 @@ export function SessionRow({ session, forceServerChip = false }: SessionRowProps
         messageCount={messageCount}
         branch={session.branch}
         tier={presentation.tier}
+        externalTurnState={presentation.externalTurnState}
         lastOutput={session.lastOutput || null}
         preview={messageCountLabel}
         serverLabel={session.serverLabel}

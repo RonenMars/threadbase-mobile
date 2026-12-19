@@ -165,6 +165,12 @@
     "acting": "מבצע",
     "working": "עובד"
   },
+  "externalDot": {
+    "working": "חיצוני, עובד",
+    "waiting": "חיצוני, ממתין",
+    "idle": "חיצוני, לא פעיל",
+    "unknown": "חיצוני"
+  },
   "capability": {
     "externalOnly": "צפייה בלבד"
   },

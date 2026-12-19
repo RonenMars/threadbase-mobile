@@ -100,7 +100,7 @@ describe('ConversationListItem', () => {
     expect((tree.root as renderer.ReactTestInstance).findAllByType(LiveDot)).toHaveLength(1)
   })
 
-  it('uses one quarter-height green pulsing dot for an External session rail', async () => {
+  it('uses one quarter-height static dot for an External session rail with no known state', async () => {
     const tree = await render(
       <ConversationListItem
         title="watched"
@@ -123,7 +123,43 @@ describe('ConversationListItem', () => {
     const dots = root.findAllByType(LiveDot)
     expect(dots).toHaveLength(1)
     const [dot] = dots
-    expect(dot.props).toMatchObject({ live: true, color: dark.status.running, size: 10 })
+    expect(dot.props).toMatchObject({ live: false, color: dark.status.running, size: 10 })
+  })
+
+  it.each([
+    ['working', true, dark.status.running, 'External, working'],
+    ['waiting', true, dark.status.waiting, 'External, waiting'],
+    ['idle', false, dark.status.idle, 'External, idle'],
+    [null, false, dark.status.running, 'External'],
+    [undefined, false, dark.status.running, 'External'],
+  ] as const)('draws and names the External dot for %s', async (state, live, color, label) => {
+    const tree = await render(
+      <ConversationListItem
+        title="watched"
+        tier="external"
+        externalTurnState={state}
+        testID="external-session"
+        onPress={jest.fn()}
+      />,
+    )
+    const root = tree.root as renderer.ReactTestInstance
+    const [rail] = root
+      .findAllByType(View)
+      .filter((node) => node.props.testID === 'external-session-status-marker')
+    const handleLayout = rail.props.onLayout as (event: {
+      nativeEvent: { layout: { height: number } }
+    }) => void
+    act(() => handleLayout({ nativeEvent: { layout: { height: 40 } } }))
+
+    const [dot] = root.findAllByType(LiveDot)
+    expect(dot.props).toMatchObject({ live, color })
+    expect(rail.props.accessibilityLabel).toBe(label)
+    // A label on the row would replace the title, preview and time a screen reader reads.
+    const row = tree.toJSON() as unknown as { props: Record<string, unknown> }
+    expect(row.props.accessibilityRole).toBe('button')
+    expect(row.props.accessibilityLabel).toBeUndefined()
+    expect(rail.props.accessible).toBeUndefined()
+    expect(collectText(tree.toJSON() as unknown as Json)).toContain('watched')
   })
 
   it('keeps an empty leading slot when no state badge renders', async () => {

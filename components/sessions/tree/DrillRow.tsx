@@ -69,6 +69,7 @@ function DrillRowBody({ item }: Props) {
       lastOutput={item.lastOutput}
       branch={item.branch}
       tier={item.tier}
+      externalTurnState={item.externalTurnState}
       serverLabel={item.serverLabel}
       serverColor={serverColor}
       activeServerCount={activeServerCount}
