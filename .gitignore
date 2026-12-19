@@ -27,6 +27,9 @@ e2e/_artifacts/
 scripts/.signing-secrets
 *.orig.*
 web-build/
+# Tauri desktop shell: Cargo build output and tauri-build's generated schemas
+src-tauri/target/
+src-tauri/gen/
 # android/ and ios/ are tracked — CNG is not used in this project
 # (prebuild does not run in the ship pipeline; native dirs are modified directly)
 android/.kotlin/
