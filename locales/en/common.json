@@ -1,5 +1,6 @@
 {
   "button": {
+    "ok": "OK",
     "cancel": "Cancel",
     "confirm": "Confirm",
     "save": "Save",
@@ -52,6 +53,7 @@
     "cameraPermissionDenied": "Camera access denied. Try again to take a photo.",
     "cameraAccessNeededTitle": "Camera access needed",
     "cameraAccessNeededMessage": "Enable camera access in Settings to take photos.",
+    "browserSiteSettings": "Change this in your browser's site settings.",
     "attachFailed": "Couldn't attach the file. Please try again.",
     "cleartextBlocked": "That address is plain HTTP and is not on your local network. Use an https:// address, such as one from a tunnel.",
     "unexpected": "An unexpected error occurred"

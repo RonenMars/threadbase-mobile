@@ -142,7 +142,8 @@
   },
   "share": {
     "roleUser": "المستخدم",
-    "roleAssistant": "المساعد"
+    "roleAssistant": "المساعد",
+    "failed": "تعذّرت مشاركة هذه المحادثة."
   },
   "question": {
     "label": "سؤال"

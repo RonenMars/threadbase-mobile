@@ -136,7 +136,8 @@
   },
   "share": {
     "roleUser": "Пользователь",
-    "roleAssistant": "Ассистент"
+    "roleAssistant": "Ассистент",
+    "failed": "Не удалось поделиться этой беседой."
   },
   "question": {
     "label": "Вопрос"
