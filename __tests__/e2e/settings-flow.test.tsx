@@ -446,6 +446,18 @@ describe('Settings – anonymous diagnostics section (spec §15)', () => {
   })
 })
 
+describe('Settings – multi-agent sessions', () => {
+  // A tap on a test ID lands in the middle of its element, so the ID has to be
+  // on the switch: on the row it names, that tap hits the label and does nothing.
+  it('puts the test ID on the switch itself', async () => {
+    useSettingsStore.setState({ multiAgentSessions: false })
+    const { getByTestId } = await renderWithTheme(<SettingsScreen />)
+    expect(getByTestId('settings-multi-agent-sessions-toggle').props.accessibilityRole).toBe('switch')
+    await fireEvent(getByTestId('settings-multi-agent-sessions-toggle'), 'valueChange', true)
+    expect(useSettingsStore.getState().multiAgentSessions).toBe(true)
+  })
+})
+
 describe('Settings – session leave action', () => {
   it('shows When you leave a live session and can switch to Ask me', async () => {
     const { getByText, getByTestId } = await renderWithTheme(<SettingsScreen />)

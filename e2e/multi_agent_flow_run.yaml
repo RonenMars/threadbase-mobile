@@ -14,27 +14,7 @@ appId: com.ronenmars.threadbase
 - assertVisible:
     id: "hub-screen"
 
-# The setting is off on a fresh install. The settings back button is native and
-# carries no testID, so relaunch instead: the setting is persisted.
-- tapOn:
-    id: "hub-settings-btn"
-- repeat:
-    times: 6
-    while:
-      notVisible:
-        id: "settings-multi-agent-sessions-toggle"
-    commands:
-      - swipe:
-          start: 50%, 90%
-          end: 50%, 20%
-- tapOn:
-    id: "settings-multi-agent-sessions-toggle"
-- launchApp:
-    stopApp: true
-- extendedWaitUntil:
-    visible:
-      id: "hub-screen"
-    timeout: 20000
+- runFlow: enable-multi-agent.yaml
 
 # Pick the flow.
 - tapOn:

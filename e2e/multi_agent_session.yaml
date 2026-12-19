@@ -14,25 +14,7 @@ appId: com.ronenmars.threadbase
 - assertVisible:
     id: "hub-screen"
 
-# The setting is off on a fresh install. The settings back button is native and
-# carries no testID, so relaunch instead: the setting is persisted.
-- tapOn:
-    id: "hub-settings-btn"
-- scrollUntilVisible:
-    element:
-      id: "settings-multi-agent-sessions-toggle"
-    direction: DOWN
-    timeout: 30000
-    speed: 40
-    centerElement: true
-- tapOn:
-    id: "settings-multi-agent-sessions-toggle"
-- launchApp:
-    stopApp: true
-- extendedWaitUntil:
-    visible:
-      id: "hub-screen"
-    timeout: 20000
+- runFlow: enable-multi-agent.yaml
 
 - runFlow:
     file: open-deeplink.yaml
