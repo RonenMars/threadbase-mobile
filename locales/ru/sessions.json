@@ -177,6 +177,12 @@
     "acting": "Действует",
     "working": "Работает"
   },
+  "externalDot": {
+    "working": "Внешняя, работает",
+    "waiting": "Внешняя, ожидает",
+    "idle": "Внешняя, простаивает",
+    "unknown": "Внешняя"
+  },
   "capability": {
     "externalOnly": "Только просмотр"
   },

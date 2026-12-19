@@ -50,3 +50,38 @@ describe('TreeSessionsList search', () => {
     expect(queryByTestId('session-row-miss')).toBeNull()
   })
 })
+
+describe('TreeSessionsList External turn', () => {
+  const external: MultiSession = {
+    ...session('ext', 'needle-app'),
+    ownership: 'external',
+    processLiveness: 'alive',
+    externalTurn: {
+        state: 'busy',
+        updatedAt: '2026-12-01T00:00:00Z',
+        source: 'claude-registry',
+        confidence: 'inferred',
+      },
+  }
+  const renderExternal = (searchOpen: boolean) =>
+    renderWithI18n(
+      <TreeSessionsList
+        sessions={[external]}
+        summaries={[]}
+        refreshing={false}
+        onRefresh={() => {}}
+        searchOpen={searchOpen}
+        searchQuery={searchOpen ? 'needle' : ''}
+      />,
+    )
+
+  it('names the turn in the live block above the tree', async () => {
+    const { getByLabelText } = await renderExternal(false)
+    expect(getByLabelText('External, working')).toBeTruthy()
+  })
+
+  it('names the turn on a search result', async () => {
+    const { getByLabelText } = await renderExternal(true)
+    await waitFor(() => expect(getByLabelText('External, working')).toBeTruthy())
+  })
+})

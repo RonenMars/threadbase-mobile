@@ -1,6 +1,11 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { hashKey, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { useThrottledCallback } from 'use-debounce'
+import {
+  applyExternalEventsSince,
+  getExternalEventsVersion,
+  subscribeExternalEvents,
+} from '@/lib/eagerCacheSync'
 import { narrowSessionStatus } from '@/lib/sessionPresentation'
 import { createApiForServer } from '@/services/api-client'
 import { withSilentRetries } from '@/services/error-policy'
@@ -97,6 +102,11 @@ async function fetchAllPagesForServer(
   return collected
 }
 
+interface ReadRows {
+  sessions: MultiSession[]
+  at: number
+}
+
 // Per-server slice of loading progress. `total` is null until the first page
 // returns (the backend only reports the grand total on the first response).
 interface ServerProgress {
@@ -142,8 +152,10 @@ export function useEagerSessions(args: UseEagerSessionsArgs = {}): UseEagerSessi
     retrying: boolean
     nonce: number
   } | null>(null)
-  const [preservedSessions, setPreservedSessions] = useState<MultiSession[]>([])
-  const lastGoodByServerRef = useRef<Map<string, MultiSession[]>>(new Map())
+  // Rows kept across a fetch carry the time they were read, so the External
+  // turns and exits pushed since can be reapplied to them.
+  const [preserved, setPreserved] = useState<ReadRows>({ sessions: [], at: 0 })
+  const lastGoodByServerRef = useRef<Map<string, ReadRows>>(new Map())
   const targetServerIds = fetchRequest?.serverIds ?? activeServerIds
 
   // Per-server progress map stored in a ref so queryFn mutations don't need
@@ -159,6 +171,11 @@ export function useEagerSessions(args: UseEagerSessionsArgs = {}): UseEagerSessi
   // True while a refetch runs over rows that are already on screen: the N/M
   // counter belongs to the first load and must not replay on every poll.
   const isSilentRefetchRef = useRef(false)
+
+  // The key of a first load that was invalidated while it ran. The invalidation joins
+  // the running request instead of starting another, so the list that lands may
+  // predate what the invalidation was asked to bring in; it is fetched once more.
+  const invalidatedFirstLoadRef = useRef<string | null>(null)
 
   const serversRef = useRef(servers)
   useEffect(() => {
@@ -191,7 +208,8 @@ export function useEagerSessions(args: UseEagerSessionsArgs = {}): UseEagerSessi
     queryKey,
     queryFn: async ({ signal }) => {
       isSilentRefetchRef.current = queryClient.getQueryData(queryKey) !== undefined
-      if (!isSilentRefetchRef.current) {
+      const isFirstLoad = !isSilentRefetchRef.current
+      if (isFirstLoad) {
         // Reset per-server slices and aggregate at the start of every first load.
         const initialMap = new Map<string, ServerProgress>()
         for (const id of targetServerIds) {
@@ -203,39 +221,44 @@ export function useEagerSessions(args: UseEagerSessionsArgs = {}): UseEagerSessi
       }
 
       const perServerResults = await Promise.all(
-        targetServerIds.map(async (serverId) => {
+        targetServerIds.map(async (serverId): Promise<ReadRows> => {
           const server = serversRef.current[serverId]
           const label = server?.label
 
+          let startedAt = 0
           try {
             const sessions = await withSilentRetries(
-              () => fetchAllPagesForServer(
-                serverId,
-                label,
-                wireSortBy,
-                order,
-                status,
-                (loadedSoFar, serverTotal) => {
-                  const slice = serverProgressRef.current.get(serverId)
-                  if (slice) {
-                    slice.loaded = loadedSoFar
-                    slice.total = serverTotal
-                    flushAggregate()
-                  }
-                },
-                signal,
-              ),
+              () => {
+                startedAt = Date.now()
+                return fetchAllPagesForServer(
+                  serverId,
+                  label,
+                  wireSortBy,
+                  order,
+                  status,
+                  (loadedSoFar, serverTotal) => {
+                    const slice = serverProgressRef.current.get(serverId)
+                    if (slice) {
+                      slice.loaded = loadedSoFar
+                      slice.total = serverTotal
+                      flushAggregate()
+                    }
+                  },
+                  signal,
+                )
+              },
               { signal, background: isSilentRefetchRef.current },
             )
             recordSuccess(serverId)
-            lastGoodByServerRef.current.set(serverId, sessions)
-            return sessions
+            const read = { sessions, at: startedAt }
+            lastGoodByServerRef.current.set(serverId, read)
+            return read
           } catch (err) {
             if (signal?.aborted) throw err
             const warmupState = getServerWarmupState(err)
             if (warmupState) recordWarmingUp(serverId, warmupState)
             else recordFailure(serverId, err)
-            return lastGoodByServerRef.current.get(serverId) ?? [] as MultiSession[]
+            return lastGoodByServerRef.current.get(serverId) ?? { sessions: [], at: 0 }
           } finally {
             const slice = serverProgressRef.current.get(serverId)
             if (slice) {
@@ -250,20 +273,39 @@ export function useEagerSessions(args: UseEagerSessionsArgs = {}): UseEagerSessi
       // otherwise leave the counter one page short at "done".
       throttledSetAggregate.flush()
 
-      const untouchedSessions = preservedSessions.filter((session) => !targetServerIds.includes(session.serverId))
-      return dedupeByServerAndId([...untouchedSessions, ...perServerResults.flat()])
+      const untouchedSessions = applyExternalEventsSince(
+        preserved.sessions.filter((session) => !targetServerIds.includes(session.serverId)),
+        preserved.at,
+      )
+      // Reapplied only once every server has answered: a push that lands between one
+      // server's answer and the list being returned would otherwise be overwritten.
+      const fetchedSessions = perServerResults.flatMap((read) =>
+        applyExternalEventsSince(read.sessions, read.at),
+      )
+      if (isFirstLoad && queryClient.getQueryState(queryKey)?.isInvalidated) {
+        invalidatedFirstLoadRef.current = hashKey(queryKey)
+      }
+      return dedupeByServerAndId([...untouchedSessions, ...fetchedSessions])
     },
     enabled: activeServerIds.length > 0,
   })
 
+  const { data: loadedData, isFetching, refetch: refetchList } = query
+  useEffect(() => {
+    if (loadedData === undefined || isFetching) return
+    if (invalidatedFirstLoadRef.current !== hashKey(queryKey)) return
+    invalidatedFirstLoadRef.current = null
+    void refetchList()
+  }, [loadedData, isFetching, refetchList, queryKey])
+
   const refetch = useCallback(async () => {
-    setPreservedSessions(query.data ?? preservedSessions)
+    setPreserved(query.data ? { sessions: query.data, at: query.dataUpdatedAt } : preserved)
     setFetchRequest((previous) => ({
       serverIds: activeServerIds,
       retrying: false,
       nonce: (previous?.nonce ?? 0) + 1,
     }))
-  }, [activeServerIds, preservedSessions, query.data])
+  }, [activeServerIds, preserved, query.data, query.dataUpdatedAt])
 
   const retryFailed = useCallback((serverIds?: string[]) => {
     const failedServerIds = (serverIds ?? activeServerIds).filter(
@@ -273,13 +315,13 @@ export function useEagerSessions(args: UseEagerSessionsArgs = {}): UseEagerSessi
     // The user asking again is one of the few events that may forget a permanent
     // E2EE refusal. A foreground or a reconnect must not, or the storm returns.
     for (const serverId of failedServerIds) clearOpenRefusal(serverId)
-    setPreservedSessions(query.data ?? preservedSessions)
+    setPreserved(query.data ? { sessions: query.data, at: query.dataUpdatedAt } : preserved)
     setFetchRequest((previous) => ({
       serverIds: failedServerIds,
       retrying: true,
       nonce: (previous?.nonce ?? 0) + 1,
     }))
-  }, [activeServerIds, preservedSessions, query.data])
+  }, [activeServerIds, preserved, query.data, query.dataUpdatedAt])
 
   useEffect(() => {
     if (activeServerIds.length === 0) {
@@ -290,9 +332,18 @@ export function useEagerSessions(args: UseEagerSessionsArgs = {}): UseEagerSessi
     }
   }, [activeServerIds.length])
 
-  // A targeted retry uses a new query key. Keep the prior successful sessions
-  // visible while that fresh query has no data yet.
-  const sessions = query.data ?? preservedSessions
+  // A refetch or targeted retry uses a new query key. Keep the prior successful sessions
+  // visible while that fresh query has no data yet. They are a copy no cache patch
+  // reaches, so the External turns and exits pushed since are reapplied to them.
+  const eventsVersion = useSyncExternalStore(subscribeExternalEvents, () =>
+    query.data === undefined ? getExternalEventsVersion() : 0,
+  )
+  const sessions = useMemo(
+    () => query.data ?? applyExternalEventsSince(preserved.sessions, preserved.at),
+    // eventsVersion is the signal that an event changed; the events themselves live outside React
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [query.data, preserved, eventsVersion],
+  )
   const isDone = activeServerIds.length === 0 || (query.isFetched && !query.isFetching)
   // "Counting" = fetches are running but no server has returned its first page yet
   const isCounting = !isDone && aggregateProgress.total === 0 && aggregateProgress.inFlightCount > 0

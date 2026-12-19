@@ -1,7 +1,7 @@
 import type { ReactElement } from 'react'
 import type { NativeScrollEvent, NativeSyntheticEvent } from 'react-native'
 import type { MultiConversation, MultiSession } from '@/types/api'
-import type { SessionTier } from '@/lib/sessionPresentation'
+import type { ExternalTurnState, SessionTier } from '@/lib/sessionPresentation'
 import type { MultiProjectSummary } from '@/hooks/useProjectSummaries'
 import type { ProviderName } from '@/constants/providers'
 
@@ -57,6 +57,7 @@ export type DrillItem = {
   lastMessage?: { text: string } | null
   branch?: string | null
   tier?: SessionTier
+  externalTurnState?: ExternalTurnState | null
   serverId?: string
   serverLabel?: string
   provider?: ProviderName

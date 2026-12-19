@@ -77,6 +77,8 @@ export type SessionStatusLabel =
   | 'stale'
   | 'starting'
 
+export type ExternalTurnState = 'working' | 'waiting' | 'idle'
+
 export interface SessionPresentation {
   kind: SessionKind
   statusLabel: SessionStatusLabel
@@ -89,6 +91,8 @@ export interface SessionPresentation {
   capabilities: SessionCapabilities
   /** Server-derived agent phase, already gated on `live`. Null when there is none. */
   subStatus: AgentPhase | null
+  /** What a live External session's agent is doing; null when not known. */
+  externalTurnState: ExternalTurnState | null
 }
 
 /** Fields the presentation helper needs from a session (or session-like) row. */
@@ -106,6 +110,7 @@ export type SessionPresentationInput = {
   failureReason?: string
   /** Process-lifetime axis from the streamer. Additive; older servers omit it. */
   lifecycle?: SessionLifecycle
+  externalTurn?: Session['externalTurn']
   /** Agent phase within a running turn. Optional here: session-like rows omit it. */
   subStatus?: AgentPhase | null
   /**
@@ -201,7 +206,17 @@ export function deriveSessionPresentation(
     tier: tierFor(presentation),
     subStatus:
       presentation.live && isAgentPhase(session.subStatus) ? session.subStatus : null,
+    externalTurnState: presentation.externalLive
+      ? externalTurnStateFor(session.externalTurn?.state)
+      : null,
   }
+}
+
+// Matched by equality, so a state a newer server sends reads as not known.
+function externalTurnStateFor(state: string | undefined): ExternalTurnState | null {
+  if (state === 'busy' || state === 'shell') return 'working'
+  if (state === 'waiting' || state === 'idle') return state
+  return null
 }
 
 function tierFor(
@@ -232,7 +247,7 @@ export function tierColorToken(tier: SessionTier): SessionColorToken {
 
 function classifySession(
   session: SessionPresentationInput,
-): Omit<SessionPresentation, 'subStatus' | 'tier'> {
+): Omit<SessionPresentation, 'subStatus' | 'tier' | 'externalTurnState'> {
   const external = isExternalSession(session)
   const externalAlive = external && isExternalLive(session)
   const status = session.status
@@ -455,6 +470,7 @@ export function deriveConversationPresentation(
         isExternalOnly: true,
       },
       subStatus: null,
+      externalTurnState: null,
     }
   }
   return null

@@ -1,12 +1,14 @@
 import React from 'react'
 import AsyncStorage from '@react-native-async-storage/async-storage'
-import { act, render, waitFor } from '@testing-library/react-native'
+import { act, render, screen, waitFor } from '@testing-library/react-native'
+import { QueryClientProvider, useQuery } from '@tanstack/react-query'
 import * as Notifications from 'expo-notifications'
 import { AuthGate } from '@/app/_layout'
 import { wsManager } from '@/services/ws-client'
 import { queryClient } from '@/services/query-client'
 import { useServerFetchStatusStore } from '@/stores/serverFetchStatus'
-import type { Session } from '@/types/api'
+import { SessionRow } from '@/components/sessions/hub/SessionRow'
+import type { MultiSession, Session } from '@/types/api'
 
 const mockReplace = jest.fn()
 const mockPush = jest.fn()
@@ -15,6 +17,7 @@ jest.mock('expo-router', () => ({
   useRouter: () => ({ push: mockPush, replace: mockReplace }),
   useSegments: () => ['onboarding'],
   useGlobalSearchParams: () => ({}),
+  usePathname: () => '/',
   useRootNavigationState: () => ({ key: 'root' }),
   ThemeProvider: ({ children }: { children: React.ReactNode }) => children,
   DefaultTheme: { colors: {} },
@@ -53,9 +56,23 @@ jest.mock('@/stores/settings', () => {
   )
   return { useSettingsStore }
 })
+// The row's menu and swipe actions need stores this file does not mock.
+jest.mock('@/hooks/useSessionRowActions', () => ({
+  useSessionRowActions: () => ({ handleLongPress: jest.fn(), swipe: {}, overlays: null }),
+}))
 jest.mock('@/stores/sessionNames', () => ({
-  useSessionNamesStore: (selector: (state: { hydrate: () => Promise<void> }) => unknown) =>
-    selector({ hydrate: jest.fn().mockResolvedValue(undefined) }),
+  useSessionNamesStore: (
+    selector: (state: {
+      hydrate: () => Promise<void>
+      getName: () => undefined
+      getOrigin: () => undefined
+    }) => unknown,
+  ) =>
+    selector({
+      hydrate: jest.fn().mockResolvedValue(undefined),
+      getName: () => undefined,
+      getOrigin: () => undefined,
+    }),
 }))
 jest.mock('@/stores/quickAccess', () => ({
   useQuickAccessStore: (selector: (state: { hydrate: () => Promise<void> }) => unknown) =>
@@ -271,5 +288,91 @@ describe('AuthGate subagents_changed', () => {
     })
     expect(queryClient.getQueryData(['subagent-count', 'server-1', 'p1'])).toBe(3)
     expect(queryClient.getQueryData(['subagent-count', 'server-1', 'p2'])).toBe(5)
+  })
+})
+
+// The External dot follows the push alone: the list is not fetched again.
+describe('AuthGate external_turn_changed', () => {
+  type OnAllHandler = Parameters<typeof wsManager.onAll>[1]
+  const key = ['sessions-eager', 'push-test']
+  const external: MultiSession = {
+    id: 'conv-1',
+    serverId: 'server-1',
+    status: 'idle',
+    ownership: 'external',
+    processLiveness: 'alive',
+    ptyAttached: false,
+    subStatus: null,
+    projectPath: '/home/user/app',
+    projectName: 'app',
+    lastOutput: '',
+    elapsedMs: 0,
+    promptCount: 0,
+    startedAt: '2026-12-01T00:00:00Z',
+  }
+  const readRows = jest.fn()
+
+  function Rows() {
+    const { data } = useQuery<MultiSession[]>(
+      { queryKey: key, queryFn: readRows, staleTime: Infinity },
+      queryClient,
+    )
+    return (
+      <QueryClientProvider client={queryClient}>
+        {data?.map((s) => <SessionRow key={s.id} session={s} />)}
+      </QueryClientProvider>
+    )
+  }
+
+  beforeEach(() => {
+    jest.clearAllMocks()
+    ;(AsyncStorage.getItem as jest.Mock).mockResolvedValue(null)
+    queryClient.setQueryData(key, [external])
+  })
+
+  afterEach(() => {
+    queryClient.removeQueries({ queryKey: key })
+  })
+
+  it('changes the rendered row with no request', async () => {
+    const fetchSpy = jest.spyOn(global, 'fetch')
+    await render(
+      <AuthGate>
+        <Rows />
+      </AuthGate>,
+    )
+    expect(screen.queryByLabelText('External, waiting')).toBeNull()
+    const call = (wsManager.onAll as jest.Mock).mock.calls.find(([type]) => type === 'external_turn_changed')
+    if (!call) throw new Error('AuthGate did not subscribe to external_turn_changed')
+
+    await act(async () => {
+      ;(call[1] as OnAllHandler)({
+        type: 'external_turn_changed',
+        serverId: 'server-1',
+        conversationId: 'conv-1',
+        externalTurn: {
+          state: 'waiting',
+          updatedAt: '2026-12-01T00:00:01Z',
+          source: 'claude-registry',
+          confidence: 'inferred',
+        },
+      })
+    })
+
+    await waitFor(() => expect(screen.getByLabelText('External, waiting')).toBeTruthy())
+    expect(readRows).not.toHaveBeenCalled()
+    expect(fetchSpy).not.toHaveBeenCalled()
+    fetchSpy.mockRestore()
+  })
+
+  it('unsubscribes on unmount', async () => {
+    const unsubscribe = jest.fn()
+    ;(wsManager.onAll as jest.Mock).mockImplementation((type: string) =>
+      type === 'external_turn_changed' ? unsubscribe : jest.fn(),
+    )
+    const view = await render(<AuthGate><></></AuthGate>)
+    await view.unmount()
+    expect(unsubscribe).toHaveBeenCalled()
+    ;(wsManager.onAll as jest.Mock).mockImplementation(() => jest.fn())
   })
 })

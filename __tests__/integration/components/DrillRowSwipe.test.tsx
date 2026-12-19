@@ -83,3 +83,10 @@ describe('swipe on drill rows', () => {
     expect(screen.queryByTestId('conversation-swipe-favorite')).toBeNull()
   })
 })
+
+describe('External turn on drill rows', () => {
+  it('passes the item state to the dot', async () => {
+    await renderRow({ ...base, tier: 'external', externalTurnState: 'waiting' })
+    expect(screen.getByLabelText('External, waiting')).toBeTruthy()
+  })
+})
