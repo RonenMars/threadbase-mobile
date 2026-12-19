@@ -58,7 +58,7 @@ describe.each([
     await renderWithI18n(renderWith({ phase: 'active', onAnswerPermission }))
 
     await fireEvent.press(screen.getByLabelText('Yes'))
-    expect(onAnswerPermission).toHaveBeenCalledWith(0)
+    expect(onAnswerPermission).toHaveBeenCalledWith(0, undefined)
   })
 
   it('keeps the prompt on screen once answered, so the user can see what they chose', async () => {

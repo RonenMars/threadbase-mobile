@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { attemptStateColor, attemptStateLabel } from '@/components/conversation/AttemptCard'
 import { font, radius, spacing, type Theme } from '@/constants/theme'
 import { useThemedStyles } from '@/hooks/useThemedStyles'
-import { useAppDirection, type RtlStyleKit } from '@/lib/rtl'
+import { firstStrongDirection, textDirectionStyle, useAppDirection, type RtlStyleKit } from '@/lib/rtl'
 import { stepLabel } from '@/lib/stepLabel'
 import type { LiveRunState } from '@/types/api'
 
@@ -15,7 +15,7 @@ interface Props {
 /** The run's own steps in order, each with how its latest attempt stands. */
 export function RunStepStrip({ run }: Props) {
   const { t } = useTranslation('conversation')
-  const { styles, theme } = useThemedStyles(makeStyles)
+  const { styles, theme, rtl } = useThemedStyles(makeStyles)
   const { language } = useAppDirection()
   return (
     <ScrollView style={styles.strip} contentContainerStyle={styles.steps} testID="run-step-strip">
@@ -23,16 +23,25 @@ export function RunStepStrip({ run }: Props) {
         const latest = run.attempts.filter((a) => a.step === step.id).at(-1)
         const label = stepLabel(step, language)
         const state = latest ? attemptStateLabel(latest, t) : t('multiAgent.attemptState.notStarted')
+        const spoken = state ? `${label}, ${state}` : label
         return (
           <View
             key={step.id}
             style={[styles.step, latest?.status === 'running' && styles.running]}
             accessible
-            accessibilityLabel={state ? `${label}, ${state}` : label}
+            accessibilityLabel={spoken}
             testID={`run-step-${step.id}`}
           >
             <View style={[styles.dot, { backgroundColor: attemptStateColor(latest, theme) }]} />
-            <Text style={[styles.label, latest && styles.reached]}>{label}</Text>
+            <Text
+              style={[
+                styles.label,
+                latest && styles.reached,
+                textDirectionStyle(firstStrongDirection(label) ?? rtl.direction),
+              ]}
+            >
+              {label}
+            </Text>
           </View>
         )
       })}
@@ -70,7 +79,7 @@ function makeStyles(theme: Theme, rtl: RtlStyleKit) {
     },
     running: { borderColor: theme.status.running },
     dot: { width: 8, height: 8, borderRadius: 4 },
-    label: { color: theme.text.secondary, fontSize: font.xs, ...rtl.copy },
+    label: { color: theme.text.secondary, fontSize: font.xs },
     reached: { color: theme.text.primary },
   })
 }

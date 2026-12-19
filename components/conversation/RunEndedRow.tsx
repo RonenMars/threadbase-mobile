@@ -39,6 +39,7 @@ export function RunEndedRow({ ending, failedStep, reason, overruled = [], contin
   const { t } = useTranslation('conversation')
   const { styles, rtl } = useThemedStyles(makeStyles)
   const failed = ending === 'failed'
+  const overruledNames = overruled.join(t('multiAgent.ended.nameSeparator'))
   return (
     <View style={[styles.row, failed && styles.rowFailed]} testID="run-ended">
       <Text style={[styles.title, failed && styles.titleFailed]}>{endingTitle(ending, failedStep, t)}</Text>
@@ -46,7 +47,7 @@ export function RunEndedRow({ ending, failedStep, reason, overruled = [], contin
         <Text style={[styles.detail, textDirectionStyle(firstStrongDirection(reason) ?? rtl.direction)]}>{reason}</Text>
       ) : null}
       {overruled.length > 0 ? (
-        <Text style={[styles.detail, rtl.copy]}>{t('multiAgent.ended.overruled', { steps: overruled.join(', ') })}</Text>
+        <Text style={[styles.detail, rtl.copy]}>{t('multiAgent.ended.overruled', { steps: overruledNames })}</Text>
       ) : null}
       {continueFrom ? (
         <View style={styles.actions}>

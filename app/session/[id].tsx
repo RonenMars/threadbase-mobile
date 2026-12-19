@@ -845,18 +845,25 @@ export default function SessionDetailScreen() {
       onError: () => Alert.alert(t('terminal:dialog.stopTitle'), t('terminal:dialog.stopFailed')),
     })
   }
+  const stopRunFailure = (err: Error) => {
+    switch (err instanceof NetworkError ? err.code : undefined) {
+      case 'RUN_STOP_UNSUPPORTED':
+        return t('conversation:multiAgent.stopUnsupported')
+      case 'TEMPORAL_UNAVAILABLE':
+        return t('conversation:multiAgent.stopUnavailable')
+      default:
+        return t('conversation:multiAgent.stopFailed')
+    }
+  }
   // A multi-agent run has no PTY to send Esc to, and /stop would end the session with it.
   const stopRun = () => {
     cancelRun.mutate(undefined, {
       onError: (err) => {
-        const reason =
-          err instanceof NetworkError && err.code === 'RUN_STOP_UNSUPPORTED'
-            ? t('conversation:multiAgent.stopUnsupported')
-            : t('conversation:multiAgent.stopFailed')
-        Alert.alert(t('conversation:multiAgent.stopRun'), reason)
+        Alert.alert(t('conversation:multiAgent.stopRun'), stopRunFailure(err))
       },
     })
   }
+  const stopLabel = isMultiAgent ? t('conversation:multiAgent.stopRun') : t('terminal:action.stop')
   const openRawKeyboard = () => {
     if (!rawKeysSupported) {
       Alert.alert(t('terminal:rawKeyboard.unavailableTitle'), t('terminal:rawKeyboard.unavailableBody'))
@@ -1227,7 +1234,7 @@ export default function SessionDetailScreen() {
           onPress={isMultiAgent ? stopRun : stopResponse}
           disabled={stopPending}
           hitSlop={8}
-          accessibilityLabel={isMultiAgent ? t('conversation:multiAgent.stopRun') : t('terminal:action.stop')}
+          accessibilityLabel={stopLabel}
           style={({ pressed }) => ({ opacity: pressed || stopPending ? 0.5 : 1 })}
         >
           {stopPending ? (

@@ -8,7 +8,7 @@ import type { QuestionAnswers } from '@/types/api'
 import type { FormVerdict } from '@/components/terminal/QuestionFormCarousel'
 import type { FormResponse } from '@/utils/questionForm'
 import { isCodexTrustQuitOption } from '@/utils/parseQuestionBlock'
-import { permissionAnswerKeys } from '@/utils/permissionAnswerKeys'
+import { NoteUnsupportedError, permissionAnswerKeys } from '@/utils/permissionAnswerKeys'
 
 type SessionActions = ReturnType<typeof useSessionActions>
 
@@ -229,6 +229,8 @@ export function useQuestionAnswer({ serverId, sessionId, respondToQuestion, answ
         ? t('answer.invalidText')
         : freeTextRefusal === 'text_field_timeout'
           ? t('answer.textFieldTimeout')
+          : answerFailure instanceof NoteUnsupportedError
+            ? t('answer.noteUnsupported')
           : answerFailure instanceof Error
         ? answerFailure.message
         : t('answer.failed')

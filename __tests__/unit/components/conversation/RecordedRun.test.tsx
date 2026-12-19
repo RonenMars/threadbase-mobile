@@ -115,7 +115,7 @@ describe('the recorded build-feature run', () => {
     const view = await renderView()
 
     await play(EVENTS, 0, GATE_OPEN + 1)
-    expect(cardIds(view)).toEqual(['spec-1', 'check-spec-1'])
+    expect(cardIds(view)).toEqual(['spec-1', 'check-spec-1', 'approve-spec-1'])
     expect(view.getByText(/^Is this spec right\?/)).toBeTruthy()
     expect(view.getByTestId('run-step-approve-spec').props.accessibilityLabel).toBe('approve-spec, Running')
     await act(async () => {
@@ -140,6 +140,7 @@ describe('the recorded build-feature run', () => {
     expect(cardIds(view)).toEqual([
       'spec-1',
       'check-spec-1',
+      'approve-spec-1',
       'design-1',
       'dev-1',
       'review-1',
@@ -169,7 +170,7 @@ describe('the recorded build-feature run', () => {
     expect(frameFor(stopped[stopped.length - 1])).toMatchObject({ type: 'agent_output', stage: 'done', ending: 'stopped' })
     expect(view.getByText('Run stopped')).toBeTruthy()
     expect(view.queryByText(/^Is this spec right\?/)).toBeNull()
-    expect(cardIds(view)).toEqual(['spec-1', 'check-spec-1'])
+    expect(cardIds(view)).toEqual(['spec-1', 'check-spec-1', 'approve-spec-1'])
   })
 
   it('marks the step that was running when the run is stopped', () => {

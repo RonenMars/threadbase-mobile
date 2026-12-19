@@ -53,7 +53,7 @@ describe.each([
 
     await fireEvent.press(getByLabelText('Yes'))
 
-    expect(onAnswerPermission).toHaveBeenCalledWith(0)
+    expect(onAnswerPermission).toHaveBeenCalledWith(0, undefined)
   })
 
   it('reports the second row as position 1', async () => {
@@ -64,7 +64,7 @@ describe.each([
 
     await fireEvent.press(getByLabelText('No'))
 
-    expect(onAnswerPermission).toHaveBeenCalledWith(1)
+    expect(onAnswerPermission).toHaveBeenCalledWith(1, undefined)
   })
 
   // The gate numbering its rows from 2 is where position and on-screen number
@@ -78,7 +78,7 @@ describe.each([
 
     await fireEvent.press(getByLabelText('Yes'))
 
-    expect(onAnswerPermission).toHaveBeenCalledWith(0)
+    expect(onAnswerPermission).toHaveBeenCalledWith(0, undefined)
     expect(onAnswerPermission).not.toHaveBeenCalledWith(2)
   })
 })

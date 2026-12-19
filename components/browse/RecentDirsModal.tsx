@@ -144,7 +144,7 @@ export function ResumeDirButton({ dir, onPress, disabled }: ResumeDirButtonProps
     <TouchableOpacity
       onPress={() => onPress(dir)}
       disabled={disabled}
-      hitSlop={8}
+      style={styles.resumeButton}
       accessibilityRole="button"
       accessibilityLabel={t('nav.resumeIn', { name: dir.name })}
       testID={`resume-dir-${dir.path}`}
@@ -219,6 +219,12 @@ function makeStyles(theme: Theme) {
       flexDirection: 'row',
       alignItems: 'center',
       gap: spacing.md,
+    },
+    resumeButton: {
+      minWidth: MIN_TOUCH_TARGET,
+      minHeight: MIN_TOUCH_TARGET,
+      alignItems: 'center',
+      justifyContent: 'center',
     },
     resume: {
       color: theme.text.accent,

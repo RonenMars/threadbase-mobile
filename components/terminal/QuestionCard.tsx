@@ -130,7 +130,8 @@ export const QuestionCard = memo(function QuestionCard({ block, onSelect, onSubm
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)
     setSelected(index)
     setTerminalChoice(null)
-    setDraft('')
+    // A second tap on the option whose note is open keeps what was typed.
+    if (noteFor !== index) setDraft('')
     if (q.options[index].acceptsNote) {
       setNoteFor(index)
       return

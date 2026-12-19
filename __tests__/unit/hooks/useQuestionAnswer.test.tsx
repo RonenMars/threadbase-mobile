@@ -1,4 +1,5 @@
 import React from 'react'
+import { NoteUnsupportedError } from '@/utils/permissionAnswerKeys'
 import { renderHook, act, render } from '@testing-library/react-native'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { QuestionCard } from '@/components/terminal/QuestionCard'
@@ -279,6 +280,14 @@ describe('useQuestionAnswer – a note beside the option', () => {
     await act(async () => { await result.current.handleAnswerPermission(1, 'shorter') })
 
     expect(answerPermission.mutateAsync).toHaveBeenCalledWith(expect.objectContaining({ optionIndex: 1, text: 'shorter' }))
+  })
+})
+
+describe('useQuestionAnswer – a server that takes no note', () => {
+  it('says so in the app language', async () => {
+    const failed = { ...mutation(), isError: true, error: new NoteUnsupportedError() }
+    const { result } = await setup({ answerPermission: failed })
+    expect(result.current.answerErrorMessage).toMatch(/can't take a note/)
   })
 })
 

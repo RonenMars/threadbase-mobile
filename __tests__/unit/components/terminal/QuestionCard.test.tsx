@@ -700,6 +700,14 @@ describe('QuestionCard – an option that accepts a note', () => {
     expect(onSelect.mock.calls).toEqual([[0, 1, 'shorter']])
   })
 
+  it('keeps the typed note when its option is tapped again', async () => {
+    const view = await render(<QuestionCard block={block} onSelect={jest.fn()} />)
+    await fireEvent.press(view.getByText('Request changes'))
+    await fireEvent.changeText(view.getByTestId('question-note-input'), 'shorter')
+    await fireEvent.press(view.getByText('Request changes'))
+    expect(view.getByTestId('question-note-input').props.value).toBe('shorter')
+  })
+
   it('sends the option alone when the note is left empty', async () => {
     const onSelect = jest.fn()
     const view = await render(<QuestionCard block={block} onSelect={onSelect} />)

@@ -46,7 +46,8 @@ interface Props {
   label: string
   /** The name of the checking step that returned the work. */
   sentBackBy?: string
-  onPress: () => void
+  /** Absent for an attempt with no output to open. */
+  onPress?: () => void
 }
 
 export function AttemptCard({ attempt, label, sentBackBy, onPress }: Props) {
@@ -57,11 +58,14 @@ export function AttemptCard({ attempt, label, sentBackBy, onPress }: Props) {
     <TouchableOpacity
       style={styles.card}
       onPress={onPress}
-      accessibilityRole="button"
+      disabled={!onPress}
+      accessibilityRole={onPress ? 'button' : undefined}
       testID={`attempt-card-${attempt.step}-${attempt.attempt}`}
     >
       <View style={styles.body}>
-        <Text style={styles.title}>{t('multiAgent.attemptTitle', { step: label, attempt: attempt.attempt })}</Text>
+        <Text style={[styles.title, textDirectionStyle(firstStrongDirection(label) ?? rtl.direction)]}>
+          {t('multiAgent.attemptTitle', { step: label, attempt: attempt.attempt })}
+        </Text>
         {state ? <Text style={[styles.state, { color: attemptStateColor(attempt, theme) }]}>{state}</Text> : null}
         {sentBackBy ? <Text style={styles.detail}>{t('multiAgent.sentBackBy', { step: sentBackBy })}</Text> : null}
         {attempt.notes ? (
@@ -73,7 +77,7 @@ export function AttemptCard({ attempt, label, sentBackBy, onPress }: Props) {
           </Text>
         ) : null}
       </View>
-      <CaretRight size={16} color={theme.text.secondary} mirrored={rtl.isRTL} />
+      {onPress ? <CaretRight size={16} color={theme.text.secondary} mirrored={rtl.isRTL} /> : null}
     </TouchableOpacity>
   )
 }
@@ -95,7 +99,7 @@ function makeStyles(theme: Theme, rtl: RtlStyleKit) {
       backgroundColor: theme.bg.card,
     },
     body: { flex: 1, gap: 2 },
-    title: { color: theme.text.primary, fontSize: font.base, fontWeight: '600', ...rtl.copy },
+    title: { color: theme.text.primary, fontSize: font.base, fontWeight: '600' },
     state: { fontSize: font.sm, ...rtl.copy },
     detail: { color: theme.text.secondary, fontSize: font.sm, ...rtl.copy },
     notes: { color: theme.text.primary, fontSize: font.sm },

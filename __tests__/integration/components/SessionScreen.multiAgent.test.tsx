@@ -217,6 +217,7 @@ describe('SessionScreen — multi-agent sessions', () => {
 
     it.each([
       [new NetworkError('x', 'RUN_STOP_UNSUPPORTED', undefined, 409), "This worker can't stop a run. End the session instead."],
+      [new NetworkError('x', 'TEMPORAL_UNAVAILABLE', undefined, 503), "The streamer can't reach the worker right now, so the run goes on. Try again in a moment."],
       [new NetworkError('x'), "Couldn't stop the run. Check your connection and try again."],
     ])('says why a stop was refused', async (error, message) => {
       const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {})

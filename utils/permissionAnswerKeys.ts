@@ -1,6 +1,12 @@
 import type { QuestionBlock } from '@/utils/parseQuestionBlock'
 
 /**
+ * Keystrokes carry no note. Not a NetworkError: nothing was sent, so there is
+ * nothing to retry.
+ */
+export class NoteUnsupportedError extends Error {}
+
+/**
  * Keystrokes that answer permission-gate option `optionIndex`, or null when the
  * block carries nothing for it.
  *

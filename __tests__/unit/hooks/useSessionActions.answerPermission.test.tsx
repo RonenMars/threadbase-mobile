@@ -1,4 +1,5 @@
 import { renderHook, act, waitFor } from '@testing-library/react-native'
+import { NoteUnsupportedError } from '@/utils/permissionAnswerKeys'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import React from 'react'
 import { useSessionActions } from '@/hooks/useSessionActions'
@@ -201,7 +202,7 @@ describe('answerPermission – a note beside the option', () => {
     mockPost.mockRejectedValue(new NotFoundError('/api/sessions/sess1/permission/answer'))
     const { result } = await setup()
     await act(async () => {
-      await expect(result.current.answerPermission.mutateAsync(answer({ optionIndex: 1, text: 'shorter' }))).rejects.toThrow()
+      await expect(result.current.answerPermission.mutateAsync(answer({ optionIndex: 1, text: 'shorter' }))).rejects.toThrow(NoteUnsupportedError)
     })
     expect(mockPost).toHaveBeenCalledTimes(1)
   })

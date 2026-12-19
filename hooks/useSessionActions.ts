@@ -4,6 +4,7 @@ import { START_SESSION_TIMEOUT_MS } from '@/hooks/useBrowse'
 import type { QuestionAnswers, Session } from '@/types/api'
 import type { ResumeConversationResponse } from '@/types/projectChat'
 import { normalizeResumeResponse } from '@/utils/normalizeResumeResponse'
+import { NoteUnsupportedError } from '@/utils/permissionAnswerKeys'
 
 /** Normalised result of a successful resume, ready for cache-seed + navigation. */
 export interface ResumeResult {
@@ -97,8 +98,8 @@ export function useSessionActions(serverId: string, sessionId: string) {
       err instanceof NetworkError && !isPermissionAnswerRejectedError(err) && count < 2,
     mutationFn: async (vars: { contentKey?: string; gateId?: string; optionIndex: number; keys: string | null; text?: string }) => {
       const sendKeysFallback = () => {
-        // Keystrokes carry no note, and sending without it would lose it unseen.
-        if (vars.text !== undefined) throw new Error('This server cannot take a note with the answer')
+        // Sending without the note would lose it unseen.
+        if (vars.text !== undefined) throw new NoteUnsupportedError()
         if (vars.keys === null) {
           // A plain Error, not NetworkError: this never touched the network, so the
           // retry predicate's `instanceof NetworkError` check must be false, not just

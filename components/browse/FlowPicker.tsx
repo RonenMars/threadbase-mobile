@@ -180,7 +180,7 @@ export function UnfinishedSessions({ serverId, folder, onClose, onOpen }: Unfini
         </View>
       )
     }
-    if (!data) {
+    if (!Array.isArray(data)) {
       return (
         <View style={styles.loading}>
           <InlineError

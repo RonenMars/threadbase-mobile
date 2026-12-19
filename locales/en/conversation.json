@@ -188,6 +188,7 @@
     "stopRun": "Stop run",
     "stopFailed": "Couldn't stop the run. Check your connection and try again.",
     "stopUnsupported": "This worker can't stop a run. End the session instead.",
+    "stopUnavailable": "The streamer can't reach the worker right now, so the run goes on. Try again in a moment.",
     "ended": {
       "finished": "Run finished",
       "stopped": "Run stopped",
@@ -195,6 +196,7 @@
       "failedAt": "Run failed at {{step}}",
       "other": "Run ended",
       "overruled": "Overruled: {{steps}}",
+      "nameSeparator": ", ",
       "runAgain": "Run again from the start",
       "continueFrom": "Continue from {{step}}"
     }

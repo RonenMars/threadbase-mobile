@@ -12,7 +12,7 @@ import { useConversation } from '@/hooks/useConversations'
 import { useSessionDetail } from '@/hooks/useSession'
 import { useSessionActions } from '@/hooks/useSessionActions'
 import { useQuestionAnswer } from '@/hooks/useQuestionAnswer'
-import { runStateKey, useRunState, type RunRead } from '@/hooks/useRunState'
+import { runStateKey, useAttemptOutput, useRunState, type RunRead } from '@/hooks/useRunState'
 import { useKeyboardInset } from '@/hooks/useKeyboardInset'
 import { CHAT_ANCHOR, VIRTUALIZED_LIST_PROPS, useVirtualizedMessageList } from '@/hooks/useVirtualizedMessageList'
 import { AttemptCard } from '@/components/conversation/AttemptCard'
@@ -36,7 +36,7 @@ interface Props {
 }
 
 type MessageRow = { kind: 'message'; id: string; message: Message; turnId?: string }
-type AttemptRow = { kind: 'attempt'; id: string; attempt: RunAttempt; label: string; sentBackBy?: string }
+type AttemptRow = { kind: 'attempt'; id: string; attempt: RunAttempt; label: string; sentBackBy?: string; hasOutput: boolean }
 type EndedRow = {
   kind: 'ended'
   id: string
@@ -117,18 +117,28 @@ function stepName(run: LiveRunState, id: string, language: string): string {
   return stepLabel(run.steps.find((step) => step.id === id) ?? { id }, language)
 }
 
-/** The run's attempts as rows. A decision has none: its card and its answer are in the chat already. */
-function attemptRows(run: LiveRunState, language: string): AttemptRow[] {
+function stepKind(run: LiveRunState, id: string) {
+  return run.steps.find((step) => step.id === id)?.kind
+}
+
+/** The attempt whose rejection the open question is about. */
+function rejectedAttempt(run: LiveRunState | undefined): RunAttempt | undefined {
+  const card = run?.card
+  return card && run.attempts.find((a) => a.step === card.step && a.attempt === card.attempt && a.approved === false)
+}
+
+/** The run's attempts as rows. The notes of a rejection that waits for a person are not in the run: they are that check's output. */
+function attemptRows(run: LiveRunState, rejectionNotes: string | undefined, language: string): AttemptRow[] {
   const labelOf = (id: string) => stepName(run, id, language)
-  return run.attempts
-    .filter((attempt) => run.steps.find((step) => step.id === attempt.step)?.kind !== 'decision')
-    .map((attempt) => ({
-      kind: 'attempt',
-      id: `attempt-${run.turnId}-${attempt.step}-${attempt.attempt}`,
-      attempt,
-      label: labelOf(attempt.step),
-      sentBackBy: attempt.sentBackBy ? labelOf(attempt.sentBackBy) : undefined,
-    }))
+  const rejected = rejectedAttempt(run)
+  return run.attempts.map((attempt) => ({
+    kind: 'attempt',
+    id: `attempt-${run.turnId}-${attempt.step}-${attempt.attempt}`,
+    attempt: attempt === rejected ? { ...attempt, notes: rejectionNotes } : attempt,
+    label: labelOf(attempt.step),
+    sentBackBy: attempt.sentBackBy ? labelOf(attempt.sentBackBy) : undefined,
+    hasOutput: stepKind(run, attempt.step) !== 'decision',
+  }))
 }
 
 /** How the run ended, or nothing while it has not. */
@@ -179,6 +189,12 @@ export function MultiAgentConversationView({ serverId, sessionId }: Props) {
   const { language } = useAppDirection()
   const { data: run } = useRunState(serverId, sessionId)
   const liveRun = run && !run.stale ? run : undefined
+  const rejected = rejectedAttempt(liveRun)
+  const { data: rejectionNotes } = useAttemptOutput(
+    liveRun && rejected
+      ? { serverId, sessionId, turnId: liveRun.turnId, step: rejected.step, attempt: rejected.attempt }
+      : undefined,
+  )
   const [live, setLive] = useState<MessageRow[]>([])
   const [open, setOpen] = useState<OpenTurn | null>(null)
   const sessionKey = `${serverId}:${sessionId}`
@@ -349,7 +365,7 @@ export function MultiAgentConversationView({ serverId, sessionId }: Props) {
   // went unanswered; the turnId (from the uuid) only looks up a live reason.
   const rows = useMemo<Row[]>(() => {
     const out: Row[] = []
-    let attempts = liveRun ? attemptRows(liveRun, language) : []
+    let attempts = liveRun ? attemptRows(liveRun, rejectionNotes ?? undefined, language) : []
     const placeAttempts = () => {
       out.push(...attempts)
       attempts = []
@@ -392,7 +408,7 @@ export function MultiAgentConversationView({ serverId, sessionId }: Props) {
     placeAttempts()
     if (ended && lastOfRun === -1) out.push(ended)
     return out
-  }, [messageRows, failureReasons, atRest, fresh, run, liveRun, language])
+  }, [messageRows, failureReasons, atRest, fresh, run, liveRun, rejectionNotes, language])
 
   const [draft, setDraft] = useState('')
   const [sending, setSending] = useState(false)
@@ -481,18 +497,21 @@ export function MultiAgentConversationView({ serverId, sessionId }: Props) {
               attempt={item.attempt}
               label={item.label}
               sentBackBy={item.sentBackBy}
-              onPress={() =>
-                router.push({
-                  pathname: '/session/attempt',
-                  params: {
-                    server: serverId,
-                    session: sessionId,
-                    turn: runTurnId,
-                    step: item.attempt.step,
-                    attempt: String(item.attempt.attempt),
-                    label: item.label,
-                  },
-                })
+              onPress={
+                item.hasOutput
+                  ? () =>
+                      router.push({
+                        pathname: '/session/attempt',
+                        params: {
+                          server: serverId,
+                          session: sessionId,
+                          turn: runTurnId,
+                          step: item.attempt.step,
+                          attempt: String(item.attempt.attempt),
+                          label: item.label,
+                        },
+                      })
+                  : undefined
               }
             />
           )
@@ -527,6 +546,8 @@ export function MultiAgentConversationView({ serverId, sessionId }: Props) {
   const placeholder = busy ? t('multiAgent.waitForTurn') : t('multiAgent.placeholder')
   const sendDisabled = sending || busy || !draft.trim()
 
+  // A restarted streamer forgets the session's flow; the saved conversation still names it.
+  const hadSteps = Boolean(session?.flow ?? data?.flow)
   const errorText = sendError ? sendErrorText(sendError, t) : (answerErrorMessage ?? null)
 
   return (
@@ -535,7 +556,7 @@ export function MultiAgentConversationView({ serverId, sessionId }: Props) {
       {liveRun?.outOfDate && !liveRun.ending ? (
         <Text style={styles.runNote} testID="run-out-of-date">{t('multiAgent.outOfDate')}</Text>
       ) : null}
-      {run?.stale && session?.flow && !turnOpen ? (
+      {run?.stale && hadSteps && !turnOpen ? (
         <Text style={styles.runNote} testID="run-steps-gone">{t('multiAgent.stepsGone')}</Text>
       ) : null}
       <FlashList

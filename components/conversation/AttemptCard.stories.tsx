@@ -25,6 +25,11 @@ export const ChangesRequested: Story = {
   args: { label: 'Code review', attempt: { step: 'review', attempt: 1, status: 'done', approved: false } },
 }
 
+/** A decision has no output to open. */
+export const Decision: Story = {
+  args: { label: 'Approve the spec', attempt: { step: 'approve', attempt: 1, status: 'done' }, onPress: undefined },
+}
+
 export const Failed: Story = {
   args: { attempt: { step: 'dev', attempt: 3, status: 'failed' } },
 }

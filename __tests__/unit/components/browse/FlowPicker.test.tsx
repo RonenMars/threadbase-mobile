@@ -186,6 +186,12 @@ describe('UnfinishedSessions', () => {
     await waitFor(() => view.getByTestId('unfinished-empty'))
   })
 
+  it('takes an answer that is no list as a failure', async () => {
+    mockGet.mockResolvedValue({ error: 'unknown parameter' })
+    const view = await renderList()
+    await waitFor(() => view.getByTestId('unfinished-error'))
+  })
+
   it('offers a retry when the list fails', async () => {
     mockGet.mockRejectedValueOnce(new Error('boom')).mockResolvedValueOnce([session])
     const view = await renderList()
