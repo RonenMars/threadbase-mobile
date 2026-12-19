@@ -1,13 +1,10 @@
 import { useQueries } from '@tanstack/react-query'
 import { createApiForServer } from '@/services/api-client'
 import { isAllSubagentsPageSupported } from '@/lib/subagents'
+import { activeSubagentPollMs, SUBAGENT_SLOW_POLL_MS } from '@/hooks/useSubagents'
 import type { Conversation, ConversationPage } from '@/types/api'
 
 const LIMIT = 100
-const POLL_MS = 5000
-// Slow poll while nothing runs, so a new wave of sub-agents shows without a refocus.
-// react-query skips interval refetches while the app is backgrounded (focusManager via AppState).
-const IDLE_POLL_MS = 30_000
 
 export interface BoardSubagent {
   serverId: string
@@ -25,8 +22,12 @@ export function useAllSubagents(serverIds: readonly string[], opts?: { enabled?:
     queries: serverIds.map((serverId) => ({
       queryKey: ['subagents-board', serverId] as const,
       enabled: opts?.enabled ?? true,
+      // Slow poll while nothing runs, so a new wave of sub-agents shows without a refocus.
+      // react-query skips interval refetches while the app is backgrounded (focusManager via AppState).
       refetchInterval: (q: { state: { data?: { rows: Conversation[] } } }) =>
-        q.state.data?.rows.some((c) => c.subagentActive === true) ? POLL_MS : IDLE_POLL_MS,
+        q.state.data?.rows.some((c) => c.subagentActive === true)
+          ? activeSubagentPollMs(serverId)
+          : SUBAGENT_SLOW_POLL_MS,
       queryFn: async ({ signal }: { signal?: AbortSignal }) => {
         const api = createApiForServer(serverId)
         const raw = await api.get<ConversationPage | Conversation[]>(

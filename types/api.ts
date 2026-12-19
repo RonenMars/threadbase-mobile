@@ -624,6 +624,12 @@ export interface ServerInfo {
    */
   questionOther?: boolean
   /**
+   * Additive: the server also sends `subagents_changed` when a sub-agent stops
+   * running, not only when their number changes. Absent on older servers, where
+   * only the 5 s poll notices a finish — see `activeSubagentPollMs`.
+   */
+  subagentsActive?: boolean
+  /**
    * Additive: the server publishes the provider-neutral prompt contract
    * (`prompt_snapshot` / `prompt_event` frames, POST /prompt/answer). Absent on
    * older servers. Informational: the client negotiates by frame presence, not
