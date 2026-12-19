@@ -106,6 +106,7 @@
     "typeSomething": "Type something.",
     "chatAboutThis": "Chat about this",
     "otherPlaceholder": "Type your answer",
+    "notePlaceholder": "Add a note (optional)",
     "send": "Send",
     "formNext": "Next",
     "formReview": "Review your answers",
@@ -155,5 +156,22 @@
     "message": "Retrying a failed request.",
     "wsEscalatedTitle": "Still disconnected",
     "wsEscalatedMessage": "The live connection has not come back yet. Retrying in the background."
+  },
+  "flow": {
+    "title": "Choose a flow",
+    "start": "Start",
+    "onlyDefault": "The flow list is not available right now, so only the default flow can start.",
+    "steps_one": "{{count}} step",
+    "steps_other": "{{count}} steps",
+    "unfinishedTitle": "Not finished in {{name}}",
+    "unfinishedNone": "No unfinished sessions in this folder.",
+    "unfinishedFailedTitle": "Couldn't load the sessions",
+    "unfinishedFailed": "The list of unfinished sessions could not be read.",
+    "state": {
+      "stopped": "Stopped",
+      "failed": "Failed",
+      "running": "Running",
+      "waiting": "Waiting for you"
+    }
   }
 }

@@ -1,6 +1,7 @@
 import type { ProviderName } from '@/constants/providers'
 import type { InheritedHistorySeam } from '@/utils/inheritedHistory'
 import type { DeviceCapability } from '@/types/devices'
+import type { FlowDefinition, FlowLabel, FlowRef, RunEnding, StepKind, StepRef } from '@threadbase-sh/agent-types'
 
 export type SessionStatus = 'running' | 'waiting_input' | 'idle'
 
@@ -26,7 +27,58 @@ export type SessionLifecycle =
  */
 export type AgentPhase = 'thinking' | 'streaming' | 'hooks' | 'acting' | 'working'
 
-export interface Session {
+/**
+ * Where in a run a multi-agent frame or session is. Additive on every carrier:
+ * absent on a streamer, or a run, that predates flows.
+ */
+export interface RunPosition {
+  flow?: FlowRef
+  step?: StepRef
+  /** Set once the run is over. */
+  ending?: RunEnding
+}
+
+/** One attempt of one step, as the orchestrator has it. */
+export interface RunAttempt {
+  step: string
+  attempt: number
+  status: 'running' | 'done' | 'stopped' | 'failed'
+  /** The checking step whose rejection asked for this attempt. */
+  sentBackBy?: string
+  /** What that check wrote. */
+  notes?: string
+  approved?: boolean
+}
+
+/** A run read from the orchestrator through GET /api/sessions/:id/run. */
+export interface LiveRunState {
+  turnId: string
+  stale: false
+  flow: FlowRef
+  steps: { id: string; label?: FlowLabel; kind: StepKind; role?: string }[]
+  attempts: RunAttempt[]
+  /** Checks whose refusal a person set aside. */
+  overruled: string[]
+  /** The open decision. A where-to-start card belongs to no attempt and says 0. */
+  card?: { step: string; attempt: number; gateId: string; question: string; options: string[] }
+  ending?: RunEnding
+}
+
+/** `stale` means the orchestrator could not be read, or no longer has the run. */
+export type RunState = LiveRunState | { turnId: string; stale: true; ending?: RunEnding }
+
+export interface AttemptOutput {
+  turnId: string
+  step: string
+  attempt: number
+  output: string | null
+}
+
+export interface FlowsResponse {
+  flows: FlowDefinition[]
+}
+
+export interface Session extends RunPosition {
   id: string
   provider?: ProviderName
   status: SessionStatus
@@ -350,6 +402,8 @@ export interface ConversationDetail extends Conversation {
    * and its own turns begin. Absent unless the server reports the seam.
    */
   inheritedHistory?: InheritedHistorySeam
+  /** The flow of its latest multi-agent run. Absent when it never had one. */
+  flow?: { name: string }
 }
 
 export interface Message {
@@ -457,10 +511,12 @@ export interface PermissionOption {
    * the client used to drop it.
    */
   answerKeys?: string
+  /** Additive: the answer may carry a written note (`text`) beside this option. */
+  acceptsNote?: boolean
 }
 
 // Permission gate detected live by the streamer (OSC 777). Additive WS event.
-export interface PermissionWsMessage {
+export interface PermissionWsMessage extends RunPosition {
   type: 'permission'
   sessionId: string
   prompt?: string
@@ -617,6 +673,12 @@ export interface ServerInfo {
    * shows no pinning.
    */
   pinnedDirs?: boolean
+  /**
+   * Additive: whether the streamer could read its flow catalogue. Present, true
+   * or false, only while multi-agent mode is on. False is also what it says
+   * before its first successful read, so it never means "this server has no flows".
+   */
+  flows?: boolean
   /**
    * Additive: POST /answer takes free text (`{ other }`) and "Chat about this"
    * on a single-select, single-question card. Absent on older servers, where

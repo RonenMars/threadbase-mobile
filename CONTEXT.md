@@ -41,6 +41,14 @@ Prefer it over inferring end-or-hold from `ptyAttached` + `status`.
 
 **Managed session** — a session the streamer spawned.
 
+**Flow** — a named list of steps a multi-agent session follows, such as `build-feature` (`FlowDefinition`, read from `GET /api/flows` as `FlowsResponse` in `types/api.ts`). The streamer's data, never hardcoded in the app.
+
+**Run** — one pass through a flow, started by one message and identified by its `turnId` (`RunState` in `types/api.ts`). A session has many runs, one at a time. It ends `finished`, `stopped` or `failed`.
+
+**Step** — one stage of a flow: an agent's work, a check that can send the work back to an earlier step, or a decision the user makes (`FlowStep`).
+
+**Attempt** — one go at a step within a run, numbered from 1 per step (`RunAttempt` in `types/api.ts`). A step sent back gets a new attempt; the old one is kept.
+
 **Hub** — the home screen (`app/index.tsx`). Three layouts over the same data, and the difference is structural, not cosmetic: **classic** is a flat merged list, **tree** is a directory hierarchy, **hub** groups by project. Pagination that works on the flat list does not work on the grouped ones — they need the whole group to draw it. This is the subject of [ADR 0001](./docs/adr/0001-hub-data-layer-lazy-pagination.md).
 
 ## What this glossary does not cover

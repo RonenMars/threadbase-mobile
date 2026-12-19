@@ -168,6 +168,37 @@
       "review": "Reviewing…",
       "rework": "Reworking…",
       "reworkAttempt": "Reworking, attempt {{attempt}}…"
+    },
+    "attemptTitle": "{{step}} · attempt {{attempt}}",
+    "sentBackBy": "Sent back by {{step}}",
+    "runningStep": "Running {{step}}…",
+    "attemptUnreadableTitle": "Couldn't load the output",
+    "attemptUnreadable": "This attempt may still be running, or the server no longer has its output.",
+    "stepsGone": "The step list is no longer available for this run.",
+    "attemptState": {
+      "notStarted": "Not started",
+      "running": "Running",
+      "done": "Done",
+      "changesRequested": "Asked for changes",
+      "stopped": "Stopped",
+      "failed": "Failed"
+    },
+    "waitingForWorker": "Waiting for the worker…",
+    "outOfDate": "Can't reach the worker. These steps may be out of date.",
+    "stopRun": "Stop run",
+    "stopFailed": "Couldn't stop the run. Check your connection and try again.",
+    "stopUnsupported": "This worker can't stop a run. End the session instead.",
+    "stopUnavailable": "The streamer can't reach the worker right now, so the run goes on. Try again in a moment.",
+    "ended": {
+      "finished": "Run finished",
+      "stopped": "Run stopped",
+      "failed": "Run failed",
+      "failedAt": "Run failed at {{step}}",
+      "other": "Run ended",
+      "overruled": "Overruled: {{steps}}",
+      "nameSeparator": ", ",
+      "runAgain": "Run again from the start",
+      "continueFrom": "Continue from {{step}}"
     }
   }
 }

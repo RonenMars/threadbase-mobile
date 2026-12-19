@@ -108,6 +108,36 @@ describe('/session/new start lifecycle', () => {
     alertSpy.mockRestore()
   })
 
+  it('starts the picked flow, and a retry after a lost connection sends the same key', async () => {
+    const alertSpy = jest.spyOn(Alert, 'alert').mockImplementation(() => {})
+    mockParams.current = {
+      server: 'srv_alpha',
+      path: '/work/site',
+      projectName: 'site',
+      flow: 'fix-website',
+      conversationId: 'conv-1',
+      idempotencyKey: 'key-1',
+    }
+    await renderScreen()
+
+    const body = {
+      path: '/work/site',
+      projectName: 'site',
+      flow: 'fix-website',
+      conversationId: 'conv-1',
+      idempotencyKey: 'key-1',
+    }
+    expect(mockStartMutate.mock.calls[0][0]).toEqual(body)
+
+    await act(async () => mockStartMutate.mock.calls[0][1].onError(new NetworkError('boom')))
+    const buttons = (alertSpy.mock.calls[0][2] ?? []) as AlertButton[]
+    await act(async () => buttons.find((b) => b.text === 'Retry')?.onPress?.())
+    await waitFor(() => expect(mockStartMutate).toHaveBeenCalledTimes(2))
+    expect(mockStartMutate.mock.calls[1][0]).toEqual(body)
+
+    alertSpy.mockRestore()
+  })
+
   it('suppresses Retry when the provider CLI is not installed (#748)', async () => {
     const alertSpy = jest.spyOn(Alert, 'alert').mockImplementation(() => {})
     await renderScreen()

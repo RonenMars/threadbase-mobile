@@ -65,6 +65,21 @@ function classifyStartSessionResponse(res: StartSessionResponse): StartSessionRe
 // Exported so /session/new can render the countdown against the same budget.
 export const START_SESSION_TIMEOUT_MS = 15_000
 
+export interface StartSessionVars {
+  path: string
+  projectName?: string
+  provider?: ProviderName
+  additionalPaths?: string[]
+  /** Multi-agent only: the flow to run. Absent starts an ordinary session. */
+  flow?: string
+  /** Multi-agent only: the conversation the run continues. */
+  conversationId?: string
+  /** Multi-agent only: starts the first run together with the session. */
+  message?: string
+  /** One value per start the person asked for, so a repeat returns the first session. */
+  idempotencyKey?: string
+}
+
 export function useStartSession(serverId: string) {
   const qc = useQueryClient()
   const api = createApiForServer(serverId)
@@ -72,7 +87,7 @@ export function useStartSession(serverId: string) {
   return useMutation<
     StartSessionResult,
     Error,
-    { path: string; projectName?: string; provider?: ProviderName; additionalPaths?: string[] }
+    StartSessionVars
   >({
     mutationFn: async (vars) => {
       const res = await api.post<StartSessionResponse>('/api/sessions/start', vars, {

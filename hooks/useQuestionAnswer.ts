@@ -8,7 +8,7 @@ import type { QuestionAnswers } from '@/types/api'
 import type { FormVerdict } from '@/components/terminal/QuestionFormCarousel'
 import type { FormResponse } from '@/utils/questionForm'
 import { isCodexTrustQuitOption } from '@/utils/parseQuestionBlock'
-import { permissionAnswerKeys } from '@/utils/permissionAnswerKeys'
+import { NoteUnsupportedError, permissionAnswerKeys } from '@/utils/permissionAnswerKeys'
 
 type SessionActions = ReturnType<typeof useSessionActions>
 
@@ -65,7 +65,7 @@ export function useQuestionAnswer({ serverId, sessionId, respondToQuestion, answ
   // The key, not the block: a repaint that only moves the cursor replaces the
   // block while the gate stays the same one, and rejecting that confirmation
   // strands the card in `active` with send disabled.
-  const handleAnswerPermission = useCallback(async (optionIndex: number) => {
+  const handleAnswerPermission = useCallback(async (optionIndex: number, text?: string) => {
     const answered = activeQuestion
     const answeredKey = questionKey
     if (!answered) return
@@ -75,6 +75,7 @@ export function useQuestionAnswer({ serverId, sessionId, respondToQuestion, answ
         gateId: answered.permissionGateId,
         optionIndex,
         keys: permissionAnswerKeys(answered, optionIndex),
+        text,
       })
       markPending(answeredKey)
       if (isCodexTrustQuitOption(answered, optionIndex)) onSessionQuit?.()
@@ -228,6 +229,8 @@ export function useQuestionAnswer({ serverId, sessionId, respondToQuestion, answ
         ? t('answer.invalidText')
         : freeTextRefusal === 'text_field_timeout'
           ? t('answer.textFieldTimeout')
+          : answerFailure instanceof NoteUnsupportedError
+            ? t('answer.noteUnsupported')
           : answerFailure instanceof Error
         ? answerFailure.message
         : t('answer.failed')

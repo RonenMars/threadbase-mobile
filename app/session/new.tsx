@@ -170,11 +170,15 @@ export default function NewSessionScreen() {
     provider?: string
     projectPath?: string
     extra?: string
+    flow?: string
+    conversationId?: string
+    idempotencyKey?: string
   }>()
   const serverId = params.server ?? ''
   const path = params.path ?? ''
   const projectName = params.projectName ?? '~'
   const provider = params.provider
+  const { flow, conversationId, idempotencyKey } = params
   const additionalPaths = useMemo(() => parseAdditionalPathsParam(params.extra), [params.extra])
   const startSession = useStartSession(serverId)
   const { mutate } = startSession
@@ -263,6 +267,7 @@ export default function NewSessionScreen() {
         ? { provider }
         : {}),
       ...(additionalPaths.length > 0 ? { additionalPaths } : {}),
+      ...(flow ? { flow, conversationId, idempotencyKey } : {}),
     }
     clientLog.info('startSession', 'start attempt — POST', {
       attempt,
@@ -270,7 +275,7 @@ export default function NewSessionScreen() {
       payload,
     })
     mutate(payload, { onSuccess: handleResult, onError: handleError })
-  }, [attempt, mutate, handleResult, handleError, path, projectName, provider, additionalPaths, serverId])
+  }, [attempt, mutate, handleResult, handleError, path, projectName, provider, additionalPaths, flow, conversationId, idempotencyKey, serverId])
 
   // The reset to the full budget happens in the Retry handler (state can't be
   // set synchronously inside the effect body); this effect only ticks.

@@ -658,7 +658,7 @@ export default function SessionDetailScreen() {
   const [handoffVisible, setHandoffVisible] = useState(false)
   const [handoffBusy, setHandoffBusy] = useState(false)
 
-  const { sendKeys, sendInput, sendRawKey, stopSession, adoptSession, setModel, setEffort, handoff } = useSessionActions(
+  const { sendKeys, sendInput, sendRawKey, stopSession, cancelRun, adoptSession, setModel, setEffort, handoff } = useSessionActions(
     serverId,
     id ?? '',
   )
@@ -845,6 +845,25 @@ export default function SessionDetailScreen() {
       onError: () => Alert.alert(t('terminal:dialog.stopTitle'), t('terminal:dialog.stopFailed')),
     })
   }
+  const stopRunFailure = (err: Error) => {
+    switch (err instanceof NetworkError ? err.code : undefined) {
+      case 'RUN_STOP_UNSUPPORTED':
+        return t('conversation:multiAgent.stopUnsupported')
+      case 'TEMPORAL_UNAVAILABLE':
+        return t('conversation:multiAgent.stopUnavailable')
+      default:
+        return t('conversation:multiAgent.stopFailed')
+    }
+  }
+  // A multi-agent run has no PTY to send Esc to, and /stop would end the session with it.
+  const stopRun = () => {
+    cancelRun.mutate(undefined, {
+      onError: (err) => {
+        Alert.alert(t('conversation:multiAgent.stopRun'), stopRunFailure(err))
+      },
+    })
+  }
+  const stopLabel = isMultiAgent ? t('conversation:multiAgent.stopRun') : t('terminal:action.stop')
   const openRawKeyboard = () => {
     if (!rawKeysSupported) {
       Alert.alert(t('terminal:rawKeyboard.unavailableTitle'), t('terminal:rawKeyboard.unavailableBody'))
@@ -1102,7 +1121,11 @@ export default function SessionDetailScreen() {
     )
   }
 
-  const canStopResponse = session.status === 'running' || isStreaming
+  // A run that waits on a card is still in progress, and its session reads waiting_input.
+  const canStop = isMultiAgent
+    ? typeof session.currentTurnId === 'string' || (session.currentTurnId === undefined && session.status === 'running')
+    : session.status === 'running' || isStreaming
+  const stopPending = isMultiAgent ? cancelRun.isPending : sendKeys.isPending
 
   // `effort` is the capability signal — a streamer too old for the PATCH routes
   // never puts it in session state. The 404/501 checks stay as the fallback for
@@ -1205,16 +1228,16 @@ export default function SessionDetailScreen() {
       {alertSurface === 'error' || alertSurface === 'warning' ? (
         <StatusPill surface={alertSurface} issueCount={alerts.global.length} onPress={openStatusSurface} />
       ) : null}
-      {canStopResponse ? (
+      {canStop ? (
         <Pressable
           testID="session-stop-button"
-          onPress={stopResponse}
-          disabled={sendKeys.isPending}
+          onPress={isMultiAgent ? stopRun : stopResponse}
+          disabled={stopPending}
           hitSlop={8}
-          accessibilityLabel={t('terminal:action.stop')}
-          style={({ pressed }) => ({ opacity: pressed || sendKeys.isPending ? 0.5 : 1 })}
+          accessibilityLabel={stopLabel}
+          style={({ pressed }) => ({ opacity: pressed || stopPending ? 0.5 : 1 })}
         >
-          {sendKeys.isPending ? (
+          {stopPending ? (
             <ActivityIndicator size="small" color={theme.text.accent} />
           ) : (
             <StopCircle size={22} color={theme.text.accent} weight="fill" />

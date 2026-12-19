@@ -28,9 +28,13 @@ interface Props {
   onClose: () => void
   onSelect: (dir: RecentDir) => void
   disabled?: boolean
+  /** Adds "Resume" to each row. */
+  onResume?: (dir: RecentDir) => void
+  /** A sheet opened from a row. iOS presents one over this list only from inside it. */
+  children?: React.ReactNode
 }
 
-export function RecentDirsModal({ visible, dirs, onClose, onSelect, disabled }: Props) {
+export function RecentDirsModal({ visible, dirs, onClose, onSelect, disabled, onResume, children }: Props) {
   const theme = useTheme()
   const directionStyle = useDirectionStyle()
   const { direction } = useAppDirection()
@@ -98,27 +102,55 @@ export function RecentDirsModal({ visible, dirs, onClose, onSelect, disabled }: 
             <Text style={[styles.empty, searchDirection]}>{t('nav.noMatchingDirs')}</Text>
           }
           renderItem={({ item }) => (
-            <TouchableOpacity
-              style={styles.row}
-              onPress={() => onSelect(item)}
-              disabled={disabled}
-              testID={`recent-dir-row-${item.path}`}
-            >
-              <ClockCounterClockwise size={18} color={theme.text.secondary} />
-              <View style={styles.textWrap}>
-                <Text style={[styles.name, ltrContentStyle]} numberOfLines={1}>
-                  {item.name}
-                </Text>
-                <Text style={[styles.path, ltrContentStyle]} numberOfLines={1}>
-                  {item.path}
-                </Text>
-              </View>
-              <CaretRight size={16} color={theme.text.secondary} />
-            </TouchableOpacity>
+            <View style={styles.row}>
+              <TouchableOpacity
+                style={styles.start}
+                onPress={() => onSelect(item)}
+                disabled={disabled}
+                testID={`recent-dir-row-${item.path}`}
+              >
+                <ClockCounterClockwise size={18} color={theme.text.secondary} />
+                <View style={styles.textWrap}>
+                  <Text style={[styles.name, ltrContentStyle]} numberOfLines={1}>
+                    {item.name}
+                  </Text>
+                  <Text style={[styles.path, ltrContentStyle]} numberOfLines={1}>
+                    {item.path}
+                  </Text>
+                </View>
+                {onResume ? null : <CaretRight size={16} color={theme.text.secondary} />}
+              </TouchableOpacity>
+              {onResume ? <ResumeDirButton dir={item} onPress={onResume} disabled={disabled} /> : null}
+            </View>
           )}
         />
+        {children}
       </SafeAreaView>
     </PaneModal>
+  )
+}
+
+interface ResumeDirButtonProps {
+  dir: RecentDir
+  onPress: (dir: RecentDir) => void
+  disabled?: boolean
+}
+
+export function ResumeDirButton({ dir, onPress, disabled }: ResumeDirButtonProps) {
+  const theme = useTheme()
+  const styles = useMemo(() => makeStyles(theme), [theme])
+  const { t } = useTranslation('browse')
+  return (
+    <TouchableOpacity
+      onPress={() => onPress(dir)}
+      disabled={disabled}
+      style={styles.resumeButton}
+      accessibilityRole="button"
+      accessibilityLabel={t('nav.resumeIn', { name: dir.name })}
+      testID={`resume-dir-${dir.path}`}
+    >
+      <Text style={styles.resume}>{t('nav.resume')}</Text>
+    </TouchableOpacity>
   )
 }
 
@@ -181,6 +213,23 @@ function makeStyles(theme: Theme) {
       gap: spacing.md,
       borderBottomWidth: StyleSheet.hairlineWidth,
       borderBottomColor: theme.border,
+    },
+    start: {
+      flex: 1,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.md,
+    },
+    resumeButton: {
+      minWidth: MIN_TOUCH_TARGET,
+      minHeight: MIN_TOUCH_TARGET,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    resume: {
+      color: theme.text.accent,
+      fontSize: font.sm,
+      fontWeight: '600',
     },
     textWrap: {
       flex: 1,

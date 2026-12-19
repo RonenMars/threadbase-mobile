@@ -24,6 +24,7 @@ export default function SessionLayout() {
     >
       <Stack.Screen name="[id]" />
       <Stack.Screen name="new" />
+      <Stack.Screen name="attempt" />
     </Stack>
   )
 }

@@ -23,7 +23,9 @@
     "pinFolder": "Pin this folder",
     "unpinFolder": "Unpin this folder",
     "unpinDirectory": "Unpin {{name}}",
-    "pinFailed": "Couldn't update pinned folders"
+    "pinFailed": "Couldn't update pinned folders",
+    "resume": "Resume",
+    "resumeIn": "Resume work in {{name}}"
   },
   "starting": {
     "secondsLeft": "{{seconds}}s",

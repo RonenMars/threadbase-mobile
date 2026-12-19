@@ -1,5 +1,5 @@
 import { Platform, useWindowDimensions, type ViewStyle } from 'react-native'
-import { usePathname } from 'expo-router'
+import { useGlobalSearchParams, usePathname } from 'expo-router'
 
 // Web only: the layout is phone-first, so on a wide browser window it keeps a
 // tablet-width card centered instead of stretching rows and the FAB edge to edge.
@@ -19,7 +19,10 @@ export function useWebSplit(): boolean {
 export function useSplitSelectedId(): string | null {
   const split = useWebSplit()
   const pathname = usePathname()
+  const { session } = useGlobalSearchParams<{ session?: string }>()
   if (!split) return null
+  // An attempt of a run opens over its session, which it names in a param.
+  if (pathname === '/session/attempt') return session ?? null
   return /^\/(?:session|conversation)\/([^/?]+)/.exec(pathname)?.[1] ?? null
 }
 

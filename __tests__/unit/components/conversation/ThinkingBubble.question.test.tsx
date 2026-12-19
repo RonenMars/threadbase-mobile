@@ -1,6 +1,7 @@
 import { act, render, fireEvent } from '@testing-library/react-native'
 import React from 'react'
 import { MODAL_DISMISS_FALLBACK_MS, ThinkingBubble } from '@/components/conversation/ThinkingBubble'
+import { mapPermissionToBlock } from '@/utils/mapPermissionToBlock'
 import type { QuestionBlock } from '@/utils/parseQuestionBlock'
 
 // The global mock renders the provider as a bare View; tag it so the test can see where it sits.
@@ -33,6 +34,21 @@ describe('ThinkingBubble structured question', () => {
     )
     await fireEvent.press(getByLabelText('B'))
     expect(onAnswer).toHaveBeenCalledWith('t1', { 'Q?': 'B' })
+  })
+})
+
+describe('ThinkingBubble gate option with a note', () => {
+  it('hands the note on with the option', async () => {
+    const onAnswerPermission = jest.fn()
+    const block = mapPermissionToBlock('Is this spec right?', [
+      { index: 1, label: 'Approve' },
+      { index: 2, label: 'Request changes', acceptsNote: true },
+    ], undefined, undefined, 'ck-1', 'gate-1')
+    const view = await render(<ThinkingBubble lines={[]} activeQuestion={block} onAnswerPermission={onAnswerPermission} />)
+    await fireEvent.press(view.getByLabelText('Request changes'))
+    await fireEvent.changeText(view.getByTestId('question-note-input'), 'shorter')
+    await fireEvent.press(view.getByLabelText('Send'))
+    expect(onAnswerPermission.mock.calls).toEqual([[1, 'shorter']])
   })
 })
 

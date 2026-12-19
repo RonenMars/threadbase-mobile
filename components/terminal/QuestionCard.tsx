@@ -26,7 +26,8 @@ const isTerminalRow = (option: QuestionOption) =>
 
 interface Props {
   block: QuestionBlock
-  onSelect: (questionIndex: number, optionIndex: number) => void
+  /** `note` is the text typed beside an option that accepts one; left out when there is none. */
+  onSelect: (questionIndex: number, optionIndex: number, note?: string) => void
   /** Multi-select form submit: indexes into the question's options, in on-screen order. */
   onSubmitMulti?: (questionIndex: number, optionIndexes: number[]) => void
   /** Dismiss this prompt without answering (sends Esc, same as the stop-response action). */
@@ -65,6 +66,8 @@ export const QuestionCard = memo(function QuestionCard({ block, onSelect, onSubm
   const [checked, setChecked] = useState<number[]>([])
   // Which of the app's terminal rows is chosen: 'other' also means its input is open.
   const [terminalChoice, setTerminalChoice] = useState<'other' | 'chat' | null>(null)
+  // The option whose note field is open. It shares `draft`: only one input is ever open.
+  const [noteFor, setNoteFor] = useState<number | null>(null)
   const [draft, setDraft] = useState('')
 
   // PTY blocks update in place as the terminal cursor moves, so they resync
@@ -81,6 +84,7 @@ export const QuestionCard = memo(function QuestionCard({ block, onSelect, onSubm
     setSelected(cursorRow)
     setChecked([])
     setTerminalChoice(null)
+    setNoteFor(null)
     setDraft('')
   // eslint-disable-next-line react-hooks/exhaustive-deps -- cursorRow reseeds on a new prompt only (see above)
   }, [promptKey, ptyCursor])
@@ -126,8 +130,27 @@ export const QuestionCard = memo(function QuestionCard({ block, onSelect, onSubm
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)
     setSelected(index)
     setTerminalChoice(null)
-    setDraft('')
+    // A second tap on the option whose note is open keeps what was typed.
+    if (noteFor !== index) setDraft('')
+    if (q.options[index].acceptsNote) {
+      setNoteFor(index)
+      return
+    }
+    setNoteFor(null)
     onSelect(0, index)
+  }
+
+  const handleSendNote = () => {
+    if (noteFor === null) return
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)
+    const note = draft.trim()
+    if (note) onSelect(0, noteFor, note)
+    else onSelect(0, noteFor)
+  }
+
+  const handleCloseNote = () => {
+    setNoteFor(null)
+    setSelected(null)
   }
 
   // Opening the input sends nothing: on the terminal, the cursor on this row
@@ -185,6 +208,44 @@ export const QuestionCard = memo(function QuestionCard({ block, onSelect, onSubm
         {option?.preview ? <Text style={styles.preview}>{option.preview}</Text> : null}
       </View>
     </TouchableOpacity>
+  )
+
+  const textArea = (testID: string, placeholder: string, canSend: boolean, onSend: () => void, onBack: () => void) => (
+    <View style={styles.otherArea}>
+      <TextInput
+        testID={testID}
+        style={[styles.otherInput, locked && styles.otherInputLocked]}
+        value={draft}
+        onChangeText={setDraft}
+        editable={!locked}
+        multiline
+        autoFocus
+        placeholder={placeholder}
+        placeholderTextColor={theme.text.secondary}
+        accessibilityLabel={placeholder}
+      />
+      <View style={styles.otherActions}>
+        <TouchableOpacity
+          style={styles.cancelButton}
+          onPress={() => { if (!locked) onBack() }}
+          disabled={locked}
+          accessibilityRole="button"
+          accessibilityLabel={t('button.back')}
+        >
+          <Text style={styles.cancelText}>{t('button.back')}</Text>
+        </TouchableOpacity>
+        <TouchableOpacity
+          style={[styles.submitButton, styles.otherSend, !canSend && styles.submitButtonDisabled]}
+          onPress={onSend}
+          disabled={!canSend}
+          accessibilityRole="button"
+          accessibilityState={{ disabled: !canSend }}
+          accessibilityLabel={t('question.send')}
+        >
+          <Text style={styles.submitText}>{t('question.send')}</Text>
+        </TouchableOpacity>
+      </View>
+    </View>
   )
 
   const handleToggle = (index: number) => {
@@ -265,47 +326,20 @@ export const QuestionCard = memo(function QuestionCard({ block, onSelect, onSubm
             {option.preview ? <Text style={styles.preview}>{option.preview}</Text> : null}
           </View>
         </View>
-      ) : radioRow(index, option.label, index === selected, (e) => handlePress(index, e), option))}
+      ) : (
+        <React.Fragment key={index}>
+          {radioRow(index, option.label, index === selected, (e) => handlePress(index, e), option)}
+          {noteFor === index
+            ? textArea('question-note-input', t('question.notePlaceholder'), !locked, handleSendNote, handleCloseNote)
+            : null}
+        </React.Fragment>
+      ))}
       {offerTerminalRows ? (
         <>
           {radioRow('other', t('question.typeSomething'), terminalChoice === 'other', handleToggleOther)}
-          {terminalChoice === 'other' ? (
-            <View style={styles.otherArea}>
-              <TextInput
-                testID="question-other-input"
-                style={[styles.otherInput, locked && styles.otherInputLocked]}
-                value={draft}
-                onChangeText={setDraft}
-                editable={!locked}
-                multiline
-                autoFocus
-                placeholder={t('question.otherPlaceholder')}
-                placeholderTextColor={theme.text.secondary}
-                accessibilityLabel={t('question.otherPlaceholder')}
-              />
-              <View style={styles.otherActions}>
-                <TouchableOpacity
-                  style={styles.cancelButton}
-                  onPress={() => { if (!locked) setTerminalChoice(null) }}
-                  disabled={locked}
-                  accessibilityRole="button"
-                  accessibilityLabel={t('button.back')}
-                >
-                  <Text style={styles.cancelText}>{t('button.back')}</Text>
-                </TouchableOpacity>
-                <TouchableOpacity
-                  style={[styles.submitButton, styles.otherSend, !canSendOther && styles.submitButtonDisabled]}
-                  onPress={handleSendOther}
-                  disabled={!canSendOther}
-                  accessibilityRole="button"
-                  accessibilityState={{ disabled: !canSendOther }}
-                  accessibilityLabel={t('question.send')}
-                >
-                  <Text style={styles.submitText}>{t('question.send')}</Text>
-                </TouchableOpacity>
-              </View>
-            </View>
-          ) : null}
+          {terminalChoice === 'other'
+            ? textArea('question-other-input', t('question.otherPlaceholder'), canSendOther, handleSendOther, () => setTerminalChoice(null))
+            : null}
           {radioRow('chat', t('question.chatAboutThis'), terminalChoice === 'chat', handleChatAbout)}
         </>
       ) : null}

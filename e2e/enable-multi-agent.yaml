@@ -1,0 +1,25 @@
+# Subflow, from hub-screen: turn on the multi-agent sessions setting (off on a
+# fresh install) and come back to the hub. The settings back button is native
+# and carries no testID, so relaunch instead: the setting is persisted.
+
+appId: com.ronenmars.threadbase
+---
+- tapOn:
+    id: "hub-settings-btn"
+- scrollUntilVisible:
+    element:
+      id: "settings-multi-agent-sessions-toggle"
+    direction: DOWN
+    speed: 40
+    centerElement: true
+    timeout: 30000
+- tapOn:
+    id: "settings-multi-agent-sessions-toggle"
+# The setting is written after the tap: a relaunch right behind it loses it.
+- waitForAnimationToEnd
+- launchApp:
+    stopApp: true
+- extendedWaitUntil:
+    visible:
+      id: "hub-screen"
+    timeout: 20000

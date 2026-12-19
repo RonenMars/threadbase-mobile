@@ -5,6 +5,7 @@ const http = require('http')
 const fs = require('fs')
 const path = require('path')
 const { WebSocketServer } = require('ws')
+const { attemptOutput, eventsFor, foldRun, frameFor, stopEvents } = require('./recorded-run')
 
 // Comma-separated list of ports; first is primary, additional ports serve the
 // same fixtures so e2e flows can pair multiple servers.
@@ -192,6 +193,110 @@ const DEFAULT_GATE_OPTIONS = [
   { index: 3, label: 'No' },
 ]
 
+// ── multi-agent runs ─────────────────────────────────────────────────────────
+// POST /api/sessions/start with a flow makes the one session here, and each
+// prompt in it plays the recorded build-feature run up to its decision. Any
+// answer plays the rest, because the recording holds the approved path only.
+// The session stays out of GET /api/sessions, so the flows that run after this
+// one still see the hub they expect.
+const RUN_SESSION_ID = 'sess-build-feature'
+const RUN_EVENT_MS = 300
+const FLOWS = [
+  {
+    name: 'default',
+    description: 'One agent plans, one builds and one reviews.',
+    steps: [
+      { id: 'plan', role: 'thinker' },
+      { id: 'build', role: 'weaver' },
+      { id: 'review', kind: 'check', role: 'reviewer', onReject: { backTo: 'build', max: 2 } },
+    ],
+  },
+  {
+    name: 'build-feature',
+    version: 1,
+    description: 'Spec, design, build, review and verify one feature.',
+    steps: foldRun(eventsFor({ sessionId: RUN_SESSION_ID, turnId: 'flow' })).steps,
+  },
+]
+let runSession = null
+let runCount = 0
+
+function updateRunSession(changes) {
+  Object.assign(runSession.session, changes)
+  broadcast({ type: 'session_update', session: runSession.session })
+}
+
+function startRunSession(body) {
+  clearTimeout(runSession?.timer)
+  runSession = {
+    session: {
+      id: RUN_SESSION_ID,
+      status: 'waiting_input',
+      ptyAttached: false,
+      multiAgent: true,
+      conversationId: RUN_SESSION_ID,
+      projectPath: body.path,
+      projectName: body.projectName ?? path.basename(body.path),
+      elapsedMs: 0,
+      promptCount: 0,
+      startedAt: new Date().toISOString(),
+      flow: { name: body.flow },
+      currentTurnId: null,
+    },
+    messages: [],
+    events: [],
+    sent: [],
+    timer: null,
+  }
+}
+
+function saveRunMessage(turnId, role, text) {
+  runSession.messages.push({
+    message_index: runSession.messages.length,
+    uuid: `${turnId}-${role}`,
+    role,
+    timestamp: new Date().toISOString(),
+    text,
+  })
+}
+
+function sendRunEvent(event) {
+  runSession.sent.push(event)
+  broadcast(frameFor(event))
+  if (event.type === 'gate_open') updateRunSession({ status: 'waiting_input' })
+  if (event.type === 'gate_closed') updateRunSession({ status: 'running' })
+  if (event.ending) {
+    if (event.payload.content) saveRunMessage(event.turnId, 'assistant', event.payload.content)
+    updateRunSession({ status: 'waiting_input', currentTurnId: null })
+  }
+}
+
+function playRun() {
+  runSession.timer = setTimeout(() => {
+    const event = runSession.events[runSession.sent.length]
+    sendRunEvent(event)
+    if (event.type !== 'gate_open' && !event.ending) playRun()
+  }, RUN_EVENT_MS)
+}
+
+function startRun(text) {
+  const turnId = `turn-build-feature-${++runCount}`
+  runSession.events = eventsFor({ sessionId: RUN_SESSION_ID, turnId })
+  runSession.sent = []
+  saveRunMessage(turnId, 'user', text)
+  updateRunSession({ status: 'running', currentTurnId: turnId })
+  playRun()
+  return turnId
+}
+
+function stopRun() {
+  if (!runSession.session.currentTurnId) return
+  clearTimeout(runSession.timer)
+  // Stopped before its first event, a run has nothing to fold yet.
+  if (runSession.sent.length === 0) sendRunEvent(runSession.events[0])
+  stopEvents(runSession.sent).forEach(sendRunEvent)
+}
+
 async function handleRequest(req, res) {
   const method = req.method
   const host = req.headers.host ?? 'localhost'
@@ -251,6 +356,72 @@ async function handleRequest(req, res) {
   // "invalid credentials" path (any other non-empty token is accepted).
   if (bearerToken === '' || bearerToken === 'wrong-token-000') {
     return json(res, 401, { error: 'Unauthorized' })
+  }
+
+  if (method === 'GET' && p === '/api/flows') {
+    return json(res, 200, { flows: FLOWS, roles: [] })
+  }
+
+  if (method === 'POST' && p === '/api/sessions/start') {
+    let body
+    try {
+      body = await readJsonBody(req)
+    } catch {
+      return json(res, 400, { error: 'Invalid JSON body' })
+    }
+    if (typeof body?.path !== 'string' || !FLOWS.some((flow) => flow.name === body.flow)) {
+      return json(res, 400, { error: 'The mock only starts a multi-agent session: { path, flow }' })
+    }
+    startRunSession(body)
+    const turnId = typeof body.message === 'string' ? startRun(body.message) : undefined
+    return json(res, 200, { id: RUN_SESSION_ID, sessionId: RUN_SESSION_ID, conversationId: RUN_SESSION_ID, status: 'running', turnId })
+  }
+
+  // Everything about the started session. Its two other writes, the prompt and
+  // the answer, stay in the routes every session uses.
+  if (runSession) {
+    if (method === 'GET' && p === `/api/conversations/${RUN_SESSION_ID}`) {
+      const { projectName, projectPath, startedAt } = runSession.session
+      return json(res, 200, {
+        meta: {
+          id: RUN_SESSION_ID,
+          project_name: projectName,
+          project_path: projectPath,
+          last_updated_at: startedAt,
+          message_count: runSession.messages.length,
+        },
+        messages: runSession.messages,
+      })
+    }
+    const runPath = p.startsWith(`/api/sessions/${RUN_SESSION_ID}`) ? p.slice(`/api/sessions/${RUN_SESSION_ID}`.length) : null
+    if (method === 'GET' && runPath === '') return json(res, 200, runSession.session)
+    if (method === 'GET' && runPath === '/run') {
+      json(res, 200, { run: runSession.sent.length > 0 ? foldRun(runSession.sent) : null })
+      // A read brings back the card that is still open, for an app that missed it.
+      const last = runSession.sent.at(-1)
+      if (last?.type === 'gate_open') broadcast(frameFor(last))
+      return
+    }
+    const attempt = runPath?.match(/^\/run\/attempts\/([^/]+)\/(\d+)$/)
+    if (method === 'GET' && attempt) {
+      const output = attemptOutput(runSession.sent, attempt[1], Number(attempt[2]))
+      if (output === undefined) return json(res, 404, { error: 'No such attempt', code: 'ATTEMPT_NOT_FOUND' })
+      return json(res, 200, { turnId: runSession.sent[0].turnId, step: attempt[1], attempt: Number(attempt[2]), output })
+    }
+    if (method === 'POST' && runPath === '/cancel') {
+      stopRun()
+      return json(res, 200, { ok: true })
+    }
+    if (method === 'POST' && runPath === '/stop') {
+      stopRun()
+      updateRunSession({ status: 'idle' })
+      return json(res, 200, { event: 'stopped' })
+    }
+  }
+
+  // The flow picker's other half: a folder's unfinished runs. The mock has none.
+  if (method === 'GET' && p === '/api/sessions' && url.searchParams.has('unfinishedIn')) {
+    return json(res, 200, [])
   }
 
   if (method === 'GET' && p === '/api/sessions') {
@@ -560,6 +731,7 @@ async function handleRequest(req, res) {
       projectSummary: true,
       // Offers Claude's "Type something." and "Chat about this" rows on question cards.
       questionOther: true,
+      flows: true,
     })
   }
 
@@ -732,6 +904,9 @@ async function handleRequest(req, res) {
     }
     inputLog.push({ sessionId, ...body })
     const text = typeof body?.input === 'string' ? body.input : (body?.text ?? '')
+    if (sessionId === RUN_SESSION_ID && runSession) {
+      return json(res, 202, { turnId: startRun(body?.rerun ? 'build-feature' : text), status: 'queued' })
+    }
     // A multi-agent streamer accepts the prompt as a queued turn; the app opens its indicator on it.
     json(res, 200, sessionId === 'session-multi-agent' ? { turnId: 'turn-2', status: 'queued' } : { ok: true })
 
@@ -913,7 +1088,10 @@ async function handleRequest(req, res) {
     }
     const { status, reason } = nextAnswerReply
     nextAnswerReply = { status: 200, reason: null }
-    if (status === 200) return json(res, 200, { ok: true })
+    if (status === 200) {
+      if (sessionId === RUN_SESSION_ID && runSession?.sent.at(-1)?.type === 'gate_open') playRun()
+      return json(res, 200, { ok: true })
+    }
     // Only gate_closed is accompanied by a broadcast on the real server: the
     // other two leave a live gate on screen for every other client watching the
     // session, so it deliberately says nothing and the reason code is the only

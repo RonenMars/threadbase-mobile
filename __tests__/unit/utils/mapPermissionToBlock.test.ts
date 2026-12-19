@@ -22,6 +22,14 @@ describe('mapPermissionToBlock', () => {
     expect(block.selectedIndex).toBe(0)
   })
 
+  it('marks only the options that accept a note', () => {
+    const block = mapPermissionToBlock('Approve?', [
+      { index: 1, label: 'Approve' },
+      { index: 2, label: 'Request changes', acceptsNote: true },
+    ], undefined)
+    expect(block.questions[0].options).toEqual([{ label: 'Approve' }, { label: 'Request changes', acceptsNote: true }])
+  })
+
   it('falls back to a generic prompt when none was scraped', () => {
     const block = mapPermissionToBlock(undefined, [{ index: 1, label: 'Yes' }], undefined)
     expect(block.questions[0].question).toBe('Claude needs your permission')

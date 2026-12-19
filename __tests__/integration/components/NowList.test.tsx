@@ -16,6 +16,7 @@ import type { MultiConversation, MultiSession } from '@/types/api'
 jest.mock('expo-router', () => ({
   useRouter: () => ({ push: jest.fn(), replace: jest.fn(), back: jest.fn() }),
   useLocalSearchParams: () => ({}),
+  useGlobalSearchParams: () => ({}),
   usePathname: () => '/',
 }))
 

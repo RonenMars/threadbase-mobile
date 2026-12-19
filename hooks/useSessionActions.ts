@@ -1,9 +1,10 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { createApiForServer, isAnswerRefusedError, isPermissionAnswerRejectedError, isPromptClosedError, isPromptFormNotReadyError, isPromptPartlyAnsweredError, isPromptPendingError, isPromptStaleError, isQuestionClosedError, handoffSession, NetworkError, NotFoundError, stopSession, stopSessionWhenIdle } from '@/services/api-client'
+import { cancelRun as postCancelRun, createApiForServer, isAnswerRefusedError, isPermissionAnswerRejectedError, isPromptClosedError, isPromptFormNotReadyError, isPromptPartlyAnsweredError, isPromptPendingError, isPromptStaleError, isQuestionClosedError, handoffSession, NetworkError, NotFoundError, stopSession, stopSessionWhenIdle } from '@/services/api-client'
 import { START_SESSION_TIMEOUT_MS } from '@/hooks/useBrowse'
 import type { QuestionAnswers, Session } from '@/types/api'
 import type { ResumeConversationResponse } from '@/types/projectChat'
 import { normalizeResumeResponse } from '@/utils/normalizeResumeResponse'
+import { NoteUnsupportedError } from '@/utils/permissionAnswerKeys'
 
 /** Normalised result of a successful resume, ready for cache-seed + navigation. */
 export interface ResumeResult {
@@ -95,8 +96,10 @@ export function useSessionActions(serverId: string, sessionId: string) {
     // the call sites read to tell a benign close from a real failure.
     retry: (count: number, err: Error) =>
       err instanceof NetworkError && !isPermissionAnswerRejectedError(err) && count < 2,
-    mutationFn: async (vars: { contentKey?: string; gateId?: string; optionIndex: number; keys: string | null }) => {
+    mutationFn: async (vars: { contentKey?: string; gateId?: string; optionIndex: number; keys: string | null; text?: string }) => {
       const sendKeysFallback = () => {
+        // Sending without the note would lose it unseen.
+        if (vars.text !== undefined) throw new NoteUnsupportedError()
         if (vars.keys === null) {
           // A plain Error, not NetworkError: this never touched the network, so the
           // retry predicate's `instanceof NetworkError` check must be false, not just
@@ -116,6 +119,7 @@ export function useSessionActions(serverId: string, sessionId: string) {
           contentKey: vars.contentKey,
           optionIndex: vars.optionIndex,
           ...(vars.gateId !== undefined ? { gateId: vars.gateId } : {}),
+          ...(vars.text !== undefined ? { text: vars.text } : {}),
         })
       } catch (err) {
         if (!(err instanceof NotFoundError)) throw err
@@ -276,6 +280,14 @@ export function useSessionActions(serverId: string, sessionId: string) {
     onSuccess: refreshAfterEnd,
   })
 
+  // Ends the run, never the session. How it ended comes back through the run's own frames.
+  const cancelRun = useMutation({
+    mutationFn: () => postCancelRun(serverId, sessionId),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['session', serverId, sessionId] })
+    },
+  })
+
   // No retries at either layer: a replayed arm that lands after the turn ended
   // cuts the next one.
   const stopWhenIdle = useMutation({
@@ -292,5 +304,5 @@ export function useSessionActions(serverId: string, sessionId: string) {
     onSettled: refreshAfterEnd,
   })
 
-  return { sendInput, sendKeys, sendRawKey, respondToQuestion, answerPermission, answerPrompt, setModel, setEffort, adoptSession, resume, forkSession, stopSession: stopSessionMutation, stopWhenIdle, handoff }
+  return { sendInput, sendKeys, sendRawKey, respondToQuestion, answerPermission, answerPrompt, setModel, setEffort, adoptSession, resume, forkSession, stopSession: stopSessionMutation, stopWhenIdle, cancelRun, handoff }
 }

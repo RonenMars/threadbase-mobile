@@ -171,6 +171,37 @@
       "review": "בבדיקה…",
       "rework": "בתיקון…",
       "reworkAttempt": "בתיקון, ניסיון {{attempt}}…"
+    },
+    "attemptTitle": "{{step}} · ניסיון {{attempt}}",
+    "sentBackBy": "הוחזר על ידי {{step}}",
+    "runningStep": "{{step}} בביצוע…",
+    "attemptUnreadableTitle": "לא ניתן לטעון את הפלט",
+    "attemptUnreadable": "ייתכן שהניסיון עדיין רץ, או שהפלט שלו כבר לא שמור בשרת.",
+    "stepsGone": "רשימת השלבים של ההרצה הזו כבר לא זמינה.",
+    "attemptState": {
+      "notStarted": "לא התחיל",
+      "running": "בביצוע",
+      "done": "הסתיים",
+      "changesRequested": "ביקש שינויים",
+      "stopped": "נעצר",
+      "failed": "נכשל"
+    },
+    "waitingForWorker": "ממתין ל-worker…",
+    "outOfDate": "אין קשר עם ה-worker. ייתכן שהשלבים האלה לא מעודכנים.",
+    "stopRun": "עצור את ההרצה",
+    "stopFailed": "לא ניתן לעצור את ההרצה. בדוק את החיבור ונסה שוב.",
+    "stopUnsupported": "ה-worker הזה לא יכול לעצור הרצה. סיים את הסשן במקום זאת.",
+    "stopUnavailable": "ה-streamer לא מצליח להגיע ל-worker כרגע, ולכן ההרצה ממשיכה. נסה שוב בעוד רגע.",
+    "ended": {
+      "finished": "ההרצה הסתיימה",
+      "stopped": "ההרצה נעצרה",
+      "failed": "ההרצה נכשלה",
+      "failedAt": "ההרצה נכשלה בשלב {{step}}",
+      "other": "ההרצה הגיעה לסופה",
+      "overruled": "אושרו למרות ההתנגדות: {{steps}}",
+      "nameSeparator": ", ",
+      "runAgain": "הרץ שוב מההתחלה",
+      "continueFrom": "המשך מהשלב {{step}}"
     }
   }
 }

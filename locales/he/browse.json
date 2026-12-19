@@ -23,7 +23,9 @@
     "pinFolder": "הצמדת התיקייה הזו",
     "unpinFolder": "ביטול הצמדת התיקייה הזו",
     "unpinDirectory": "ביטול הצמדה של {{name}}",
-    "pinFailed": "לא ניתן לעדכן את התיקיות המוצמדות"
+    "pinFailed": "לא ניתן לעדכן את התיקיות המוצמדות",
+    "resume": "המשך",
+    "resumeIn": "המשך עבודה ב-{{name}}"
   },
   "starting": {
     "secondsLeft": "{{seconds}} שנ׳",

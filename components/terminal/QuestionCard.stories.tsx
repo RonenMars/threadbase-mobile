@@ -39,6 +39,16 @@ const permission: QuestionBlock = {
   }],
 }
 
+const decision: QuestionBlock = {
+  source: 'permission',
+  permissionIndices: [1, 2, 3],
+  questions: [{
+    question: 'Is this spec right?',
+    multiSelect: false,
+    options: [{ label: 'Approve' }, { label: 'Request changes', acceptsNote: true }, { label: 'Stop' }],
+  }],
+}
+
 const meta: Meta<typeof QuestionCard> = {
   title: 'terminal/QuestionCard',
   component: QuestionCard,
@@ -113,4 +123,9 @@ export const TerminalRows: Story = {
     onSubmitOther: () => {},
     onChatAbout: () => {},
   },
+}
+
+// A multi-agent run's decision: "Request changes" opens a note field before it is sent.
+export const DecisionWithNote: Story = {
+  args: { block: decision },
 }

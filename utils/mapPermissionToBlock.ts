@@ -22,7 +22,7 @@ export function mapPermissionToBlock(
         question: prompt || 'Claude needs your permission',
         ...(detail ? { detail } : {}),
         multiSelect: false,
-        options: options.map(o => ({ label: o.label })),
+        options: options.map(o => ({ label: o.label, ...(o.acceptsNote ? { acceptsNote: true } : {}) })),
       },
     ],
     permissionIndices: options.map(o => o.index),

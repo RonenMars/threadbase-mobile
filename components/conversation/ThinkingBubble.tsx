@@ -41,7 +41,7 @@ interface Props {
    */
   onChatAbout?: (question: string) => void
   /** Answer a permission gate by the option's position in the broadcast options array. */
-  onAnswerPermission?: (optionIndex: number) => void
+  onAnswerPermission?: (optionIndex: number, text?: string) => void
   /** Provider-neutral prompt card: answers by the option's position, ids are on the block. */
   onAnswerPrompt?: (optionIndex: number) => void
   onAnswerForm?: (responses: FormResponse[]) => void
@@ -120,10 +120,10 @@ export function ThinkingBubble({ lines, mirroredLines = [], fadingOut = false, o
   // taken. Dismissing here — which is what this did — is what let a tap on a
   // gate that had already closed write stray bytes into the prompt with nothing
   // on screen to say so.
-  const handleStructuredSelect = useCallback((questionIndex: number, optionIndex: number) => {
+  const handleStructuredSelect = useCallback((questionIndex: number, optionIndex: number, note?: string) => {
     if (!activeQuestion) return
     if (activeQuestion.source === 'permission') {
-      onAnswerPermission?.(optionIndex)
+      onAnswerPermission?.(optionIndex, note)
       return
     }
     if (activeQuestion.source === 'prompt') {

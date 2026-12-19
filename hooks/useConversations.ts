@@ -300,6 +300,7 @@ export interface RawConversationDetail {
     unavailable_reason?: UnavailableReason
     provider?: ProviderName
     inherited_history?: RawInheritedHistory
+    flow?: { name: string }
   }
   messages: RawMessage[]
   message_pagination?: ConversationMessagePagination
@@ -472,6 +473,7 @@ function mergeConversationPages(pages: RawConversationDetail[]): ConversationDet
     unavailableReason: first.meta.unavailable_reason,
     provider: first.meta.provider,
     inheritedHistory: inheritedHistorySeam(first.meta.inherited_history),
+    flow: first.meta.flow,
   }
 }
 

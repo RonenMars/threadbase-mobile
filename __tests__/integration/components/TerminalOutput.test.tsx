@@ -2,6 +2,7 @@ import React from 'react'
 import { StyleSheet } from 'react-native'
 import { fireEvent, render } from '@testing-library/react-native'
 import { TerminalOutput } from '@/components/terminal/TerminalOutput'
+import { mapPermissionToBlock } from '@/utils/mapPermissionToBlock'
 import type { QuestionBlock } from '@/utils/parseQuestionBlock'
 import i18n from '@/test-utils/i18n-setup'
 import { ANSI_PALETTE, THEMES, type Theme } from '@/constants/theme'
@@ -305,10 +306,25 @@ describe('TerminalOutput – answering a question', () => {
     // Position in the options array, not the on-screen number — the server owns
     // that mapping now, and getting it wrong writes the wrong bytes AND stops
     // the gate recognising the answer, so nothing ever closes it.
-    expect(onAnswerPermission).toHaveBeenCalledWith(0)
+    expect(onAnswerPermission).toHaveBeenCalledWith(0, undefined)
     // The card outlives the tap: it moves only once the answer has been taken.
     expect(onCancelQuestion).not.toHaveBeenCalled()
     expect(getByLabelText('Yes')).toBeTruthy()
+  })
+
+  it('hands on the note typed beside a gate option', async () => {
+    const onAnswerPermission = jest.fn()
+    const block = mapPermissionToBlock('Is this spec right?', [
+      { index: 1, label: 'Approve' },
+      { index: 2, label: 'Request changes', acceptsNote: true },
+    ], undefined, undefined, 'ck-1', 'gate-1')
+    const view = await render(
+      <TerminalOutput lines={[]} isStreaming={false} activeQuestion={block} onSendKeys={jest.fn()} onAnswerPermission={onAnswerPermission} />
+    )
+    await fireEvent.press(view.getByLabelText('Request changes'))
+    await fireEvent.changeText(view.getByTestId('question-note-input'), 'shorter')
+    await fireEvent.press(view.getByLabelText('Send'))
+    expect(onAnswerPermission.mock.calls).toEqual([[1, 'shorter']])
   })
 
   it('answers a structured question without dismissing the card', async () => {
@@ -367,7 +383,7 @@ describe('TerminalOutput – answering a question', () => {
     )
 
     await fireEvent.press(getByLabelText('Yes'))
-    expect(onAnswerPermission).toHaveBeenCalledWith(0)
+    expect(onAnswerPermission).toHaveBeenCalledWith(0, undefined)
     expect(onSendKeys).not.toHaveBeenCalled()
     expect(getByLabelText('Yes')).toBeTruthy()
   })

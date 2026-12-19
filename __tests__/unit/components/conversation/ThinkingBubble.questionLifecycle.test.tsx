@@ -134,7 +134,7 @@ describe('ThinkingBubble question lifecycle', () => {
 
     await fireEvent.press(getByLabelText('Yes'))
     // The position in the broadcast options array, not the on-screen number.
-    expect(onAnswerPermission).toHaveBeenCalledWith(0)
+    expect(onAnswerPermission).toHaveBeenCalledWith(0, undefined)
     // The card outlives the tap: it moves only once the answer has been taken,
     // so a tap on a gate that already closed can clear it with a notice rather
     // than leave the user looking at nothing.

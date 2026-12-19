@@ -56,6 +56,8 @@ import { makeStyles as makeSearchStyles } from '@/components/sessions/SearchStyl
 import { ScreenHeader } from '@/components/shared/ScreenHeader'
 import { HeaderOverflowMenu } from '@/components/shared/HeaderOverflowMenu'
 import { InlineError } from '@/components/alerts/InlineError'
+import { FlowPicker } from '@/components/browse/FlowPicker'
+import { useFlowsOffered } from '@/hooks/useFlows'
 import { CriticalDialog, type CriticalAction } from '@/components/alerts/CriticalDialog'
 import { useClaimInline } from '@/hooks/useClaimInline'
 import { queryCause } from '@/types/alerts'
@@ -472,6 +474,8 @@ export default function ConversationDetailScreen() {
   }, [qc, serverId, id, router])
   const { resume, adoptSession, forkSession } = useSessionActions(serverId, id)
   const requestTerminate = useTerminateExternal(serverId, id)
+  const flowsOffered = useFlowsOffered(serverId)
+  const [pickingFlow, setPickingFlow] = useState(false)
   const canTerminate = conversation != null && isExternalSession(conversation) && isExternalLive(conversation)
 
   // Seed the session cache from the resume snapshot (so /session/:id renders
@@ -692,6 +696,20 @@ export default function ConversationDetailScreen() {
     }
     return actions
   }, [resumeCollision, takeOverSession, forkIntoThreadbase, forceResume, t])
+
+  const startFlow = (flow: string, idempotencyKey: string) => {
+    if (!conversation) return
+    setPickingFlow(false)
+    const params = new URLSearchParams({
+      server: serverId,
+      path: conversation.projectPath,
+      projectName: conversation.projectName ?? '',
+      flow,
+      conversationId: id,
+      idempotencyKey,
+    })
+    router.replace(`/session/new?${params.toString()}`)
+  }
 
   const handleBackToLiveSession = useCallback(() => {
     if (!fromSession) return
@@ -928,6 +946,9 @@ export default function ConversationDetailScreen() {
     : null
   const isSubagentTranscript = isSubagentRow(conversation)
   const showBackToLive = Boolean(fromSession)
+  // Only a conversation the server kept as a multi-agent one can start a flow.
+  const resumesFlow = flowsOffered && conversation.flow !== undefined
+  const onResume = resumesFlow ? () => setPickingFlow(true) : handleResume
   const canResume = !showBackToLive && !notResumable && !resume.isPending
   const resumeLabel = showBackToLive
     ? t('resume.backToLive')
@@ -1032,7 +1053,7 @@ export default function ConversationDetailScreen() {
           <View style={styles.resumeWrapper}>
             <TouchableOpacity
               style={[styles.resumeBtn, footerActionDisabled && styles.resumeBtnDisabled]}
-              onPress={showBackToLive ? handleBackToLiveSession : handleResume}
+              onPress={showBackToLive ? handleBackToLiveSession : onResume}
               disabled={footerActionDisabled}
               testID={footerActionTestId}
             >
@@ -1072,6 +1093,14 @@ export default function ConversationDetailScreen() {
         testID="resume-collision-dialog"
         actions={resumeCollisionActions}
       />
+      {pickingFlow ? (
+        <FlowPicker
+          serverId={serverId}
+          initialFlow={conversation.flow?.name}
+          onClose={() => setPickingFlow(false)}
+          onStart={startFlow}
+        />
+      ) : null}
     </SafeAreaView>
   )
 }

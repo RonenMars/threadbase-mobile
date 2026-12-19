@@ -8,6 +8,8 @@ export interface QuestionOption {
   optionId?: string
   /** Screen card only: Claude's "Type something." (`other`) or "Chat about this" (`chat`) row. */
   terminalRow?: 'other' | 'chat'
+  /** Multi-agent card only: text may be sent with this option. */
+  acceptsNote?: boolean
 }
 export interface QuestionItem {
   question: string

@@ -1,4 +1,5 @@
 import React from 'react'
+import { NoteUnsupportedError } from '@/utils/permissionAnswerKeys'
 import { renderHook, act, render } from '@testing-library/react-native'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { QuestionCard } from '@/components/terminal/QuestionCard'
@@ -271,6 +272,24 @@ const question: QuestionWsMessage = {
     ] },
   ],
 }
+
+describe('useQuestionAnswer – a note beside the option', () => {
+  it('hands the note on with the option', async () => {
+    const { result, answerPermission } = await setup()
+    await act(() => __wsTest.emit('permission', gate))
+    await act(async () => { await result.current.handleAnswerPermission(1, 'shorter') })
+
+    expect(answerPermission.mutateAsync).toHaveBeenCalledWith(expect.objectContaining({ optionIndex: 1, text: 'shorter' }))
+  })
+})
+
+describe('useQuestionAnswer – a server that takes no note', () => {
+  it('says so in the app language', async () => {
+    const failed = { ...mutation(), isError: true, error: new NoteUnsupportedError() }
+    const { result } = await setup({ answerPermission: failed })
+    expect(result.current.answerErrorMessage).toMatch(/can't take a note/)
+  })
+})
 
 describe('useQuestionAnswer – an answer the server refuses to write', () => {
   // 400 unsupported_prompt_shape / incomplete_answer: the question is still
