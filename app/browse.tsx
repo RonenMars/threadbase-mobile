@@ -17,6 +17,7 @@ import { FlashList } from '@shopify/flash-list'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { CaretDown, CaretRight, ClockCounterClockwise, File, Folder, PushPin, PushPinSlash, X } from 'phosphor-react-native'
 import { useBrowse, useCreateDirectory } from '@/hooks/useBrowse'
+import { useFlowsOffered } from '@/hooks/useFlows'
 import { usePinDir, usePinnedDirs, useUnpinDir } from '@/hooks/usePinnedDirs'
 import { useRecentDirs } from '@/hooks/useRecentDirs'
 import { findPinnedDir, type PinnedDirEntry } from '@/lib/pinnedDirs'
@@ -25,7 +26,8 @@ import { EmptyState } from '@/components/ui/EmptyState'
 import { NetworkError, NotFoundError } from '@/services/api-client'
 import { BrowseSlowBanner } from '@/components/browse/BrowseSlowBanner'
 import { ProviderSelector } from '@/components/browse/ProviderSelector'
-import { RecentDirsModal, type RecentDir } from '@/components/browse/RecentDirsModal'
+import { FlowPicker, UnfinishedSessions } from '@/components/browse/FlowPicker'
+import { RecentDirsModal, ResumeDirButton, type RecentDir } from '@/components/browse/RecentDirsModal'
 import { SelectedDirsTray } from '@/components/browse/SelectedDirsTray'
 import {
   addAdditionalPath,
@@ -57,6 +59,9 @@ import { ltrContentStyle, textDirectionStyle, useAppDirection } from '@/lib/rtl'
 const MAX_RECENT_DIRS = 8
 const PREVIEW_RECENT_DIRS = 3
 
+/** What is open over the screen once a folder is chosen, when the server runs flows. */
+type FlowSheet = { view: 'flow' | 'unfinished'; path: string; name: string }
+
 type BrowseRow = { kind: 'dir' | 'file'; name: string }
 
 export default function BrowseScreen() {
@@ -82,6 +87,8 @@ export default function BrowseScreen() {
   const isPinnedOpen = useViewPrefsStore((s) => s.pinnedOpen)
   const setPinnedOpen = useViewPrefsStore((s) => s.setPinnedOpen)
   const [showAllRecents, setShowAllRecents] = useState(false)
+  const flowsOffered = useFlowsOffered(serverId)
+  const [flowSheet, setFlowSheet] = useState<FlowSheet | null>(null)
   const [selectedProvider, setSelectedProvider] = useState<ProviderName>(CLAUDE_CODE_PROVIDER)
   // `isLoading` and not `isPending`: in react-query v5 a disabled query (no
   // serverId) stays pending forever, and an errored one — an older streamer
@@ -270,46 +277,98 @@ export default function BrowseScreen() {
   // revealed as the sheet animates away. The start POST itself lives in
   // /session/new: browse unmounts immediately, and React Query drops
   // mutate() callbacks when their component unmounts.
+  const leaveAndPush = useCallback(
+    (target: Href) => {
+      router.back()
+      // One frame is enough: back() has already committed the pop, and the
+      // rAF outlives this screen's unmount (router is the global ref, not
+      // tied to the browse route).
+      requestAnimationFrame(() => {
+        clientLog.info('browse', 'push after dismiss', { target })
+        router.push(target)
+      })
+    },
+    [router],
+  )
+
   const navigateToStartScreen = useCallback(
-    (path: string, projectName: string) => {
+    (path: string, projectName: string, run?: { flow: string; idempotencyKey: string }) => {
       const params = new URLSearchParams({ server: serverId ?? '', path, projectName })
       if (selectedProvider !== CLAUDE_CODE_PROVIDER) params.set('provider', selectedProvider)
       const extra = multiDirSupported
         ? encodeAdditionalPathsParam(additionalPathsForStart(path, extraPaths))
         : undefined
       if (extra) params.set('extra', extra)
+      if (run) {
+        params.set('flow', run.flow)
+        params.set('idempotencyKey', run.idempotencyKey)
+      }
       const target: Href = `/session/new?${params.toString()}`
       clientLog.info('browse', 'dismiss modal + push /session/new', { target })
-      router.back()
-      // One frame is enough: back() has already committed the pop, and the
-      // rAF outlives this screen's unmount (router is the global ref, not
-      // tied to the browse route).
-      requestAnimationFrame(() => {
-        clientLog.info('browse', 'push /session/new after dismiss', { target })
-        router.push(target)
-      })
+      leaveAndPush(target)
     },
-    [router, serverId, selectedProvider, multiDirSupported, extraPaths],
+    [leaveAndPush, serverId, selectedProvider, multiDirSupported, extraPaths],
   )
 
   const handleStartSession = useCallback(() => {
     if (isStarting) return
-    setIsStarting(true)
     const displayName = (currentPath ? currentPath.split('/').pop() : '~') ?? '~'
+    if (flowsOffered) {
+      setFlowSheet({ view: 'flow', path: currentPath, name: displayName })
+      return
+    }
+    setIsStarting(true)
     clientLog.info('browse', 'start session pressed', { currentPath, selectedProvider, serverId })
     navigateToStartScreen(currentPath, displayName)
-  }, [currentPath, selectedProvider, serverId, isStarting, navigateToStartScreen])
+  }, [currentPath, selectedProvider, serverId, isStarting, flowsOffered, navigateToStartScreen])
 
   const handleStartFromRecent = useCallback(
     (dir: Pick<RecentDir, 'path' | 'name'>) => {
       if (isStarting) return
+      if (flowsOffered) {
+        setFlowSheet({ view: 'flow', path: dir.path, name: dir.name })
+        return
+      }
       setIsStarting(true)
       setShowAllRecents(false)
       clientLog.info('browse', 'start from recent pressed', { path: dir.path, serverId })
       navigateToStartScreen(dir.path, dir.name)
     },
-    [serverId, isStarting, navigateToStartScreen],
+    [serverId, isStarting, flowsOffered, navigateToStartScreen],
   )
+
+  const openUnfinished = useCallback(
+    (dir: RecentDir) => setFlowSheet({ view: 'unfinished', path: dir.path, name: dir.name }),
+    [],
+  )
+  const closeFlowSheet = useCallback(() => setFlowSheet(null), [])
+
+  const startFlow = (folder: FlowSheet, flow: string, idempotencyKey: string) => {
+    if (isStarting) return
+    setIsStarting(true)
+    setFlowSheet(null)
+    setShowAllRecents(false)
+    navigateToStartScreen(folder.path, folder.name, { flow, idempotencyKey })
+  }
+
+  const openSession = (sessionId: string) => {
+    setFlowSheet(null)
+    setShowAllRecents(false)
+    leaveAndPush(`/session/${sessionId}?server=${serverId}`)
+  }
+
+  const renderFlowSheet = () => {
+    if (!flowSheet) return null
+    return flowSheet.view === 'flow' ? (
+      <FlowPicker
+        serverId={serverId}
+        onClose={closeFlowSheet}
+        onStart={(flow, idempotencyKey) => startFlow(flowSheet, flow, idempotencyKey)}
+      />
+    ) : (
+      <UnfinishedSessions serverId={serverId} folder={flowSheet} onClose={closeFlowSheet} onOpen={openSession} />
+    )
+  }
 
   const onPinError = useCallback((err: Error) => Alert.alert(t('nav.pinFailed'), err.message), [t])
   const togglePinCurrent = useCallback(() => {
@@ -490,24 +549,28 @@ export default function BrowseScreen() {
           {isRecentsOpen ? (
             <View style={styles.recentsList}>
               {previewRecentDirs.map((dir) => (
-                <TouchableOpacity
-                  key={dir.path}
-                  style={[styles.recentRow, actionsDisabled && styles.actionDisabled]}
-                  onPress={() => handleStartFromRecent(dir)}
-                  disabled={isStarting || actionsDisabled}
-                  testID={`recent-dir-preview-${dir.path}`}
-                >
-                  <ClockCounterClockwise size={18} color={theme.text.secondary} />
-                  <View style={styles.recentTextWrap}>
-                    <Text style={[styles.recentName, ltrContentStyle]} numberOfLines={1}>
-                      {dir.name}
-                    </Text>
-                    <Text style={[styles.recentPath, ltrContentStyle]} numberOfLines={1}>
-                      {dir.path}
-                    </Text>
-                  </View>
-                  <CaretRight size={16} color={theme.text.secondary} />
-                </TouchableOpacity>
+                <View key={dir.path} style={[styles.recentRow, actionsDisabled && styles.actionDisabled]}>
+                  <TouchableOpacity
+                    style={styles.pinnedStart}
+                    onPress={() => handleStartFromRecent(dir)}
+                    disabled={isStarting || actionsDisabled}
+                    testID={`recent-dir-preview-${dir.path}`}
+                  >
+                    <ClockCounterClockwise size={18} color={theme.text.secondary} />
+                    <View style={styles.recentTextWrap}>
+                      <Text style={[styles.recentName, ltrContentStyle]} numberOfLines={1}>
+                        {dir.name}
+                      </Text>
+                      <Text style={[styles.recentPath, ltrContentStyle]} numberOfLines={1}>
+                        {dir.path}
+                      </Text>
+                    </View>
+                    {flowsOffered ? null : <CaretRight size={16} color={theme.text.secondary} />}
+                  </TouchableOpacity>
+                  {flowsOffered ? (
+                    <ResumeDirButton dir={dir} onPress={openUnfinished} disabled={isStarting || actionsDisabled} />
+                  ) : null}
+                </View>
               ))}
               {hasMoreRecents ? (
                 <TouchableOpacity
@@ -531,7 +594,11 @@ export default function BrowseScreen() {
         onClose={() => setShowAllRecents(false)}
         onSelect={handleStartFromRecent}
         disabled={isStarting || actionsDisabled}
-      />
+        onResume={flowsOffered ? openUnfinished : undefined}
+      >
+        {showAllRecents ? renderFlowSheet() : null}
+      </RecentDirsModal>
+      {showAllRecents ? null : renderFlowSheet()}
 
       {!showNewFolder ? (
         providerHealthLoading ? (

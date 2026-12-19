@@ -402,6 +402,8 @@ export interface ConversationDetail extends Conversation {
    * and its own turns begin. Absent unless the server reports the seam.
    */
   inheritedHistory?: InheritedHistorySeam
+  /** The flow of its latest multi-agent run. Absent when it never had one. */
+  flow?: { name: string }
 }
 
 export interface Message {

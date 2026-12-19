@@ -175,5 +175,26 @@
     "message": "إعادة محاولة طلب فشل.",
     "wsEscalatedTitle": "ما زال الاتصال مقطوعاً",
     "wsEscalatedMessage": "لم يعد الاتصال المباشر بعد. نعيد المحاولة في الخلفية."
+  },
+  "flow": {
+    "title": "اختر سير عمل",
+    "start": "بدء",
+    "onlyDefault": "قائمة مسارات العمل غير متاحة الآن، لذا يمكن بدء المسار الافتراضي فقط.",
+    "steps_zero": "لا خطوات",
+    "steps_one": "خطوة واحدة",
+    "steps_two": "خطوتان",
+    "steps_few": "{{count}} خطوات",
+    "steps_many": "{{count}} خطوة",
+    "steps_other": "{{count}} خطوة",
+    "unfinishedTitle": "غير المكتملة في {{name}}",
+    "unfinishedNone": "لا توجد جلسات غير مكتملة في هذا المجلد.",
+    "unfinishedFailedTitle": "تعذّر تحميل الجلسات",
+    "unfinishedFailed": "تعذّرت قراءة قائمة الجلسات غير المكتملة.",
+    "state": {
+      "stopped": "متوقفة",
+      "failed": "فشلت",
+      "running": "قيد التشغيل",
+      "waiting": "بانتظارك"
+    }
   }
 }

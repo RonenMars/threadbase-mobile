@@ -1,9 +1,11 @@
 import React from 'react'
-import { fireEvent, render, waitFor } from '@testing-library/react-native'
+import { fireEvent, render, waitFor, within } from '@testing-library/react-native'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import BrowseScreen from '@/app/browse'
 import { ThemeProvider } from '@/contexts/ThemeContext'
+import { useServersStore } from '@/stores/servers'
 import { useSettingsStore } from '@/stores/settings'
+import type { Session } from '@/types/api'
 
 // Browse no longer fires the start POST itself — it hands the parameters to
 // /session/new via the route, and that screen owns the mutation. The provider
@@ -56,8 +58,17 @@ jest.mock('@/hooks/useBrowse', () => ({
   useCreateDirectory: () => ({ mutate: jest.fn(), isPending: false }),
 }))
 
+let mockSessions: Session[] = []
 jest.mock('@/hooks/useSession', () => ({
-  useSessions: () => ({ data: [], refetch: jest.fn(), isPending: false }),
+  useSessions: () => ({ data: mockSessions, refetch: jest.fn(), isPending: false }),
+}))
+
+const mockGetFlows = jest.fn()
+const mockGet = jest.fn()
+jest.mock('@/services/api-client', () => ({
+  ...jest.requireActual('@/services/api-client'),
+  getFlows: (...args: string[]) => mockGetFlows(...args),
+  createApiForServer: () => ({ get: mockGet }),
 }))
 
 // Settled and empty by default. Left unmocked, this hook fetched for real,
@@ -77,8 +88,18 @@ beforeEach(() => {
   mockBack.mockClear()
   mockPush.mockClear()
   mockHealth = { data: { providers: [] }, isLoading: false }
-  useSettingsStore.setState({ showProviderVersionWarning: false })
+  mockSessions = []
+  mockGetFlows.mockReset()
+  mockGet.mockReset().mockResolvedValue([])
+  useSettingsStore.setState({ showProviderVersionWarning: false, multiAgentSessions: false })
+  seedFlows(undefined)
 })
+
+function seedFlows(flows: boolean | undefined) {
+  useServersStore.setState({
+    servers: { srv_alpha: { id: 'srv_alpha', url: 'http://stub', serverInfo: { flows } } },
+  } as never)
+}
 
 const health = (name: string, available: boolean) => ({
   name,
@@ -309,5 +330,107 @@ describe('BrowseScreen e2e provider flow', () => {
       expect(getByText(notFoundText)).toBeTruthy()
       expect(queryByText(unverifiedText)).toBeNull()
     })
+  })
+})
+
+describe('BrowseScreen flow picker', () => {
+  const site = {
+    id: 's1',
+    serverId: 'srv_alpha',
+    status: 'idle',
+    projectPath: '/work/site',
+    projectName: 'site',
+    startedAt: '2026-12-19T00:00:00Z',
+  } as Session & { serverId: string }
+  const query = () => new URLSearchParams((mockPush.mock.calls[0][0] as string).split('?')[1])
+
+  beforeEach(() => {
+    useSettingsStore.setState({ multiAgentSessions: true })
+    seedFlows(true)
+    mockGetFlows.mockResolvedValue([
+      { name: 'default', steps: [{ id: 'work' }] },
+      { name: 'fix-website', steps: [{ id: 'spec' }, { id: 'fix' }] },
+    ])
+  })
+
+  it('asks for the flow after the project, then starts it with a retry key', async () => {
+    const view = await renderScreen()
+    await fireEvent.press(view.getByText('Start Session Here'))
+    expect(mockPush).not.toHaveBeenCalled()
+
+    await fireEvent.press(await waitFor(() => view.getByTestId('flow-option-fix-website')))
+    await fireEvent.press(view.getByTestId('flow-start'))
+    await waitFor(() => expect(mockPush).toHaveBeenCalledTimes(1))
+    expect(query().get('flow')).toBe('fix-website')
+    expect(query().get('idempotencyKey')).toMatch(/^[0-9a-f-]{36}$/)
+  })
+
+  it.each([
+    ['the server reports no flow support', () => seedFlows(undefined)],
+    ['the setting is off', () => useSettingsStore.setState({ multiAgentSessions: false })],
+  ])('starts a terminal session when %s', async (_name, arrange) => {
+    arrange()
+    const view = await renderScreen()
+    await fireEvent.press(view.getByText('Start Session Here'))
+    await waitFor(() => expect(mockPush).toHaveBeenCalledTimes(1))
+    expect(query().has('flow')).toBe(false)
+    expect(query().has('idempotencyKey')).toBe(false)
+    expect(mockGetFlows).not.toHaveBeenCalled()
+  })
+
+  it('offers default alone while no worker has listed its flows', async () => {
+    seedFlows(false)
+    mockGetFlows.mockRejectedValue(new Error('503'))
+    const view = await renderScreen()
+    await fireEvent.press(view.getByText('Start Session Here'))
+    await waitFor(() => view.getByTestId('flow-only-default'))
+    await fireEvent.press(view.getByTestId('flow-start'))
+    await waitFor(() => expect(mockPush).toHaveBeenCalledTimes(1))
+    expect(query().get('flow')).toBe('default')
+  })
+
+  it('shows the picker on a tap on a Recent folder', async () => {
+    mockSessions = [site]
+    const view = await renderScreen()
+    await fireEvent.press(await waitFor(() => view.getByTestId('recent-dir-preview-/work/site')))
+    await waitFor(() => view.getByTestId('flow-option-fix-website'))
+    await fireEvent.press(view.getByTestId('flow-start'))
+    await waitFor(() => expect(mockPush).toHaveBeenCalledTimes(1))
+    expect(query().get('path')).toBe('/work/site')
+    expect(query().get('flow')).toBe('default')
+  })
+
+  it('"Resume" on a Recent folder lists its unfinished sessions and opens one', async () => {
+    mockSessions = [site]
+    mockGet.mockResolvedValue([{ ...site, sessionName: 'Smaller header', ending: 'stopped' }])
+    const view = await renderScreen()
+    await fireEvent.press(await waitFor(() => view.getByTestId('resume-dir-/work/site')))
+    await fireEvent.press(await waitFor(() => view.getByTestId('unfinished-session-s1')))
+    await waitFor(() => expect(mockPush).toHaveBeenCalledWith('/session/s1?server=srv_alpha'))
+    expect(mockBack).toHaveBeenCalledTimes(1)
+  })
+
+  it('offers the picker and "Resume" from the full list of Recent folders too', async () => {
+    mockSessions = Array.from({ length: 8 }, (_, i) => ({
+      ...site, id: `s${i}`, projectPath: `/work/p${i}`, projectName: `p${i}`,
+    }))
+    const view = await renderScreen()
+    await fireEvent.press(view.getByTestId('recent-dirs-display-all'))
+    const modal = within(view.getByTestId('recent-dirs-modal'))
+    await fireEvent.press(modal.getByTestId('resume-dir-/work/p7'))
+    await waitFor(() => view.getByTestId('unfinished-empty'))
+    await fireEvent.press(view.getByTestId('flow-sheet-close'))
+    await fireEvent.press(modal.getByTestId('recent-dir-row-/work/p7'))
+    await waitFor(() => view.getByTestId('flow-option-default'))
+    // iOS presents one modal at a time: the recents list stays up underneath.
+    view.getByTestId('recent-dirs-modal')
+  })
+
+  it('has no "Resume" on a Recent folder without flow support', async () => {
+    seedFlows(undefined)
+    mockSessions = [site]
+    const view = await renderScreen()
+    await waitFor(() => view.getByTestId('recent-dir-preview-/work/site'))
+    expect(view.queryByTestId('resume-dir-/work/site')).toBeNull()
   })
 })

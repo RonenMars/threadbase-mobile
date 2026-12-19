@@ -160,5 +160,23 @@
     "message": "מנסים שוב בקשה שנכשלה.",
     "wsEscalatedTitle": "עדיין מנותקים",
     "wsEscalatedMessage": "החיבור החי עדיין לא חזר. ממשיכים לנסות ברקע."
+  },
+  "flow": {
+    "title": "בחירת תהליך",
+    "start": "התחלה",
+    "onlyDefault": "רשימת התהליכים אינה זמינה כרגע, ולכן אפשר להתחיל רק את תהליך ברירת המחדל.",
+    "steps_one": "שלב אחד",
+    "steps_two": "שני שלבים",
+    "steps_other": "{{count}} שלבים",
+    "unfinishedTitle": "לא הסתיימו ב-{{name}}",
+    "unfinishedNone": "אין בתיקייה הזו סשנים שלא הסתיימו.",
+    "unfinishedFailedTitle": "טעינת הסשנים נכשלה",
+    "unfinishedFailed": "לא ניתן היה לקרוא את רשימת הסשנים שלא הסתיימו.",
+    "state": {
+      "stopped": "נעצר",
+      "failed": "נכשל",
+      "running": "רץ",
+      "waiting": "ממתין לך"
+    }
   }
 }

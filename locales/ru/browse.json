@@ -23,7 +23,9 @@
     "pinFolder": "Закрепить эту папку",
     "unpinFolder": "Открепить эту папку",
     "unpinDirectory": "Открепить {{name}}",
-    "pinFailed": "Не удалось обновить закреплённые папки"
+    "pinFailed": "Не удалось обновить закреплённые папки",
+    "resume": "Продолжить",
+    "resumeIn": "Продолжить работу в {{name}}"
   },
   "starting": {
     "secondsLeft": "{{seconds}} с",
