@@ -141,7 +141,7 @@ export function LiveConversationView({
   const { t: tTerminal } = useTranslation('terminal')
   const styles = makeStyles(theme)
   const listRef = useRef<FlashListRef<Message>>(null)
-  const { stickToEnd, releasePin, repin } = useInitialScrollToEnd(listRef, true)
+  const { stickToEnd, releasePin, noteScrollOffset, repin } = useInitialScrollToEnd(listRef, true)
   const qc = useQueryClient()
   const router = useRouter()
   const leaveToHome = useCallback(() => router.replace('/'), [router])
@@ -547,12 +547,13 @@ export function LiveConversationView({
   // jump-to-latest FAB and the keyboard's follow decision below.
   const handleScroll = useCallback((e: NativeSyntheticEvent<NativeScrollEvent>) => {
     const { contentOffset, contentSize, layoutMeasurement } = e.nativeEvent
+    noteScrollOffset(contentOffset.y)
     const atEnd =
       contentSize.height - contentOffset.y - layoutMeasurement.height <= FOLLOW_TAIL_THRESHOLD_PX
     followingTailRef.current = atEnd
     setShowJumpToLatest(!atEnd)
     if (atEnd) setNewResponseBelow(false)
-  }, [])
+  }, [noteScrollOffset])
 
   // Taken when the keyboard starts moving, not when it settles: the lift shrinks
   // the viewport as it animates, so by then the tail has left the screen and a

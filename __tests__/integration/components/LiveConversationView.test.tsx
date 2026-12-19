@@ -388,6 +388,22 @@ describe('LiveConversationView — optimistic sent message', () => {
     expect(list!.props.onScrollBeginDrag).toEqual(expect.any(Function))
   })
 
+  // Regression: on web, wheel / trackpad / scrollbar never fire
+  // onScrollBeginDrag. The first-load pin then answered every content-size
+  // change with scrollToEnd and yanked an idle chat back to the tail.
+  it('stops pinning after a scroll-away that is not a drag', async () => {
+    mockHistorical = [
+      { id: 'history-1', uuid: 'history-1', role: 'assistant', content: [{ type: 'text', text: 'Earlier message' }], timestamp: '', is_sidechain: false, parent_uuid: null },
+    ]
+    await renderView()
+    const list = screen.getByTestId('live-conversation-list')
+    await act(async () => list!.props.onScroll(AT_BOTTOM))
+    scrollToEndMock.mockClear()
+    await act(async () => list!.props.onScroll(SCROLLED_UP))
+    await act(async () => list!.props.onContentSizeChange(400, 5600))
+    expect(scrollToEndMock).not.toHaveBeenCalled()
+  })
+
   // Regression: flash-list runs its autoscroll-to-bottom check on every `data`
   // identity change. The FAB flips ~100pt from the tail, inside the 0.2-viewport
   // autoscroll zone, so a fresh array on that re-render snapped the reader back.

@@ -4,7 +4,7 @@ import { ConversationHistoryList } from '@/components/conversation/ConversationH
 import { createWrapper } from '@/test-utils'
 import type { Message } from '@/types/api'
 
-const mockPin = { stickToEnd: jest.fn(), releasePin: jest.fn() }
+const mockPin = { stickToEnd: jest.fn(), releasePin: jest.fn(), noteScrollOffset: jest.fn() }
 jest.mock('@/hooks/useInitialScrollToEnd', () => ({
   useInitialScrollToEnd: () => mockPin,
 }))
