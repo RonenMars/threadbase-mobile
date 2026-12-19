@@ -35,6 +35,8 @@ interface Props {
   /** Sessions the list already holds: a parent with a live one opens that screen, not its history. */
   liveSessions?: readonly MultiSession[]
   topInset?: number
+  /** False while another screen covers the board, which stops its requests. */
+  focused?: boolean
 }
 
 /** Children shown before "Show all": a 13-child group would otherwise push every other card off screen. */
@@ -45,7 +47,7 @@ const COLLAPSED_ROWS = 3
  * sectioned like the Now tab: RUNNING first, then idle parents by recency.
  * Read-only: a row opens the transcript, a group's footer opens the parent.
  */
-export function SubagentBoard({ serverIds, parentTitles, liveSessions = [], topInset = 0 }: Props) {
+export function SubagentBoard({ serverIds, parentTitles, liveSessions = [], topInset = 0, focused = true }: Props) {
   const { t, i18n } = useTranslation('sessions')
   const theme = useTheme()
   const styles = useMemo(() => makeStyles(theme), [theme])
@@ -55,7 +57,7 @@ export function SubagentBoard({ serverIds, parentTitles, liveSessions = [], topI
   const dayBucketOpen = useViewPrefsStore((s) => s.dayBucketOpen)
   const toggleDayBucket = useViewPrefsStore((s) => s.toggleDayBucket)
   const [refreshing, setRefreshing] = useState(false)
-  const { items, unsupportedServerIds, isLoading, isError, refetch } = useAllSubagents(serverIds)
+  const { items, unsupportedServerIds, isLoading, isError, refetch } = useAllSubagents(serverIds, { enabled: focused })
 
   const onRefresh = useCallback(async () => {
     setRefreshing(true)

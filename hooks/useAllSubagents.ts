@@ -18,6 +18,7 @@ export interface BoardSubagent {
  * Every sub-agent on each server, for the board. One page per server; the
  * board is a recency view, not an archive. A server that ignores
  * `?include=subagents` is reported in `unsupportedServerIds` with no rows.
+ * `enabled: false` stops the poll; turning it back on fetches once (staleTime 0).
  */
 export function useAllSubagents(serverIds: readonly string[], opts?: { enabled?: boolean }) {
   const results = useQueries({
@@ -49,7 +50,8 @@ export function useAllSubagents(serverIds: readonly string[], opts?: { enabled?:
   return {
     items,
     unsupportedServerIds,
-    isLoading: results.some((r) => r.isLoading),
+    // Disabled before its first load counts as loading: no data yet is not an empty board.
+    isLoading: results.some((r) => r.isPending),
     isError: results.length > 0 && results.every((r) => r.isError),
     refetch: () => Promise.all(results.map((r) => r.refetch())),
   }

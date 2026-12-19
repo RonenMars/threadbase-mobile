@@ -12,7 +12,7 @@ import {
   type HostInstance,
   } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import { usePathname, useRouter } from 'expo-router'
+import { usePathname, useRouter, useIsFocused } from 'expo-router'
 import { useEagerSessions } from '@/hooks/useSession'
 import { dedupeByServerAndId, useConversations, useConversationSearch } from '@/hooks/useConversations'
 import { useProjectSummaries } from '@/hooks/useProjectSummaries'
@@ -158,6 +158,7 @@ export function ProjectsHub() {
   const { width: screenWidth } = useWindowDimensions()
   const onLayoutTab = hubTab === 'layout'
   const router = useRouter()
+  const isFocused = useIsFocused()
   const sessionsLayout = useSettingsStore((s) => s.sessionsLayout)
   const setSessionsLayout = useSettingsStore((s) => s.setSessionsLayout)
   const sessionsTreeView = useSettingsStore((s) => s.sessionsTreeView)
@@ -399,7 +400,7 @@ export function ProjectsHub() {
   const tierCounts = useMemo(() => countByTier(displayedItems), [displayedItems])
   const providerCounts = useMemo(() => countByProvider(displayedItems), [displayedItems])
   // Same query key as the board's own, so this shares its data and fetches nothing extra.
-  const boardSubagents = useAllSubagents(activeServerIds, { enabled: showBoard && subagentsOnly })
+  const boardSubagents = useAllSubagents(activeServerIds, { enabled: isFocused && showBoard && subagentsOnly })
   const resultCount = showBoard && subagentsOnly ? boardSubagents.items.length : displayedItems.length
   // Preset visibility is the loaded catalog, not the badge counts. Those follow
   // the active filter, so unchecking Needs you would otherwise hide the preset.
@@ -667,9 +668,10 @@ export function ProjectsHub() {
           topInset={chromeHeight}
           onScroll={onScroll}
           subagentsOnly={subagentsOnly}
+          focused={isFocused}
         />
       ) : showSubagents ? (
-        <SubagentBoard serverIds={displayedServerIds} parentTitles={subagentParentTitles} liveSessions={visibleSessions} topInset={chromeHeight} />
+        <SubagentBoard serverIds={displayedServerIds} parentTitles={subagentParentTitles} liveSessions={visibleSessions} topInset={chromeHeight} focused={isFocused} />
       ) : sessionsLayout === 'projects' && sessionsTreeView ? (
         <TreeSessionsList
           sessions={filteredSessions}

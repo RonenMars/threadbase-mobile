@@ -38,6 +38,8 @@ interface Props {
   onScroll?: (event: NativeSyntheticEvent<NativeScrollEvent>) => void
   /** Hides the session cards, so every sub-agent group stands as its own card. */
   subagentsOnly?: boolean
+  /** False while another screen covers the board, which stops its sub-agent requests. */
+  focused?: boolean
 }
 
 /**
@@ -59,6 +61,7 @@ export function SessionBoard({
   topInset = 0,
   onScroll,
   subagentsOnly = false,
+  focused = true,
 }: Props) {
   const { t } = useTranslation('sessions')
   const { width } = useWindowDimensions()
@@ -73,7 +76,7 @@ export function SessionBoard({
     [items, searchQuery, conversationsFromServer, names, nameOrigins, subagentsOnly],
   )
 
-  const subagents = useAllSubagents(activeServerIds)
+  const subagents = useAllSubagents(activeServerIds, { enabled: focused })
   const { groups, serverByRowId } = useMemo(() => {
     const serverOf = new Map(subagents.items.map((i) => [i.conversation.id, i.serverId]))
     return { groups: groupSubagentsByParent(subagents.items.map((i) => i.conversation)), serverByRowId: serverOf }
