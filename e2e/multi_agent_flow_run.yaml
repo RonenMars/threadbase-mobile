@@ -2,7 +2,8 @@
 # With the multiAgentSessions setting on, New session asks for a flow. The mock
 # server plays the worker's recorded build-feature run (e2e/recorded-run.js): it
 # stops at the decision on the spec, and an approval plays the rest to the end.
-# A second run in the same session is stopped at its decision instead.
+# One attempt's output is opened and closed again. A second run in the same
+# session is stopped at its decision instead, and then run again.
 #
 # Requires: mock server running on localhost:7071
 # Usage: node e2e/run-maestro.js test e2e/multi_agent_flow_run.yaml (or via npm run test:e2e:mock)
@@ -71,6 +72,24 @@ appId: com.ronenmars.threadbase
     id: "session-stop-button"
 - takeScreenshot: e2e/_artifacts/screenshots/multi-agent-flow-03-finished
 
+# An attempt opens its own output, and back returns to the run.
+- tapOn:
+    id: "attempt-card-verify-2"
+- extendedWaitUntil:
+    visible:
+      id: "attempt-screen"
+    timeout: 8000
+- extendedWaitUntil:
+    visible:
+      text: "check notes 6"
+    timeout: 8000
+- tapOn:
+    id: "screen-header-back-button"
+- extendedWaitUntil:
+    visible:
+      id: "attempt-card-verify-2"
+    timeout: 8000
+
 # The second run is stopped while it waits for its decision.
 - tapOn:
     id: "multi-agent-input"
@@ -92,3 +111,13 @@ appId: com.ronenmars.threadbase
 - assertVisible:
     id: "run-again-start"
 - takeScreenshot: e2e/_artifacts/screenshots/multi-agent-flow-04-stopped
+
+# "Run again" starts a new run, which reaches its own decision.
+- tapOn:
+    id: "run-again-start"
+- extendedWaitUntil:
+    visible:
+      text: "Request changes"
+    timeout: 15000
+- assertVisible:
+    id: "session-stop-button"

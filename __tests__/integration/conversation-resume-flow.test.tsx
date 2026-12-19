@@ -4,10 +4,11 @@
  * other conversation keeps the terminal resume.
  */
 import React from 'react'
-import { fireEvent, render, waitFor } from '@testing-library/react-native'
+import { cleanup, fireEvent, render, waitFor } from '@testing-library/react-native'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { useLocalSearchParams, useRouter } from 'expo-router'
 import ConversationDetailScreen from '@/app/conversation/[id]'
+import NewSessionScreen from '@/app/session/new'
 import { useServersStore } from '@/stores/servers'
 import { useSettingsStore } from '@/stores/settings'
 
@@ -109,4 +110,30 @@ it('resumes in a terminal when the conversation never ran a flow', async () => {
   const view = await pressResume()
   await waitFor(() => expect(mockPost).toHaveBeenCalledTimes(1))
   expect(view.queryByTestId('flow-start')).toBeNull()
+})
+
+it('asks the server for the flow on that conversation, then opens the session it answers with', async () => {
+  const view = await pressResume()
+  await waitFor(() =>
+    expect(view.getByTestId('flow-option-fix-website').props.accessibilityState.selected).toBe(true))
+  await fireEvent.press(view.getByTestId('flow-start'))
+  const params = Object.fromEntries(new URLSearchParams((mockReplace.mock.calls[0][0] as string).split('?')[1]))
+  await cleanup()
+
+  mockReplace.mockReset()
+  mockPost.mockResolvedValue({ id: 'sess-new', conversationId: CONV_ID, multiAgent: true, status: 'waiting_input' })
+  ;(useLocalSearchParams as jest.Mock).mockReturnValue(params)
+  await render(<QueryClientProvider client={qc}><NewSessionScreen /></QueryClientProvider>)
+
+  await waitFor(() => expect(mockReplace).toHaveBeenCalledTimes(1))
+  expect(mockPost).toHaveBeenCalledTimes(1)
+  expect(mockPost.mock.calls[0][0]).toBe('/api/sessions/start')
+  expect(mockPost.mock.calls[0][1]).toEqual({
+    path: '/work/site',
+    projectName: 'site',
+    flow: 'fix-website',
+    conversationId: CONV_ID,
+    idempotencyKey: params.idempotencyKey,
+  })
+  expect(mockReplace.mock.calls[0][0]).toContain('/session/sess-new')
 })

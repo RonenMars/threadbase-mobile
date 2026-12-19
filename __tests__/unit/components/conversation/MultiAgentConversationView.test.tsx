@@ -1309,6 +1309,30 @@ describe('MultiAgentConversationView', () => {
         expect(reopened.queryByText('This turn failed')).toBeNull()
       })
 
+      it('goes from a running step to a failed run the user can continue or run again', async () => {
+        mockRun = liveRun()
+        const view = await renderView()
+        await waitFor(() => expect(view.getByTestId('multi-agent-working')).toHaveTextContent('Running dev…'))
+        expect(await canSend(view)).toBe(false)
+
+        mockSession = { ...mockSession, status: 'waiting_input', currentTurnId: null }
+        mockRun = liveRun({ attempts: [devDone, { step: 'review', attempt: 1, status: 'failed' }], ending: 'failed' })
+        await emit('turn_failure', { sessionId: 'sess-ma', turnId: 't1', reason: 'the reviewer broke' })
+        await waitFor(() => expect(view.getByText('Run failed at Code review')).toBeTruthy())
+        expect(view.getByTestId('attempt-card-review-1')).toHaveTextContent(/Failed/)
+        expect(view.getByTestId('attempt-card-dev-1')).not.toHaveTextContent(/Failed/)
+        expect(view.queryByTestId('multi-agent-working')).toBeNull()
+        expect(await canSend(view)).toBe(true)
+
+        mockPost.mockResolvedValue({ turnId: 't2', status: 'queued' })
+        await act(async () => {
+          await fireEvent.press(view.getByText('Continue from Code review'))
+        })
+        expect(mockPost.mock.calls).toEqual([
+          ['/api/sessions/sess-ma/input', { rerun: { choice: 'continue', runId: 't1' } }],
+        ])
+      })
+
       it('puts the ended line after the answer and names the checks that were overruled', async () => {
         mockConversation = [raw('t1', 'user', 'build it', 0), raw('t1', 'user', 'Approve', 1), raw('t1', 'assistant', 'built', 2)]
         mockSession.currentTurnId = null
