@@ -182,6 +182,21 @@
       "changesRequested": "Asked for changes",
       "stopped": "Stopped",
       "failed": "Failed"
+    },
+    "waitingForWorker": "Waiting for the worker…",
+    "outOfDate": "Can't reach the worker. These steps may be out of date.",
+    "stopRun": "Stop run",
+    "stopFailed": "Couldn't stop the run. Check your connection and try again.",
+    "stopUnsupported": "This worker can't stop a run. End the session instead.",
+    "ended": {
+      "finished": "Run finished",
+      "stopped": "Run stopped",
+      "failed": "Run failed",
+      "failedAt": "Run failed at {{step}}",
+      "other": "Run ended",
+      "overruled": "Overruled: {{steps}}",
+      "runAgain": "Run again from the start",
+      "continueFrom": "Continue from {{step}}"
     }
   }
 }

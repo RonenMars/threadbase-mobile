@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ActivityIndicator, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native'
 import Reanimated from 'react-native-reanimated'
 import { FlashList } from '@shopify/flash-list'
+import type { RerunChoice, RunEnding } from '@threadbase-sh/agent-types'
 import { useQueryClient } from '@tanstack/react-query'
 import { useRouter } from 'expo-router'
 import { useTranslation } from 'react-i18next'
@@ -11,10 +12,11 @@ import { useConversation } from '@/hooks/useConversations'
 import { useSessionDetail } from '@/hooks/useSession'
 import { useSessionActions } from '@/hooks/useSessionActions'
 import { useQuestionAnswer } from '@/hooks/useQuestionAnswer'
-import { runStateKey, useRunState } from '@/hooks/useRunState'
+import { runStateKey, useRunState, type RunRead } from '@/hooks/useRunState'
 import { useKeyboardInset } from '@/hooks/useKeyboardInset'
 import { CHAT_ANCHOR, VIRTUALIZED_LIST_PROPS, useVirtualizedMessageList } from '@/hooks/useVirtualizedMessageList'
 import { AttemptCard } from '@/components/conversation/AttemptCard'
+import { RunEndedRow } from '@/components/conversation/RunEndedRow'
 import { RunStepStrip } from '@/components/conversation/RunStepStrip'
 import { MessageItem } from '@/components/conversation/MessageItem'
 import { HistoryLoadBoundary } from '@/components/conversation/HistoryLoadBoundary'
@@ -35,7 +37,16 @@ interface Props {
 
 type MessageRow = { kind: 'message'; id: string; message: Message; turnId?: string }
 type AttemptRow = { kind: 'attempt'; id: string; attempt: RunAttempt; label: string; sentBackBy?: string }
-type Row = MessageRow | AttemptRow | { kind: 'failure'; id: string; reason: string | null }
+type EndedRow = {
+  kind: 'ended'
+  id: string
+  ending: RunEnding
+  failedStep?: string
+  reason?: string | null
+  overruled?: string[]
+  continueFrom?: string
+}
+type Row = MessageRow | AttemptRow | EndedRow | { kind: 'failure'; id: string; reason: string | null }
 
 /** A turn this view saw start: from our own accepted POST, or a stage frame. */
 interface OpenTurn {
@@ -50,8 +61,9 @@ const DEFAULT_RETRY_AFTER_MS = 1000
 
 // Live failure reasons by `${serverId}:${sessionId}`, outside the component so a
 // remount still shows them. The streamer does not persist them, so an app reload
-// falls back to the generic "ended without an answer" row.
-const failureReasonsBySession = new Map<string, ReadonlyMap<string, string>>()
+// falls back to the generic "ended without an answer" row. A null is a run that was
+// stopped: the run state only tells so until the next run starts.
+const failureReasonsBySession = new Map<string, ReadonlyMap<string, string | null>>()
 
 export function __resetFailureReasonsForTests() {
   failureReasonsBySession.clear()
@@ -101,12 +113,15 @@ function sendErrorText(error: SendError, t: TFunction<'conversation'>): string {
   }
 }
 
+function stepName(run: LiveRunState, id: string, language: string): string {
+  return stepLabel(run.steps.find((step) => step.id === id) ?? { id }, language)
+}
+
 /** The run's attempts as rows. A decision has none: its card and its answer are in the chat already. */
 function attemptRows(run: LiveRunState, language: string): AttemptRow[] {
-  const steps = new Map(run.steps.map((step) => [step.id, step]))
-  const labelOf = (id: string) => stepLabel(steps.get(id) ?? { id }, language)
+  const labelOf = (id: string) => stepName(run, id, language)
   return run.attempts
-    .filter((attempt) => steps.get(attempt.step)?.kind !== 'decision')
+    .filter((attempt) => run.steps.find((step) => step.id === attempt.step)?.kind !== 'decision')
     .map((attempt) => ({
       kind: 'attempt',
       id: `attempt-${run.turnId}-${attempt.step}-${attempt.attempt}`,
@@ -114,6 +129,26 @@ function attemptRows(run: LiveRunState, language: string): AttemptRow[] {
       label: labelOf(attempt.step),
       sentBackBy: attempt.sentBackBy ? labelOf(attempt.sentBackBy) : undefined,
     }))
+}
+
+/** How the run ended, or nothing while it has not. */
+function endedRow(run: RunRead, reason: string | null | undefined, language: string): EndedRow | undefined {
+  if (!run.ending) return undefined
+  const row: EndedRow = { kind: 'ended', id: `ended-${run.turnId}`, ending: run.ending, reason }
+  if (run.stale) return row
+  const failed = run.attempts.find((attempt) => attempt.status === 'failed')
+  const last = run.attempts.at(-1)?.step
+  // The worker keeps results to continue from only past the first step, and only while it still answers for the run.
+  const canRerun =
+    (run.ending === 'stopped' || run.ending === 'failed') &&
+    !run.outOfDate &&
+    run.steps.findIndex((step) => step.id === last) > 0
+  return {
+    ...row,
+    failedStep: failed && stepName(run, failed.step, language),
+    overruled: run.overruled.map((id) => stepName(run, id, language)),
+    continueFrom: canRerun && last ? stepName(run, last, language) : undefined,
+  }
 }
 
 /**
@@ -147,12 +182,16 @@ export function MultiAgentConversationView({ serverId, sessionId }: Props) {
   const [live, setLive] = useState<MessageRow[]>([])
   const [open, setOpen] = useState<OpenTurn | null>(null)
   const sessionKey = `${serverId}:${sessionId}`
-  const [failureReasons, setFailureReasons] = useState<ReadonlyMap<string, string>>(
+  const [failureReasons, setFailureReasons] = useState<ReadonlyMap<string, string | null>>(
     () => failureReasonsBySession.get(sessionKey) ?? new Map(),
   )
   useEffect(() => {
     failureReasonsBySession.set(sessionKey, failureReasons)
   }, [sessionKey, failureReasons])
+  const stoppedTurn = run?.ending === 'stopped' ? run.turnId : undefined
+  if (stoppedTurn && !failureReasons.has(stoppedTurn)) {
+    setFailureReasons(new Map(failureReasons).set(stoppedTurn, null))
+  }
   // False until history and session state were fetched after mount: the persisted
   // history may predate an answer, which would read as a turn that ended without one.
   const [fresh, setFresh] = useState(false)
@@ -268,8 +307,9 @@ export function MultiAgentConversationView({ serverId, sessionId }: Props) {
           refetchRun()
           // Worker drafts and reviewer notes are internal; only the done answer is the reply.
           if (msg.stage !== 'done') return
-          const id = `live-${msg.turnId}`
-          setLive((prev) => [...prev, { kind: 'message', id, turnId: msg.turnId, message: textMessage(id, 'assistant', msg.content) }])
+          // A stopped run has no answer.
+          if (msg.content) setLive((prev) => [...prev, { kind: 'message', id: `live-${msg.turnId}`, turnId: msg.turnId, message: textMessage(`live-${msg.turnId}`, 'assistant', msg.content) }])
+          if (msg.ending === 'stopped') setFailureReasons((prev) => new Map(prev).set(msg.turnId, null))
           setOpen((prev) => closeTurn(prev, msg.turnId))
           refetchHistory()
         }),
@@ -314,13 +354,18 @@ export function MultiAgentConversationView({ serverId, sessionId }: Props) {
       out.push(...attempts)
       attempts = []
     }
-    messageRows.forEach((row, i) => {
+    const savedReason = messageRows.find((row) => row.message.failed === true && row.turnId === run?.turnId)
+    // The line about the run's ending says what a failure row would.
+    const ended =
+      run &&
+      endedRow(run, failureReasons.get(run.turnId) ?? (savedReason && messageText(savedReason.message)), language)
+    const placeMessage = (row: MessageRow, i: number) => {
       const ofRun = row.turnId != null && row.turnId === run?.turnId
       // The attempts follow the run's prompt, and come before its answer when the prompt is on an older page.
       if (ofRun && row.message.role !== 'user') placeAttempts()
       // A persisted failure is the failure row; it already follows its own prompt.
       if (row.message.failed === true) {
-        out.push({ kind: 'failure', id: `failure-${row.id}`, reason: messageText(row.message) || null })
+        if (!(ofRun && ended)) out.push({ kind: 'failure', id: `failure-${row.id}`, reason: messageText(row.message) || null })
         return
       }
       out.push(row)
@@ -329,12 +374,23 @@ export function MultiAgentConversationView({ serverId, sessionId }: Props) {
       // An assistant row after the prompt (answer or failed) means no live or generic row.
       const next = messageRows[i + 1]
       if (next && next.message.role !== 'user') return
+      if (ofRun && ended) return
       const reason = row.turnId ? failureReasons.get(row.turnId) : undefined
+      if (reason === null) {
+        out.push({ kind: 'ended', id: `ended-${row.id}`, ending: 'stopped' })
+        return
+      }
       if (next || reason != null || (atRest && fresh)) {
         out.push({ kind: 'failure', id: `failure-${row.id}`, reason: reason ?? null })
       }
+    }
+    const lastOfRun = messageRows.map((row) => row.turnId != null && row.turnId === run?.turnId).lastIndexOf(true)
+    messageRows.forEach((row, i) => {
+      placeMessage(row, i)
+      if (ended && i === lastOfRun) out.push(ended)
     })
     placeAttempts()
+    if (ended && lastOfRun === -1) out.push(ended)
     return out
   }, [messageRows, failureReasons, atRest, fresh, run, liveRun, language])
 
@@ -342,13 +398,12 @@ export function MultiAgentConversationView({ serverId, sessionId }: Props) {
   const [sending, setSending] = useState(false)
   const [sendError, setSendError] = useState<SendError | null>(null)
 
-  const send = useCallback(async () => {
-    const text = draft.trim()
-    if (!text || sending) return
+  const startTurn = useCallback(async (body: { text: string } | { rerun: RerunChoice }) => {
+    if (sending) return
     setSending(true)
     setSendError(null)
     const api = createApiForServer(serverId)
-    const post = () => api.post<{ turnId?: string } | undefined>(`/api/sessions/${sessionId}/input`, { text })
+    const post = () => api.post<{ turnId?: string } | undefined>(`/api/sessions/${sessionId}/input`, body)
     try {
       let res
       try {
@@ -358,20 +413,28 @@ export function MultiAgentConversationView({ serverId, sessionId }: Props) {
         await new Promise((resolve) => setTimeout(resolve, err.retryAfterMs ?? DEFAULT_RETRY_AFTER_MS))
         res = await post()
       }
-      setDraft('')
       const turnId = typeof res?.turnId === 'string' ? res.turnId : null
       setOpen({ turnId })
-      const id = turnId ? `${turnId}-user` : `sent-${Date.now()}`
-      setLive((prev) => [...prev, { kind: 'message', id, turnId: turnId ?? undefined, message: textMessage(id, 'user', text) }])
-      refetchHistory()
+      // The streamer writes the line of a rerun itself.
+      if ('text' in body) {
+        const id = turnId ? `${turnId}-user` : `sent-${Date.now()}`
+        setDraft('')
+        setLive((prev) => [...prev, { kind: 'message', id, turnId: turnId ?? undefined, message: textMessage(id, 'user', body.text) }])
+      }
+      // No frame announces the new turn's lock, and the stop button goes by it.
+      void resync()
     } catch (err) {
       const code = err instanceof NetworkError ? err.code : undefined
       setSendError(code === 'SESSION_BUSY' ? 'busy' : code === 'SESSION_HISTORY_FULL' ? 'historyFull' : 'failed')
     } finally {
       setSending(false)
     }
-  }, [draft, sending, serverId, sessionId, refetchHistory])
+  }, [sending, serverId, sessionId, resync])
 
+  const send = () => {
+    const text = draft.trim()
+    if (text) void startTurn({ text })
+  }
 
   const selectOption = useCallback(
     (questionIndex: number, optionIndex: number) => {
@@ -398,6 +461,20 @@ export function MultiAgentConversationView({ serverId, sessionId }: Props) {
               <Text style={styles.failureReason}>{item.reason ?? t('multiAgent.turnEndedWithoutAnswer')}</Text>
             </View>
           )
+        case 'ended':
+          return (
+            <RunEndedRow
+              ending={item.ending}
+              failedStep={item.failedStep}
+              reason={item.reason}
+              overruled={item.overruled}
+              continueFrom={item.continueFrom}
+              disabled={busy || sending}
+              onRerun={(choice) => {
+                if (runTurnId) void startTurn({ rerun: { choice, runId: runTurnId } })
+              }}
+            />
+          )
         case 'attempt':
           return (
             <AttemptCard
@@ -423,15 +500,21 @@ export function MultiAgentConversationView({ serverId, sessionId }: Props) {
           return <MessageItem message={item.message} isLast={false} />
       }
     },
-    [styles, t, router, serverId, sessionId, runTurnId],
+    [styles, t, router, serverId, sessionId, runTurnId, busy, sending, startTurn],
   )
 
   const runningStep = liveRun?.attempts.find((a) => a.status === 'running')?.step
-  const runningLabel = runningStep
-    ? t('multiAgent.runningStep', {
-        step: stepLabel(liveRun?.steps.find((s) => s.id === runningStep) ?? { id: runningStep }, language),
-      })
-    : stageLabel(open, t)
+  // No event of this turn yet: nothing has picked it up, as far as anyone can tell.
+  const awaitingWorker =
+    currentTurnId != null &&
+    open?.stage === undefined &&
+    liveRun?.turnId !== currentTurnId &&
+    (open != null || run?.stale === true)
+  const runningLabel = awaitingWorker
+    ? t('multiAgent.waitingForWorker')
+    : liveRun && runningStep
+      ? t('multiAgent.runningStep', { step: stepName(liveRun, runningStep, language) })
+      : stageLabel(open, t)
   const footer = activeQuestion ? (
     <QuestionCard block={activeQuestion} onSelect={selectOption} busy={answerBusy} />
   ) : turnOpen ? (
@@ -448,7 +531,12 @@ export function MultiAgentConversationView({ serverId, sessionId }: Props) {
   return (
     <Reanimated.View style={[styles.container, keyboardInset]} testID="multi-agent-conversation">
       {liveRun ? <RunStepStrip run={liveRun} /> : null}
-      {run?.stale ? <Text style={styles.stepsGone} testID="run-steps-gone">{t('multiAgent.stepsGone')}</Text> : null}
+      {liveRun?.outOfDate && !liveRun.ending ? (
+        <Text style={styles.runNote} testID="run-out-of-date">{t('multiAgent.outOfDate')}</Text>
+      ) : null}
+      {run?.stale && session?.flow && !turnOpen ? (
+        <Text style={styles.runNote} testID="run-steps-gone">{t('multiAgent.stepsGone')}</Text>
+      ) : null}
       <FlashList
         {...VIRTUALIZED_LIST_PROPS}
         testID="multi-agent-conversation-list"
@@ -483,7 +571,7 @@ export function MultiAgentConversationView({ serverId, sessionId }: Props) {
           testID="multi-agent-input"
         />
         <TouchableOpacity
-          onPress={() => void send()}
+          onPress={send}
           disabled={sendDisabled}
           accessibilityRole="button"
           accessibilityLabel={t('multiAgent.send')}
@@ -500,7 +588,7 @@ export function MultiAgentConversationView({ serverId, sessionId }: Props) {
 function makeStyles(theme: Theme) {
   return StyleSheet.create({
     container: { flex: 1, backgroundColor: theme.bg.primary },
-    stepsGone: { color: theme.text.secondary, fontSize: font.sm, paddingHorizontal: spacing.md, paddingVertical: spacing.sm },
+    runNote: { color: theme.text.secondary, fontSize: font.sm, paddingHorizontal: spacing.md, paddingVertical: spacing.sm },
     failure: {
       marginHorizontal: spacing.md,
       marginVertical: spacing.sm,

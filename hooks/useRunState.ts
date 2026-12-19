@@ -1,7 +1,11 @@
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { getAttemptOutput, getRunState } from '@/services/api-client'
+import type { LiveRunState, RunState } from '@/types/api'
 
 export const runStateKey = (serverId: string, sessionId: string) => ['run', serverId, sessionId]
+
+/** `outOfDate`: the worker no longer answers for this run, so these are the steps as last read. */
+export type RunRead = (LiveRunState & { outOfDate?: boolean }) | Extract<RunState, { stale: true }>
 
 /**
  * The session's latest run as the server has it. The worker writes a step into it
@@ -9,9 +13,15 @@ export const runStateKey = (serverId: string, sessionId: string) => ['run', serv
  * enough, and nothing has to be pieced together from the frames themselves.
  */
 export function useRunState(serverId: string, sessionId: string) {
+  const qc = useQueryClient()
   return useQuery({
     queryKey: runStateKey(serverId, sessionId),
-    queryFn: () => getRunState(serverId, sessionId),
+    queryFn: async (): Promise<RunRead | null> => {
+      const read = await getRunState(serverId, sessionId)
+      const prev = qc.getQueryData<RunRead | null>(runStateKey(serverId, sessionId))
+      if (!read?.stale || !prev || prev.stale || prev.turnId !== read.turnId) return read
+      return { ...prev, outOfDate: true, ending: read.ending ?? prev.ending }
+    },
     staleTime: 0,
     retry: false,
     meta: { persist: false, silentError: true },

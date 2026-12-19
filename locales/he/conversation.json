@@ -185,6 +185,21 @@
       "changesRequested": "ביקש שינויים",
       "stopped": "נעצר",
       "failed": "נכשל"
+    },
+    "waitingForWorker": "ממתין ל-worker…",
+    "outOfDate": "אין קשר עם ה-worker. ייתכן שהשלבים האלה לא מעודכנים.",
+    "stopRun": "עצור את ההרצה",
+    "stopFailed": "לא ניתן לעצור את ההרצה. בדוק את החיבור ונסה שוב.",
+    "stopUnsupported": "ה-worker הזה לא יכול לעצור הרצה. סיים את הסשן במקום זאת.",
+    "ended": {
+      "finished": "ההרצה הסתיימה",
+      "stopped": "ההרצה נעצרה",
+      "failed": "ההרצה נכשלה",
+      "failedAt": "ההרצה נכשלה בשלב {{step}}",
+      "other": "ההרצה הגיעה לסופה",
+      "overruled": "אושרו למרות ההתנגדות: {{steps}}",
+      "runAgain": "הרץ שוב מההתחלה",
+      "continueFrom": "המשך מהשלב {{step}}"
     }
   }
 }

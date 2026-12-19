@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { createApiForServer, isAnswerRefusedError, isPermissionAnswerRejectedError, isPromptClosedError, isPromptFormNotReadyError, isPromptPartlyAnsweredError, isPromptPendingError, isPromptStaleError, isQuestionClosedError, handoffSession, NetworkError, NotFoundError, stopSession, stopSessionWhenIdle } from '@/services/api-client'
+import { cancelRun as postCancelRun, createApiForServer, isAnswerRefusedError, isPermissionAnswerRejectedError, isPromptClosedError, isPromptFormNotReadyError, isPromptPartlyAnsweredError, isPromptPendingError, isPromptStaleError, isQuestionClosedError, handoffSession, NetworkError, NotFoundError, stopSession, stopSessionWhenIdle } from '@/services/api-client'
 import { START_SESSION_TIMEOUT_MS } from '@/hooks/useBrowse'
 import type { QuestionAnswers, Session } from '@/types/api'
 import type { ResumeConversationResponse } from '@/types/projectChat'
@@ -276,6 +276,14 @@ export function useSessionActions(serverId: string, sessionId: string) {
     onSuccess: refreshAfterEnd,
   })
 
+  // Ends the run, never the session. How it ended comes back through the run's own frames.
+  const cancelRun = useMutation({
+    mutationFn: () => postCancelRun(serverId, sessionId),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['session', serverId, sessionId] })
+    },
+  })
+
   // No retries at either layer: a replayed arm that lands after the turn ended
   // cuts the next one.
   const stopWhenIdle = useMutation({
@@ -292,5 +300,5 @@ export function useSessionActions(serverId: string, sessionId: string) {
     onSettled: refreshAfterEnd,
   })
 
-  return { sendInput, sendKeys, sendRawKey, respondToQuestion, answerPermission, answerPrompt, setModel, setEffort, adoptSession, resume, forkSession, stopSession: stopSessionMutation, stopWhenIdle, handoff }
+  return { sendInput, sendKeys, sendRawKey, respondToQuestion, answerPermission, answerPrompt, setModel, setEffort, adoptSession, resume, forkSession, stopSession: stopSessionMutation, stopWhenIdle, cancelRun, handoff }
 }

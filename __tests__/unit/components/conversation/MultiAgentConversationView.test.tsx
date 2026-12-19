@@ -29,7 +29,7 @@ const mockPush = jest.fn()
 const mockAcquire = jest.fn()
 const mockRelease = jest.fn()
 let mockConversation: RawMsg[] = []
-let mockSession: { id: string; status: string; multiAgent: boolean; currentTurnId?: string | null } = {
+let mockSession: { id: string; status: string; multiAgent: boolean; currentTurnId?: string | null; flow?: { name: string } } = {
   id: 'sess-ma',
   status: 'waiting_input',
   multiAgent: true,
@@ -249,7 +249,7 @@ describe('MultiAgentConversationView', () => {
     expect(mockPost).toHaveBeenCalledWith('/api/sessions/sess-ma/input', { text: 'hello' })
     expect(view.getByText('hello')).toBeTruthy()
     expect(view.getByTestId('multi-agent-working')).toBeTruthy()
-    expect(view.getByText('Working…')).toBeTruthy()
+    expect(view.getByText('Waiting for the worker…')).toBeTruthy()
     expect(view.queryByText('This turn failed')).toBeNull()
 
     await emit('agent_output', { sessionId: 'sess-ma', turnId: 't1', role: 'signoff', content: 'hi back', stage: 'done' })
@@ -881,7 +881,8 @@ describe('MultiAgentConversationView', () => {
       mockRun = liveRun({ attempts: [{ step: 'dev', attempt: 1, status: 'failed' }], ending: 'failed' })
       await emit('turn_failure', { sessionId: 'sess-ma', turnId: 't1', reason: 'it broke' })
       await waitFor(() => expect(view.getByText('Failed')).toBeTruthy())
-      expect(order(view, ['build it', 'dev · attempt 1'])).toEqual(['build it', 'dev · attempt 1', 'This turn failed'])
+      const texts = ['build it', 'dev · attempt 1', 'Run failed at dev']
+      expect(order(view, texts)).toEqual(texts)
       expect(view.getByText('it broke')).toBeTruthy()
     })
 
@@ -1001,6 +1002,7 @@ describe('MultiAgentConversationView', () => {
 
     it('says the step list is gone once the worker dropped the run, and keeps the conversation (AE15)', async () => {
       mockConversation = [raw('t1', 'user', 'build it', 0), raw('t1', 'assistant', 'built', 1)]
+      mockSession = { ...mockSession, currentTurnId: null, flow: { name: 'build-feature' } }
       mockRun = { turnId: 't1', stale: true, ending: 'finished' }
       const view = await renderView()
       await waitFor(() => expect(view.getByText('The step list is no longer available for this run.')).toBeTruthy())
@@ -1015,6 +1017,257 @@ describe('MultiAgentConversationView', () => {
       await reconnect()
       await emit('agent_output', { sessionId: 'sess-ma', turnId: 't1', role: 'worker', content: 'built live', stage: 'done' })
       expect(view.getByText('built live')).toBeTruthy()
+    })
+
+    describe('how a run ended', () => {
+      const devDone = { step: 'dev', attempt: 1, status: 'done' } as const
+      const stoppedAtReview = () =>
+        liveRun({ attempts: [devDone, { step: 'review', attempt: 1, status: 'stopped' }], ending: 'stopped' })
+      const stopFrame = { sessionId: 'sess-ma', turnId: 't1', role: 'worker', content: '', stage: 'done', ending: 'stopped' }
+      const canSend = async (view: View) => {
+        await fireEvent.changeText(view.getByTestId('multi-agent-input'), 'next')
+        return !sendDisabled(view)
+      }
+
+      it('takes the card down, says stopped and opens the box when a run is stopped at a card (AE16)', async () => {
+        mockSession.status = 'waiting_input'
+        mockRun = liveRun({ attempts: [devDone, { step: 'approve', attempt: 1, status: 'running' }] })
+        const view = await renderView()
+        await emit('permission', signoffGate)
+        expect(view.getByText('Approve')).toBeTruthy()
+        expect(await canSend(view)).toBe(false)
+
+        mockRun = liveRun({ attempts: [devDone, { step: 'approve', attempt: 1, status: 'stopped' }], ending: 'stopped' })
+        mockSession = { ...mockSession, currentTurnId: null }
+        await emit('permission_cancelled', { sessionId: 'sess-ma' })
+        await emit('agent_output', stopFrame)
+        await waitFor(() => expect(view.getByText('Run stopped')).toBeTruthy())
+        expect(view.queryByText('Approve')).toBeNull()
+        expect(view.queryByText('This turn failed')).toBeNull()
+        expect(await canSend(view)).toBe(true)
+      })
+
+      it('says stopped from the frame alone when the run cannot be read again', async () => {
+        mockRun = liveRun()
+        const view = await renderView()
+        mockSession = { ...mockSession, currentTurnId: null }
+        await emit('agent_output', stopFrame)
+        await waitFor(() => expect(view.getByText('Run stopped')).toBeTruthy())
+        expect(view.queryByText('This turn failed')).toBeNull()
+      })
+
+      it('adds no empty answer for a stopped run', async () => {
+        mockRun = liveRun()
+        const view = await renderView()
+        mockRun = stoppedAtReview()
+        await emit('agent_output', stopFrame)
+        await waitFor(() => expect(view.getByText('Run stopped')).toBeTruthy())
+        const rows: { kind: string }[] = view.getByTestId('multi-agent-conversation-list').props.data
+        expect(rows.map((r) => r.kind)).toEqual(['message', 'attempt', 'attempt', 'ended'])
+      })
+
+      it.each([
+        ['Run again from the start', 'start'],
+        ['Continue from Code review', 'continue'],
+      ])('"%s" starts a run by the id of the stopped one, without text (AE19)', async (label, choice) => {
+        mockPost.mockResolvedValue({ turnId: 't2', status: 'queued' })
+        mockSession.currentTurnId = null
+        mockRun = stoppedAtReview()
+        const view = await renderView()
+        mockConversation = [...mockConversation, raw('t2', 'user', `streamer: ${label}`, 1)]
+        mockSession = { ...mockSession, currentTurnId: 't2' }
+        mockRun = { turnId: 't2', stale: true }
+        await fireEvent.changeText(view.getByTestId('multi-agent-input'), 'half a thought')
+        await act(async () => {
+          await fireEvent.press(view.getByText(label))
+        })
+        expect(view.getByTestId('multi-agent-input').props.value).toBe('half a thought')
+        expect(mockPost).toHaveBeenCalledTimes(1)
+        expect(mockPost).toHaveBeenCalledWith('/api/sessions/sess-ma/input', { rerun: { choice, runId: 't1' } })
+        // The line in the chat is the streamer's own; the stopped run before it stays stopped.
+        await waitFor(() => expect(view.getByText(`streamer: ${label}`)).toBeTruthy())
+        expect(view.queryByText(label)).toBeNull()
+        expect(view.getByText('Run stopped')).toBeTruthy()
+        expect(view.queryByText('This turn failed')).toBeNull()
+        expect(view.getByTestId('multi-agent-working')).toHaveTextContent('Waiting for the worker…')
+      })
+
+      it('takes no second rerun tap before the new run shows', async () => {
+        mockPost.mockResolvedValue({ turnId: 't2', status: 'queued' })
+        mockSession.currentTurnId = null
+        mockRun = stoppedAtReview()
+        const view = await renderView()
+        for (const id of ['run-again-continue', 'run-again-start']) {
+          await act(async () => {
+            await fireEvent.press(view.getByTestId(id))
+          })
+        }
+        expect(mockPost).toHaveBeenCalledTimes(1)
+      })
+
+      it('shows how the run ended when its messages are on an older page', async () => {
+        mockConversation = []
+        mockSession.currentTurnId = null
+        mockRun = stoppedAtReview()
+        const view = await renderView()
+        await waitFor(() => expect(view.getByText('Run stopped')).toBeTruthy())
+      })
+
+      it('names the running step after a send whose first frame was missed', async () => {
+        mockConversation = []
+        mockSession.currentTurnId = null
+        mockPost.mockResolvedValue({ turnId: 't1', status: 'queued' })
+        const view = await renderView()
+        mockRun = liveRun()
+        await send(view, 'build it')
+        await waitFor(() => expect(view.getByTestId('multi-agent-working')).toHaveTextContent('Running dev…'))
+      })
+
+      it('keeps a typed draft when a rerun button is tapped, and shows why it was refused', async () => {
+        mockPost.mockRejectedValue(new NetworkError('full', 'SESSION_HISTORY_FULL', undefined, 413))
+        mockSession.currentTurnId = null
+        mockRun = stoppedAtReview()
+        const view = await renderView()
+        await fireEvent.changeText(view.getByTestId('multi-agent-input'), 'half a thought')
+        await act(async () => {
+          await fireEvent.press(view.getByText('Run again from the start'))
+        })
+        expect(view.getByTestId('multi-agent-send-error')).toBeTruthy()
+        expect(view.getByTestId('multi-agent-input').props.value).toBe('half a thought')
+      })
+
+      it.each<[string, RunState]>([
+        ['stopped at its first step', liveRun({ attempts: [{ step: 'dev', attempt: 1, status: 'stopped' }], ending: 'stopped' })],
+        ['stopped before any step', liveRun({ attempts: [], ending: 'stopped' })],
+        ['finished', liveRun({ attempts: [devDone, { step: 'review', attempt: 1, status: 'done' }], ending: 'finished' })],
+        ['stopped, with results that can no longer be read', { turnId: 't1', stale: true, ending: 'stopped' }],
+      ])('offers no rerun for a run that %s', async (_, run) => {
+        mockSession.currentTurnId = null
+        mockRun = run
+        const view = await renderView()
+        await waitFor(() => expect(view.getByTestId('run-ended')).toBeTruthy())
+        expect(view.queryByText('Run again from the start')).toBeNull()
+        expect(view.queryByText(/^Continue from/)).toBeNull()
+      })
+
+      it('shows the failing step and the reason, live and from the saved turn', async () => {
+        mockRun = liveRun()
+        const view = await renderView()
+        mockRun = liveRun({ attempts: [devDone, { step: 'review', attempt: 1, status: 'failed' }], ending: 'failed' })
+        await emit('turn_failure', { sessionId: 'sess-ma', turnId: 't1', reason: 'the reviewer broke' })
+        await waitFor(() => expect(view.getByText('Run failed at Code review')).toBeTruthy())
+        expect(view.getByText('the reviewer broke')).toBeTruthy()
+        expect(view.getByText('Continue from Code review')).toBeTruthy()
+
+        mockConversation = [...mockConversation, raw('t1', 'assistant', 'saved reason', 1, true)]
+        await reconnect()
+        await waitFor(() => expect(view.getAllByTestId('run-ended')).toHaveLength(1))
+        expect(view.queryByText('This turn failed')).toBeNull()
+        await view.unmount()
+        __resetFailureReasonsForTests()
+        const reopened = await renderView()
+        await waitFor(() => expect(reopened.getByText('saved reason')).toBeTruthy())
+        expect(reopened.getByText('Run failed at Code review')).toBeTruthy()
+        expect(reopened.queryByText('This turn failed')).toBeNull()
+      })
+
+      it('puts the ended line after the answer and names the checks that were overruled', async () => {
+        mockConversation = [raw('t1', 'user', 'build it', 0), raw('t1', 'user', 'Approve', 1), raw('t1', 'assistant', 'built', 2)]
+        mockSession.currentTurnId = null
+        mockRun = liveRun({ attempts: [devDone], ending: 'finished', overruled: ['review'] })
+        const view = await renderView()
+        const texts = ['build it', 'dev · attempt 1', 'Approve', 'built', 'Run finished']
+        expect(order(view, texts)).toEqual(texts)
+        expect(view.getByText('Overruled: Code review')).toBeTruthy()
+      })
+
+      it('says only that the run ended for an ending it does not know', async () => {
+        mockSession.currentTurnId = null
+        mockRun = JSON.parse(JSON.stringify(stoppedAtReview()).replace('"ending":"stopped"', '"ending":"parked"')) as LiveRunState
+        const view = await renderView()
+        await waitFor(() => expect(view.getByText('Run ended')).toBeTruthy())
+        expect(view.queryByText('Run again from the start')).toBeNull()
+      })
+
+      it('waits for the worker until the first event, then sends a new message after the stop (AE25)', async () => {
+        mockConversation = []
+        mockSession = { ...mockSession, status: 'waiting_input', currentTurnId: null }
+        mockPost.mockResolvedValueOnce({ turnId: 't1', status: 'queued' })
+        const view = await renderView()
+        mockRun = { turnId: 't1', stale: true }
+        mockSession = { ...mockSession, currentTurnId: 't1' }
+        await send(view, 'build it')
+        await waitFor(() => expect(view.getByText('Waiting for the worker…')).toBeTruthy())
+        expect(view.getByTestId('multi-agent-input').props.value).toBe('')
+
+        mockRun = { turnId: 't1', stale: true, ending: 'stopped' }
+        mockSession = { ...mockSession, currentTurnId: null }
+        await emit('agent_output', stopFrame)
+        await waitFor(() => expect(view.getByText('Run stopped')).toBeTruthy())
+        mockPost.mockResolvedValueOnce({ turnId: 't2', status: 'queued' })
+        await send(view, 'again')
+        expect(mockPost).toHaveBeenLastCalledWith('/api/sessions/sess-ma/input', { text: 'again' })
+      })
+
+      it('waits for the worker for a phone that joins before the first event, until a stage frame', async () => {
+        // The flow is the previous run's: the session keeps it.
+        mockSession.flow = { name: 'build-feature' }
+        mockRun = { turnId: 't1', stale: true }
+        const view = await renderView()
+        await waitFor(() => expect(view.getByText('Waiting for the worker…')).toBeTruthy())
+        expect(view.queryByTestId('run-steps-gone')).toBeNull()
+        await emit('session_update', { sessionId: 'sess-ma', turnId: 't1', stage: 'review', stalledSinceMs: 0 })
+        expect(view.getByText('Reviewing…')).toBeTruthy()
+      })
+
+      it('reads the session again after a send, which is what brings the stop button', async () => {
+        mockSession = { ...mockSession, currentTurnId: null }
+        mockConversation = []
+        mockPost.mockResolvedValue({ turnId: 't1', status: 'queued' })
+        const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+        const view = await render(
+          <QueryClientProvider client={qc}>
+            <MultiAgentConversationView serverId="srv1" sessionId="sess-ma" />
+          </QueryClientProvider>,
+        )
+        mockSession = { ...mockSession, currentTurnId: 't1' }
+        await send(view, 'build it')
+        await waitFor(() =>
+          expect(qc.getQueryData<{ currentTurnId: string }>(['session', 'srv1', 'sess-ma'])?.currentTurnId).toBe('t1'),
+        )
+      })
+
+      it('keeps the last known steps and says they may be out of date when the worker cannot be reached', async () => {
+        mockSession.flow = { name: 'build-feature' }
+        mockRun = liveRun({ attempts: [devDone, { step: 'review', attempt: 1, status: 'running' }] })
+        const view = await renderView()
+        expect(view.queryByTestId('run-out-of-date')).toBeNull()
+        mockRun = { turnId: 't1', stale: true }
+        await reconnect()
+        await waitFor(() => expect(view.getByTestId('run-out-of-date')).toBeTruthy())
+        expect(view.getByTestId('attempt-card-dev-1')).toBeTruthy()
+        expect(view.queryByTestId('run-steps-gone')).toBeNull()
+
+        mockRun = { turnId: 't1', stale: true, ending: 'stopped' }
+        await emit('agent_output', stopFrame)
+        await waitFor(() => expect(view.getByText('Run stopped')).toBeTruthy())
+        expect(view.queryByTestId('run-out-of-date')).toBeNull()
+        // Nor can its results be read to continue from.
+        expect(view.queryByText('Continue from Code review')).toBeNull()
+
+        // Another run's steps are never kept for this one.
+        mockRun = { turnId: 't2', stale: true }
+        await reconnect()
+        await waitFor(() => expect(view.queryByTestId('run-step-strip')).toBeNull())
+      })
+
+      it('does not speak of a step list for a run that never had one', async () => {
+        mockConversation = [raw('t1', 'user', 'build it', 0), raw('t1', 'assistant', 'built', 1)]
+        mockSession.currentTurnId = null
+        mockRun = { turnId: 't1', stale: true }
+        const view = await renderView()
+        expect(view.queryByTestId('run-steps-gone')).toBeNull()
+      })
     })
   })
 })
