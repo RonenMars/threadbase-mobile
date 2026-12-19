@@ -37,6 +37,27 @@ describe('useInitialScrollToEnd', () => {
     expect(scrollToEnd).toHaveBeenCalledTimes(2)
   })
 
+  it('releases the pin when scroll offset moves toward older content', async () => {
+    const { result, scrollToEnd } = await setup()
+    await act(() => {
+      result.current.noteScrollOffset(9000)
+      result.current.noteScrollOffset(8000)
+      result.current.stickToEnd()
+    })
+    expect(scrollToEnd).not.toHaveBeenCalled()
+  })
+
+  it('keeps the pin when scroll offset stays or increases', async () => {
+    const { result, scrollToEnd } = await setup()
+    await act(() => {
+      result.current.noteScrollOffset(8000)
+      result.current.noteScrollOffset(8000)
+      result.current.noteScrollOffset(8100)
+      result.current.stickToEnd()
+    })
+    expect(scrollToEnd).toHaveBeenCalledWith({ animated: false })
+  })
+
   it('does not scroll when disabled (anchored search)', async () => {
     const { result, scrollToEnd } = await setup(false)
     await act(() => {
