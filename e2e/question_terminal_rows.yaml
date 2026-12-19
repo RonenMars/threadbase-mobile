@@ -62,11 +62,14 @@ appId: com.ronenmars.threadbase
       id: "question-other-input"
     above:
       text: "Chat about this"
-# A bare "Back" also matches the header's back button.
+# A bare "Back" also matches the header's back button, and on Android the
+# keyboard's own "Back" under the screen.
 - tapOn:
     text: "Back"
     below:
       id: "question-other-input"
+    above:
+      text: "Chat about this"
 - assertNotVisible:
     id: "question-other-input"
 

@@ -165,6 +165,16 @@ appId: com.ronenmars.threadbase
 
             # The save-password dialog can land right after the token Enter and
             # hide the gate from the app's hierarchy; dismiss it before waiting.
+            # It is async, so iOS has to wait for it: the one-shot probe below
+            # missed it on run 49046741202 and the gate wait timed out under it.
+            - runFlow:
+                when:
+                  platform: iOS
+                commands:
+                  - extendedWaitUntil:
+                      visible: "Not Now"
+                      timeout: 5000
+                      optional: true
             - runFlow:
                 when:
                   visible: "Not Now"

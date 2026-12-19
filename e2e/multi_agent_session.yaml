@@ -18,15 +18,13 @@ appId: com.ronenmars.threadbase
 # carries no testID, so relaunch instead: the setting is persisted.
 - tapOn:
     id: "hub-settings-btn"
-- repeat:
-    times: 6
-    while:
-      notVisible:
-        id: "settings-multi-agent-sessions-toggle"
-    commands:
-      - swipe:
-          start: 50%, 90%
-          end: 50%, 20%
+- scrollUntilVisible:
+    element:
+      id: "settings-multi-agent-sessions-toggle"
+    direction: DOWN
+    timeout: 30000
+    speed: 40
+    centerElement: true
 - tapOn:
     id: "settings-multi-agent-sessions-toggle"
 - launchApp:
