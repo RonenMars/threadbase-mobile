@@ -168,6 +168,20 @@
       "review": "Reviewing…",
       "rework": "Reworking…",
       "reworkAttempt": "Reworking, attempt {{attempt}}…"
+    },
+    "attemptTitle": "{{step}} · attempt {{attempt}}",
+    "sentBackBy": "Sent back by {{step}}",
+    "runningStep": "Running {{step}}…",
+    "attemptUnreadableTitle": "Couldn't load the output",
+    "attemptUnreadable": "This attempt may still be running, or the server no longer has its output.",
+    "stepsGone": "The step list is no longer available for this run.",
+    "attemptState": {
+      "notStarted": "Not started",
+      "running": "Running",
+      "done": "Done",
+      "changesRequested": "Asked for changes",
+      "stopped": "Stopped",
+      "failed": "Failed"
     }
   }
 }

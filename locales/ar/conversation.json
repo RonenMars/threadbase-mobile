@@ -180,6 +180,20 @@
       "review": "جارٍ المراجعة…",
       "rework": "جارٍ إعادة العمل…",
       "reworkAttempt": "جارٍ إعادة العمل، المحاولة {{attempt}}…"
+    },
+    "attemptTitle": "{{step}} · المحاولة {{attempt}}",
+    "sentBackBy": "أُعيد من {{step}}",
+    "runningStep": "جارٍ تنفيذ {{step}}…",
+    "attemptUnreadableTitle": "تعذّر تحميل الناتج",
+    "attemptUnreadable": "ربما لا تزال هذه المحاولة قيد التنفيذ، أو لم يعد الخادم يحتفظ بناتجها.",
+    "stepsGone": "لم تعد قائمة الخطوات متاحة لهذا التشغيل.",
+    "attemptState": {
+      "notStarted": "لم تبدأ",
+      "running": "قيد التنفيذ",
+      "done": "اكتملت",
+      "changesRequested": "طلبت تغييرات",
+      "stopped": "أُوقفت",
+      "failed": "فشلت"
     }
   }
 }

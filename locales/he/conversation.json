@@ -171,6 +171,20 @@
       "review": "בבדיקה…",
       "rework": "בתיקון…",
       "reworkAttempt": "בתיקון, ניסיון {{attempt}}…"
+    },
+    "attemptTitle": "{{step}} · ניסיון {{attempt}}",
+    "sentBackBy": "הוחזר על ידי {{step}}",
+    "runningStep": "{{step}} בביצוע…",
+    "attemptUnreadableTitle": "לא ניתן לטעון את הפלט",
+    "attemptUnreadable": "ייתכן שהניסיון עדיין רץ, או שהפלט שלו כבר לא שמור בשרת.",
+    "stepsGone": "רשימת השלבים של ההרצה הזו כבר לא זמינה.",
+    "attemptState": {
+      "notStarted": "לא התחיל",
+      "running": "בביצוע",
+      "done": "הסתיים",
+      "changesRequested": "ביקש שינויים",
+      "stopped": "נעצר",
+      "failed": "נכשל"
     }
   }
 }
