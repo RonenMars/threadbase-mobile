@@ -681,3 +681,73 @@ describe('QuestionCard multi-question form', () => {
     expect(getByTestId('question-card-unsupported')).toBeTruthy()
   })
 })
+
+describe('QuestionCard – an option that accepts a note', () => {
+  const block = mapPermissionToBlock('Is this spec right?', [
+    { index: 1, label: 'Approve' },
+    { index: 2, label: 'Request changes', acceptsNote: true },
+  ], undefined, undefined, 'ck-1', 'gate-1')
+
+  it('opens a note field and sends the option with the text (AE10)', async () => {
+    const onSelect = jest.fn()
+    const view = await render(<QuestionCard block={block} onSelect={onSelect} />)
+    expect(view.queryByTestId('question-note-input')).toBeNull()
+    await fireEvent.press(view.getByLabelText('Request changes'))
+    expect(onSelect).not.toHaveBeenCalled()
+    expect(view.getByLabelText('Request changes').props.accessibilityState.selected).toBe(true)
+    await fireEvent.changeText(view.getByTestId('question-note-input'), ' shorter ')
+    await fireEvent.press(view.getByLabelText('Send'))
+    expect(onSelect.mock.calls).toEqual([[0, 1, 'shorter']])
+  })
+
+  it('sends the option alone when the note is left empty', async () => {
+    const onSelect = jest.fn()
+    const view = await render(<QuestionCard block={block} onSelect={onSelect} />)
+    await fireEvent.press(view.getByLabelText('Request changes'))
+    await fireEvent.changeText(view.getByTestId('question-note-input'), '  ')
+    await fireEvent.press(view.getByLabelText('Send'))
+    expect(onSelect.mock.calls).toEqual([[0, 1]])
+  })
+
+  it('sends an option without a note at once, also while the note field is open', async () => {
+    const onSelect = jest.fn()
+    const view = await render(<QuestionCard block={block} onSelect={onSelect} />)
+    await fireEvent.press(view.getByLabelText('Request changes'))
+    await fireEvent.changeText(view.getByTestId('question-note-input'), 'shorter')
+    await fireEvent.press(view.getByLabelText('Approve'))
+    expect(onSelect.mock.calls).toEqual([[0, 0]])
+    expect(view.queryByTestId('question-note-input')).toBeNull()
+  })
+
+  it('goes back to the options without sending', async () => {
+    const onSelect = jest.fn()
+    const view = await render(<QuestionCard block={block} onSelect={onSelect} />)
+    await fireEvent.press(view.getByLabelText('Request changes'))
+    await fireEvent.press(view.getByLabelText('Back'))
+    expect(view.queryByTestId('question-note-input')).toBeNull()
+    expect(view.getByLabelText('Request changes').props.accessibilityState.selected).toBe(false)
+    expect(onSelect).not.toHaveBeenCalled()
+  })
+
+  it('closes the note field when another question takes the card over', async () => {
+    const view = await render(<QuestionCard block={block} onSelect={jest.fn()} />)
+    await fireEvent.press(view.getByLabelText('Request changes'))
+    await view.rerender(<QuestionCard block={mapPermissionToBlock('Is this plan right?', [
+      { index: 1, label: 'Approve' },
+      { index: 2, label: 'Request changes', acceptsNote: true },
+    ], undefined)} onSelect={jest.fn()} />)
+    expect(view.queryByTestId('question-note-input')).toBeNull()
+  })
+
+  it('locks the field while the answer is on its way and keeps the text', async () => {
+    const onSelect = jest.fn()
+    const view = await render(<QuestionCard block={block} onSelect={onSelect} />)
+    await fireEvent.press(view.getByLabelText('Request changes'))
+    await fireEvent.changeText(view.getByTestId('question-note-input'), 'shorter')
+    await view.rerender(<QuestionCard block={block} onSelect={onSelect} busy />)
+    expect(view.getByTestId('question-note-input').props.editable).toBe(false)
+    expect(view.getByTestId('question-note-input').props.value).toBe('shorter')
+    await fireEvent.press(view.getByLabelText('Send'))
+    expect(onSelect).not.toHaveBeenCalled()
+  })
+})

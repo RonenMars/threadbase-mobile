@@ -125,6 +125,7 @@
   "common.json:question.typeSomething": "c859dc4ec3b1",
   "common.json:question.chatAboutThis": "102176ec87dd",
   "common.json:question.otherPlaceholder": "2dd63e83ad1a",
+  "common.json:question.notePlaceholder": "c9414f7e6bae",
   "common.json:question.send": "9bc2575c3930",
   "common.json:question.formNext": "bc981983e7f5",
   "common.json:question.formReview": "76fb54e20550",

@@ -272,6 +272,16 @@ const question: QuestionWsMessage = {
   ],
 }
 
+describe('useQuestionAnswer – a note beside the option', () => {
+  it('hands the note on with the option', async () => {
+    const { result, answerPermission } = await setup()
+    await act(() => __wsTest.emit('permission', gate))
+    await act(async () => { await result.current.handleAnswerPermission(1, 'shorter') })
+
+    expect(answerPermission.mutateAsync).toHaveBeenCalledWith(expect.objectContaining({ optionIndex: 1, text: 'shorter' }))
+  })
+})
+
 describe('useQuestionAnswer – an answer the server refuses to write', () => {
   // 400 unsupported_prompt_shape / incomplete_answer: the question is still
   // open on the host and can be answered in the terminal. Clearing the card

@@ -95,8 +95,10 @@ export function useSessionActions(serverId: string, sessionId: string) {
     // the call sites read to tell a benign close from a real failure.
     retry: (count: number, err: Error) =>
       err instanceof NetworkError && !isPermissionAnswerRejectedError(err) && count < 2,
-    mutationFn: async (vars: { contentKey?: string; gateId?: string; optionIndex: number; keys: string | null }) => {
+    mutationFn: async (vars: { contentKey?: string; gateId?: string; optionIndex: number; keys: string | null; text?: string }) => {
       const sendKeysFallback = () => {
+        // Keystrokes carry no note, and sending without it would lose it unseen.
+        if (vars.text !== undefined) throw new Error('This server cannot take a note with the answer')
         if (vars.keys === null) {
           // A plain Error, not NetworkError: this never touched the network, so the
           // retry predicate's `instanceof NetworkError` check must be false, not just
@@ -116,6 +118,7 @@ export function useSessionActions(serverId: string, sessionId: string) {
           contentKey: vars.contentKey,
           optionIndex: vars.optionIndex,
           ...(vars.gateId !== undefined ? { gateId: vars.gateId } : {}),
+          ...(vars.text !== undefined ? { text: vars.text } : {}),
         })
       } catch (err) {
         if (!(err instanceof NotFoundError)) throw err

@@ -775,6 +775,69 @@ describe('MultiAgentConversationView', () => {
     )
   })
 
+  describe('a card that takes a note', () => {
+    const noteGate = (gateId: string) => ({
+      ...signoffGate,
+      prompt: 'What now?',
+      options: [{ index: 1, label: 'Continue' }, { index: 2, label: 'Try again', acceptsNote: true }],
+      gateId,
+    })
+    const typeNote = async (view: View) => {
+      await fireEvent.press(view.getByText('Try again'))
+      await fireEvent.changeText(view.getByTestId('question-note-input'), 'shorter')
+    }
+
+    // The composer below the card has a Send of its own.
+    const sendNote = (view: View) => act(async () => {
+      await fireEvent.press(view.getAllByLabelText('Send')[0])
+    })
+
+    it('posts the option and the note (AE10)', async () => {
+      mockPost.mockResolvedValue({})
+      const view = await renderView()
+      await emit('permission', noteGate('gate-1'))
+      await typeNote(view)
+      await sendNote(view)
+      expect(mockPost).toHaveBeenCalledWith('/api/sessions/sess-ma/permission/answer', {
+        contentKey: 'ck-1', gateId: 'gate-1', optionIndex: 1, text: 'shorter',
+      })
+    })
+
+    it('shows a second, identical question as a new card (AE22)', async () => {
+      mockPost.mockResolvedValue({})
+      const view = await renderView()
+      await emit('permission', noteGate('gate-1'))
+      await typeNote(view)
+      await sendNote(view)
+      await emit('permission', noteGate('gate-2'))
+      expect(view.getByText('What now?')).toBeTruthy()
+      expect(view.queryByTestId('question-note-input')).toBeNull()
+      await fireEvent.press(view.getByText('Try again'))
+      expect(view.getByTestId('question-note-input').props.value).toBe('')
+    })
+
+    it('closes the field without an error when the server closes the card (R48)', async () => {
+      const view = await renderView()
+      await emit('permission', noteGate('gate-1'))
+      await typeNote(view)
+      await emit('permission_cancelled', { sessionId: 'sess-ma' })
+      expect(view.queryByTestId('question-note-input')).toBeNull()
+      expect(view.queryByTestId('multi-agent-send-error')).toBeNull()
+      expect(view.getByTestId('multi-agent-input').props.value).toBe('')
+    })
+
+    it('closes the field without an error when the note comes too late (R48)', async () => {
+      mockPost.mockRejectedValue(new NetworkError('Server returned 409', 'gate_closed', undefined, 409))
+      const view = await renderView()
+      await emit('permission', noteGate('gate-1'))
+      await typeNote(view)
+      await sendNote(view)
+      await waitFor(() => expect(view.queryByTestId('question-note-input')).toBeNull())
+      expect(view.queryByText('Server returned 409')).toBeNull()
+      expect(view.getByTestId('multi-agent-input').props.value).toBe('')
+    })
+  })
+
   it('takes the sign-off card down when the gate closes', async () => {
     const view = await renderView()
     await emit('prompt_snapshot', { schemaVersion: 1, sessionId: 'sess-ma', sequence: 0, prompts: [] })

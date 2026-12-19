@@ -20,7 +20,7 @@ function wrapper({ children }: { children: React.ReactNode }) {
 // a contract break the day permissionContentKey is rewritten.
 const CONTENT_KEY = 'Do you want to proceed?::Bash command::1.Yes,2.No'
 
-const answer = (over: Partial<{ contentKey?: string; gateId?: string; optionIndex: number; keys: string | null }> = {}) => ({
+const answer = (over: Partial<{ contentKey?: string; gateId?: string; optionIndex: number; keys: string | null; text?: string }> = {}) => ({
   contentKey: CONTENT_KEY,
   optionIndex: 0,
   keys: '1\r',
@@ -169,6 +169,42 @@ describe('answerPermission – fallback to /input', () => {
     // attempt — failureCount stays 1 rather than the 3 a retried mutation reaches.
     expect(result.current.answerPermission.failureCount).toBe(1)
   }, 15000)
+})
+
+describe('answerPermission – a note beside the option', () => {
+  beforeEach(() => {
+    mockPost.mockReset()
+    mockPost.mockResolvedValue({})
+  })
+
+  it('POSTs the text with the option', async () => {
+    const { result } = await setup()
+    await act(async () => {
+      await result.current.answerPermission.mutateAsync(answer({ optionIndex: 1, text: 'shorter' }))
+    })
+    expect(mockPost.mock.calls).toEqual([[
+      '/api/sessions/sess1/permission/answer',
+      { contentKey: CONTENT_KEY, optionIndex: 1, text: 'shorter' },
+    ]])
+  })
+
+  it('sends no text key without a note', async () => {
+    const { result } = await setup()
+    await act(async () => {
+      await result.current.answerPermission.mutateAsync(answer({ optionIndex: 1 }))
+    })
+    expect(Object.keys(mockPost.mock.calls[0][1])).not.toContain('text')
+  })
+
+  // Keystrokes cannot carry the note, and answering without it would lose it unseen.
+  it('fails rather than falling back to keystrokes without the note', async () => {
+    mockPost.mockRejectedValue(new NotFoundError('/api/sessions/sess1/permission/answer'))
+    const { result } = await setup()
+    await act(async () => {
+      await expect(result.current.answerPermission.mutateAsync(answer({ optionIndex: 1, text: 'shorter' }))).rejects.toThrow()
+    })
+    expect(mockPost).toHaveBeenCalledTimes(1)
+  })
 })
 
 describe('answerPermission – error classification', () => {

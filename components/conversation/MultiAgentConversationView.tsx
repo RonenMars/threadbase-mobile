@@ -437,10 +437,10 @@ export function MultiAgentConversationView({ serverId, sessionId }: Props) {
   }
 
   const selectOption = useCallback(
-    (questionIndex: number, optionIndex: number) => {
+    (questionIndex: number, optionIndex: number, note?: string) => {
       if (!activeQuestion) return
       if (activeQuestion.source === 'permission') {
-        void handleAnswerPermission(optionIndex)
+        void handleAnswerPermission(optionIndex, note)
         return
       }
       if (!activeQuestion.toolUseId) return
@@ -516,7 +516,8 @@ export function MultiAgentConversationView({ serverId, sessionId }: Props) {
       ? t('multiAgent.runningStep', { step: stepName(liveRun, runningStep, language) })
       : stageLabel(open, t)
   const footer = activeQuestion ? (
-    <QuestionCard block={activeQuestion} onSelect={selectOption} busy={answerBusy} />
+    // A run can ask the same question twice; the key drops the note typed for the last one.
+    <QuestionCard key={activeQuestion.permissionGateId} block={activeQuestion} onSelect={selectOption} busy={answerBusy} />
   ) : turnOpen ? (
     <View style={styles.working} testID="multi-agent-working">
       <ActivityIndicator size="small" color={theme.text.secondary} />
