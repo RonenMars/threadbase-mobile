@@ -197,3 +197,35 @@ describe('ProjectHubList server failure', () => {
     expect(queryByTestId('server-header-srv-2')).toBeNull()
   })
 })
+
+describe('ProjectHubList External turn', () => {
+  it('names the turn on a search result', async () => {
+    const external: MultiSession = {
+      ...liveSession,
+      status: 'idle',
+      ptyAttached: false,
+      lifecycle: 'detached',
+      ownership: 'external',
+      processLiveness: 'alive',
+      externalTurn: {
+        state: 'busy',
+        updatedAt: '2026-12-01T00:00:00Z',
+        source: 'claude-registry',
+        confidence: 'inferred',
+      },
+    }
+    const { getByLabelText } = await renderWithI18n(
+      <ProjectHubList
+        sessions={[external]}
+        summaries={[]}
+        sortBy="lastActivity"
+        sortOrder="desc"
+        refreshing={false}
+        onRefresh={() => {}}
+        searchOpen
+        searchQuery="live-app"
+      />,
+    )
+    await waitFor(() => expect(getByLabelText('External, working')).toBeTruthy())
+  })
+})

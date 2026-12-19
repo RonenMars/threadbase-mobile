@@ -1,11 +1,14 @@
 import { QueryClient } from '@tanstack/react-query'
 import {
+  _resetExternalEventsForTests,
   applyConversationUpdate,
+  applyExternalEventsSince,
+  applyExternalTurnChange,
   applySessionPhaseToCache,
   applySessionUpdateToEagerCache,
   refreshEagerConversations,
 } from '@/lib/eagerCacheSync'
-import type { MultiSession, Session } from '@/types/api'
+import type { ExternalTurn, MultiSession, Session } from '@/types/api'
 
 function makeSession(overrides: Partial<Session> = {}): Session {
   return {
@@ -299,5 +302,211 @@ describe('applyConversationUpdate on the eager session list', () => {
 
     expect(spy).not.toHaveBeenCalledWith({ queryKey: ['sessions-eager'] })
     expect(ids(qc)).toEqual(['srv1/ext1'])
+  })
+})
+
+describe('applyExternalTurnChange', () => {
+  const turn = (
+    state: ExternalTurn['state'],
+    updatedAt = '2026-12-01T00:00:00Z',
+  ): ExternalTurn => ({ state, updatedAt, source: 'claude-registry', confidence: 'inferred' })
+  const external = (
+    id: string,
+    serverId = 'srv1',
+    externalTurn: ExternalTurn | null = turn('idle'),
+  ): MultiSession => ({
+    ...makeSession({ id, ownership: 'external', processLiveness: 'alive', externalTurn }),
+    serverId,
+  })
+  const rows = (qc: QueryClient) => qc.getQueryData<MultiSession[]>(EAGER_KEY) ?? []
+  const frame = (externalTurn: ExternalTurn | null, conversationId = 'ext1') => ({
+    conversationId,
+    externalTurn,
+  })
+
+  let qc: QueryClient
+  let invalidate: jest.SpyInstance
+  let refetch: jest.SpyInstance
+  beforeEach(() => {
+    _resetExternalEventsForTests()
+    qc = new QueryClient()
+    invalidate = jest.spyOn(qc, 'invalidateQueries')
+    refetch = jest.spyOn(qc, 'refetchQueries')
+  })
+  // No frame ever causes a refetch, whatever it matched.
+  afterEach(() => {
+    expect(invalidate).not.toHaveBeenCalled()
+    expect(refetch).not.toHaveBeenCalled()
+  })
+
+  it('patches the matching External row and keeps the references of the others', () => {
+    const others = [
+      external('ext2'),
+      external('ext1', 'srv2'),
+      { ...external('ext1'), ownership: 'managed' as const },
+    ]
+    qc.setQueryData(EAGER_KEY, [external('ext1'), ...others])
+
+    applyExternalTurnChange(qc, 'srv1', frame(turn('busy')))
+
+    const [patched, ...rest] = rows(qc)
+    expect(patched.externalTurn?.state).toBe('busy')
+    rest.forEach((row, i) => expect(row).toBe(others[i]))
+    expect(rest.map((r) => r.externalTurn?.state)).toEqual(['idle', 'idle', 'idle'])
+  })
+
+  it('patches the row in every eager query', () => {
+    const OTHER_KEY = ['sessions-eager', 'projectName', 'asc', '', 'srv1', 0]
+    qc.setQueryData(EAGER_KEY, [external('ext1')])
+    qc.setQueryData(OTHER_KEY, [external('ext1')])
+
+    applyExternalTurnChange(qc, 'srv1', frame(turn('waiting')))
+
+    expect(rows(qc)[0].externalTurn?.state).toBe('waiting')
+    expect(qc.getQueryData<MultiSession[]>(OTHER_KEY)?.[0].externalTurn?.state).toBe('waiting')
+  })
+
+  it('clears the turn on null', () => {
+    qc.setQueryData(EAGER_KEY, [external('ext1', 'srv1', turn('busy'))])
+
+    applyExternalTurnChange(qc, 'srv1', frame(null))
+
+    expect(rows(qc)[0].externalTurn).toBeNull()
+  })
+
+  it('stores a state this build does not know', () => {
+    qc.setQueryData(EAGER_KEY, [external('ext1')])
+
+    applyExternalTurnChange(
+      qc,
+      'srv1',
+      frame({ ...turn('idle'), state: 'sleeping' as string as ExternalTurn['state'] }),
+    )
+
+    expect(rows(qc)[0].externalTurn?.state).toBe('sleeping')
+  })
+
+  it('stores the same state with a newer updatedAt', () => {
+    qc.setQueryData(EAGER_KEY, [external('ext1', 'srv1', turn('busy', '2026-12-01T00:00:00Z'))])
+
+    applyExternalTurnChange(qc, 'srv1', frame(turn('busy', '2026-12-01T00:05:00Z')))
+
+    expect(rows(qc)[0].externalTurn).toEqual(turn('busy', '2026-12-01T00:05:00Z'))
+  })
+
+  it('returns the same array when no row matches', () => {
+    const old = [
+      external('ext2'),
+      external('ext1', 'srv2'),
+      { ...external('ext1'), ownership: 'managed' as const },
+    ]
+    qc.setQueryData(EAGER_KEY, old)
+
+    applyExternalTurnChange(qc, 'srv1', frame(turn('busy')))
+
+    expect(rows(qc)).toBe(old)
+  })
+
+  it('does nothing to a list that has not loaded yet', () => {
+    qc.getQueryCache().build(qc, { queryKey: EAGER_KEY })
+
+    applyExternalTurnChange(qc, 'srv1', frame(turn('busy')))
+
+    expect(qc.getQueryData(EAGER_KEY)).toBeUndefined()
+  })
+})
+
+describe('applyExternalEventsSince', () => {
+  const turn = (state: ExternalTurn['state']): ExternalTurn => ({
+    state,
+    updatedAt: '2026-12-01T00:00:00Z',
+    source: 'codex-rollout',
+    confidence: 'inferred',
+  })
+  const external = (id: string, serverId = 'srv1'): MultiSession => ({
+    ...makeSession({
+      id,
+      ownership: 'external',
+      processLiveness: 'alive',
+      externalTurn: turn('idle'),
+    }),
+    serverId,
+  })
+  const liveness = (processLiveness: 'alive' | 'gone') => ({
+    conversationId: 'ext1',
+    messageCount: 1,
+    lastActivity: '2026-12-01T00:00:00Z',
+    processLiveness,
+  })
+  const qc = new QueryClient()
+  let now: jest.SpyInstance
+  const at = (ms: number) => now.mockReturnValue(ms)
+
+  beforeEach(() => {
+    _resetExternalEventsForTests()
+    now = jest.spyOn(Date, 'now')
+  })
+  afterEach(() => now.mockRestore())
+
+  it('applies a turn that arrived at or after the cutoff, and not one before it', () => {
+    at(1000)
+    applyExternalTurnChange(qc, 'srv1', { conversationId: 'ext1', externalTurn: turn('busy') })
+
+    expect(applyExternalEventsSince([external('ext1')], 1000)[0].externalTurn?.state).toBe('busy')
+    expect(applyExternalEventsSince([external('ext1')], 1001)[0].externalTurn?.state).toBe('idle')
+  })
+
+  it('applies a remembered null', () => {
+    at(1000)
+    applyExternalTurnChange(qc, 'srv1', { conversationId: 'ext1', externalTurn: null })
+
+    expect(applyExternalEventsSince([external('ext1')], 0)[0].externalTurn).toBeNull()
+  })
+
+  it('applies only to the External row on the same server and keeps the other references', () => {
+    at(1000)
+    applyExternalTurnChange(qc, 'srv1', { conversationId: 'ext1', externalTurn: turn('busy') })
+    const others = [
+      external('ext1', 'srv2'),
+      { ...external('ext1'), ownership: 'managed' as const },
+      external('ext2'),
+    ]
+
+    const [patched, ...rest] = applyExternalEventsSince([external('ext1'), ...others], 0)
+
+    expect(patched.externalTurn?.state).toBe('busy')
+    rest.forEach((row, i) => expect(row).toBe(others[i]))
+  })
+
+  it('drops the External row after gone, under the same cutoff', () => {
+    at(1000)
+    applyExternalTurnChange(qc, 'srv1', { conversationId: 'ext1', externalTurn: turn('busy') })
+    at(2000)
+    applyConversationUpdate(qc, 'srv1', liveness('gone'))
+    const managed = { ...external('ext1'), ownership: 'managed' as const }
+
+    expect(applyExternalEventsSince([external('ext1'), managed], 2000)).toEqual([managed])
+    expect(applyExternalEventsSince([external('ext1')], 2001)[0].externalTurn?.state).toBe('idle')
+  })
+
+  it('forgets both the turn and gone once the process is alive again', () => {
+    at(1000)
+    applyExternalTurnChange(qc, 'srv1', { conversationId: 'ext1', externalTurn: turn('busy') })
+    at(2000)
+    applyConversationUpdate(qc, 'srv1', liveness('gone'))
+    at(3000)
+    applyConversationUpdate(qc, 'srv1', liveness('alive'))
+
+    const row = external('ext1')
+    expect(applyExternalEventsSince([row], 0)[0]).toBe(row)
+  })
+
+  it('lets a turn after gone replace it', () => {
+    at(1000)
+    applyConversationUpdate(qc, 'srv1', liveness('gone'))
+    at(2000)
+    applyExternalTurnChange(qc, 'srv1', { conversationId: 'ext1', externalTurn: turn('waiting') })
+
+    expect(applyExternalEventsSince([external('ext1')], 0)[0].externalTurn?.state).toBe('waiting')
   })
 })

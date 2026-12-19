@@ -88,22 +88,26 @@ export function DrillView({ node, serverId, onBack, topInset = 0, onScroll }: Pr
     }
   }, [serverId, current.fullPath, setCurrentDrill])
 
-  const sessionItems: DrillItem[] = current.sessions.map((s) => ({
-    key: `session:${s.serverId}::${s.id}`,
-    label: sessionRowTitle(s, { name: getSessionName(s.serverId, s.id), origin: getNameOrigin(s.serverId, s.id) }),
-    timestamp: s.completedAt ?? s.startedAt,
-    messageCount: sessionMessageCount(s),
-    lastOutput: s.lastOutput ?? null,
-    branch: s.branch ?? null,
-    tier: deriveSessionPresentation(s).tier,
-    serverId: s.serverId,
-    serverLabel: s.serverLabel,
-    session: s,
-    onPress: () => {
-      useNavLockStore.getState().lock()
-      router.push(`/session/${s.id}?server=${s.serverId}`)
-    },
-  }))
+  const sessionItems: DrillItem[] = current.sessions.map((s) => {
+    const { tier, externalTurnState } = deriveSessionPresentation(s)
+    return {
+      key: `session:${s.serverId}::${s.id}`,
+      label: sessionRowTitle(s, { name: getSessionName(s.serverId, s.id), origin: getNameOrigin(s.serverId, s.id) }),
+      timestamp: s.completedAt ?? s.startedAt,
+      messageCount: sessionMessageCount(s),
+      lastOutput: s.lastOutput ?? null,
+      branch: s.branch ?? null,
+      tier,
+      externalTurnState,
+      serverId: s.serverId,
+      serverLabel: s.serverLabel,
+      session: s,
+      onPress: () => {
+        useNavLockStore.getState().lock()
+        router.push(`/session/${s.id}?server=${s.serverId}`)
+      },
+    }
+  })
 
   const conversationItems: DrillItem[] = conversationsEnabled
     ? conversations.map((c) => ({

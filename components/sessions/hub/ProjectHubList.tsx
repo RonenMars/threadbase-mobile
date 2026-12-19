@@ -174,7 +174,7 @@ export const ProjectHubList = React.memo(function ProjectHubList({
       const serverColor = item.serverId ? servers[item.serverId]?.color : undefined
       const forceServerChip = shouldForceServerChip(item.projectPath, collidingPaths)
       if (isSession) {
-        const { tier } = deriveSessionPresentation(item)
+        const { tier, externalTurnState } = deriveSessionPresentation(item)
         return (
           <ConversationListItem
             testID={`session-row-${item.id}`}
@@ -184,6 +184,7 @@ export const ProjectHubList = React.memo(function ProjectHubList({
             branch={item.branch}
             messageCount={sessionMessageCount(item)}
             tier={tier}
+            externalTurnState={externalTurnState}
             lastOutput={item.lastOutput || null}
             serverLabel={item.serverLabel}
             serverColor={serverColor}

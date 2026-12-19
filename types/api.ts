@@ -28,6 +28,19 @@ export type SessionLifecycle =
 export type AgentPhase = 'thinking' | 'streaming' | 'hooks' | 'acting' | 'working'
 
 /**
+ * What the agent of an External session is doing, as the streamer infers it.
+ * `status` stays `idle` for those sessions, so the turn is read from here only.
+ */
+export interface ExternalTurn {
+  state: 'idle' | 'busy' | 'shell' | 'waiting' | 'unknown'
+  /** When the state began, not when it was last checked. */
+  updatedAt: string
+  observedAt?: string
+  source: 'claude-registry' | 'codex-rollout' | 'codex-screen'
+  confidence: 'inferred'
+}
+
+/**
  * Where in a run a multi-agent frame or session is. Additive on every carrier:
  * absent on a streamer, or a run, that predates flows.
  */
@@ -210,6 +223,8 @@ export interface Session extends RunPosition {
    * `unknown` when it can't be determined. Additive; older servers omit it.
    */
   processLiveness?: 'alive' | 'gone' | 'unknown'
+  /** External list rows only; `null` means no evidence. Additive; older servers omit it. */
+  externalTurn?: ExternalTurn | null
   /**
    * Inferred activity from JSONL tailing (not authoritative process status).
    * Additive; older servers omit it.

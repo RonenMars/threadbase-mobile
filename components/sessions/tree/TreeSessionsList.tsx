@@ -100,7 +100,7 @@ export const TreeSessionsList = React.memo(function TreeSessionsList({
       const serverColor = item.serverId ? servers[item.serverId]?.color : undefined
       if (isSession) {
         const s = item as MultiSession
-        const { tier } = deriveSessionPresentation(s)
+        const { tier, externalTurnState } = deriveSessionPresentation(s)
         return (
           <ConversationListItem
             testID={`session-row-${s.id}`}
@@ -110,6 +110,7 @@ export const TreeSessionsList = React.memo(function TreeSessionsList({
             branch={s.branch}
             messageCount={sessionMessageCount(s)}
             tier={tier}
+            externalTurnState={externalTurnState}
             lastOutput={s.lastOutput || null}
             serverLabel={s.serverLabel}
             serverColor={serverColor}
@@ -301,7 +302,7 @@ export const TreeSessionsList = React.memo(function TreeSessionsList({
           onToggle={collapsible ? () => setSessionsCollapsed(!sessionsCollapsed) : undefined}
         />
         {(!collapsible || !sessionsCollapsed) && sessions.map((s) => {
-          const { tier } = deriveSessionPresentation(s)
+          const { tier, externalTurnState } = deriveSessionPresentation(s)
           const serverColor = s.serverId ? servers[s.serverId]?.color : undefined
           return (
             <ConversationListItem
@@ -313,6 +314,7 @@ export const TreeSessionsList = React.memo(function TreeSessionsList({
               branch={s.branch}
               messageCount={sessionMessageCount(s)}
               tier={tier}
+              externalTurnState={externalTurnState}
               lastOutput={s.lastOutput || null}
               serverLabel={s.serverLabel}
               serverColor={serverColor}

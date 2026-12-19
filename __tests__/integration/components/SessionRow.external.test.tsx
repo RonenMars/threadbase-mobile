@@ -56,6 +56,26 @@ describe('SessionRow — external session', () => {
     expect(queryByText('Working')).toBeNull()
   })
 
+  it('names the turn on the dot, with no visible text', async () => {
+    const { getByLabelText, queryByText } = await render(
+      <SessionRow
+        session={makeSession({
+          ownership: 'external',
+          processLiveness: 'alive',
+          externalTurn: {
+        state: 'busy',
+        updatedAt: '2026-12-01T00:00:00Z',
+        source: 'claude-registry',
+        confidence: 'inferred',
+      },
+        })}
+      />,
+    )
+    expect(getByLabelText('External, working')).toBeTruthy()
+    expect(queryByText('External')).toBeNull()
+    expect(queryByText('Working')).toBeNull()
+  })
+
   it('marks a managed live row as Working', async () => {
     const { getByText, queryByText } = await render(
       <SessionRow session={makeSession({ status: 'running', ptyAttached: true })} />,

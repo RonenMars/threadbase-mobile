@@ -38,12 +38,14 @@ beforeEach(async () => {
 
 describe('ConvRow (project hub, drill)', () => {
   it('shows no External badge on a live-outside conversation', async () => {
-    const { queryByText } = await render(
+    const { queryByText, getByLabelText } = await render(
       <ThemeProvider>
         <ConvRow conv={makeConv(external)} />
       </ThemeProvider>,
     )
     expect(queryByText('External')).toBeNull()
+    // A conversation row carries no turn, so its dot names no state.
+    expect(getByLabelText('External')).toBeTruthy()
   })
 
   it('renders exactly as before without the fields', async () => {

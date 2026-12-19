@@ -34,6 +34,7 @@ import {
   applySessionPhaseToCache,
   applySessionUpdateToEagerCache,
   applyConversationUpdate,
+  applyExternalTurnChange,
 } from '@/lib/eagerCacheSync'
 import { isHostPressureLevel, parseHostPressureOs, parseHostPressureReasons, type Session } from '@/types/api'
 import { authToken } from '@/services/authed-fetch'
@@ -260,6 +261,11 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
       if (msg.type !== 'conversation_updated') return
       applyConversationUpdate(queryClient, msg.serverId, msg)
     })
+
+    const unsubExternalTurn = wsManager.onAll('external_turn_changed', (msg) => {
+      if (msg.type !== 'external_turn_changed') return
+      applyExternalTurnChange(queryClient, msg.serverId, msg)
+    })
     // No navigation here: the streamer broadcasts session_ready to every paired
     // device and the frame names no initiator, so pushing would yank devices
     // that never started the session into it. Initiating screens navigate
@@ -348,6 +354,7 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
       unsubPhase()
       unsubSubagents()
       unsubConvUpdated()
+      unsubExternalTurn()
       unsubReady()
       unsubStatus()
       unsubCacheReady()

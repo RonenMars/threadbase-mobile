@@ -201,6 +201,12 @@
     "acting": "ينفذ",
     "working": "يعمل"
   },
+  "externalDot": {
+    "working": "خارجي، يعمل",
+    "waiting": "خارجي، في الانتظار",
+    "idle": "خارجي، خامل",
+    "unknown": "خارجي"
+  },
   "capability": {
     "externalOnly": "للعرض فقط"
   },

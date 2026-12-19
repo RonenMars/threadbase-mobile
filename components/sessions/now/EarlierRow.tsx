@@ -37,7 +37,7 @@ function SessionEarlierRow({ session, ms, title, isFirst, highlight, previewMode
   const { handlePress, handleLongPress, overlays, swipe } = useSessionRowActions(session, title)
   const activeServerCount = useServersStore((s) => s.activeServerIds.length)
   const serverColor = useServersStore((s) => s.servers[session.serverId]?.color)
-  const { tier } = deriveSessionPresentation(session)
+  const { tier, externalTurnState } = deriveSessionPresentation(session)
   return (
     <SwipeableRow leading={swipe.leading} trailing={swipe.trailing} compact>
       <ConversationListItem
@@ -45,6 +45,7 @@ function SessionEarlierRow({ session, ms, title, isFirst, highlight, previewMode
         title={title}
         timestamp={ms}
         tier={tier}
+        externalTurnState={externalTurnState}
         lastOutput={session.lastOutput || null}
         serverLabel={session.serverLabel}
         serverColor={serverColor}
