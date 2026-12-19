@@ -93,7 +93,7 @@ export const ConversationHistoryList = forwardRef<FlashListRef<Message>, Convers
     // forwarded ref so the search view can drive scrolling. Each method reads
     // listRef.current at call time, so a null capture at mount can't stick.
     const listRef = useRef<FlashListRef<Message>>(null)
-    const { stickToEnd, releasePin } = useInitialScrollToEnd(listRef, pinToEnd)
+    const { stickToEnd, releasePin, noteScrollOffset } = useInitialScrollToEnd(listRef, pinToEnd)
     useImperativeHandle(
       ref,
       () =>
@@ -223,10 +223,11 @@ export const ConversationHistoryList = forwardRef<FlashListRef<Message>, Convers
     // Only drives the two scroll FABs — no pagination or scroll logic here.
     const handleScroll = useCallback((e: NativeSyntheticEvent<NativeScrollEvent>) => {
       const { contentOffset, contentSize, layoutMeasurement } = e.nativeEvent
+      noteScrollOffset(contentOffset.y)
       const distFromBottom = contentSize.height - contentOffset.y - layoutMeasurement.height
       showTopVal.value = contentOffset.y > 200 ? 1 : 0
       setShowScrollBottom(distFromBottom > 100)
-    }, [showTopVal])
+    }, [noteScrollOffset, showTopVal])
 
     const scrollToTop = useCallback(() => {
       // A programmatic scroll is not a drag, so release the pin here as well:
