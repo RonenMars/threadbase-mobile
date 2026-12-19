@@ -254,6 +254,7 @@
       "providerCodex": "Codex CLI",
       "providerCursor": "Cursor CLI",
       "providerCopilot": "GitHub Copilot CLI",
+      "providerGrok": "Grok Build CLI",
       "cache": "Conversation cache",
       "pty": "PTY subsystem",
       "filesystem": "Provider history folder"

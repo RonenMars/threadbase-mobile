@@ -43,3 +43,5 @@ export const CursorColor: Story = {
 
 export const Copilot: Story = { args: { provider: 'copilot' } }
 export const CopilotColor: Story = { args: { provider: 'copilot', variant: 'color' } }
+export const Grok: Story = { args: { provider: 'grok-build' } }
+export const GrokColor: Story = { args: { provider: 'grok-build', variant: 'color' } }

@@ -27,6 +27,7 @@
     "claude": "Claude",
     "cursor": "Cursor",
     "copilot": "Copilot",
+    "grok": "Grok Build",
     "unknown": "לא ידוע"
   },
   "filter": {
@@ -289,6 +290,7 @@
     "keepsCodex": "השיחה נשארת ב-{{server}}. הפקודה codex resume עדיין מוצאת אותה.",
     "keepsCursor": "היא נשארת בהיסטוריית הצ׳אט של Cursor Agent ב-{{server}}.",
     "keepsCopilot": "השיחה נשארת בהיסטוריית הצ׳אט של GitHub Copilot ב־{{server}}.",
+    "keepsGrok": "היא נשארת בהיסטוריית הצ׳אט של Grok Build ב-{{server}}.",
     "noUndo": "אי אפשר לבטל את זה מהאפליקציה.",
     "confirm": "מחק"
   },

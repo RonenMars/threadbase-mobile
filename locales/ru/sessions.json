@@ -29,6 +29,7 @@
     "claude": "Claude",
     "cursor": "Cursor",
     "copilot": "Copilot",
+    "grok": "Grok Build",
     "unknown": "Неизвестно"
   },
   "filter": {
@@ -302,6 +303,7 @@
     "keepsCodex": "Разговор остаётся на {{server}}. Команда codex resume по-прежнему его находит.",
     "keepsCursor": "Он остаётся в истории чатов Cursor Agent на {{server}}.",
     "keepsCopilot": "Чат останется в истории GitHub Copilot на {{server}}.",
+    "keepsGrok": "Он остаётся в истории чатов Grok Build на {{server}}.",
     "noUndo": "Это нельзя отменить из приложения.",
     "confirm": "Удалить"
   },

@@ -75,6 +75,8 @@ function getProviderLabel(provider: ProviderName, t: TFunction<['servers', 'sett
       return t('sessions:provider.copilot')
     case 'cursor':
       return t('sessions:provider.cursor')
+    case 'grok':
+      return t('sessions:provider.grok')
   }
 }
 

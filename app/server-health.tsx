@@ -288,6 +288,8 @@ function CheckCard({
       case 'provider:cursor':
       case 'provider:cursor-cli':
         return t('health.checks.providerCursor')
+      case 'provider:grok-build':
+        return t('health.checks.providerGrok')
       case 'cache':
         return t('health.checks.cache')
       case 'pty':
