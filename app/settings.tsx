@@ -117,7 +117,7 @@ function SettingsRow({
   const theme = useTheme()
   const s = useMemo(() => styles(theme), [theme])
   return (
-    <View style={s.row} testID={testID}>
+    <View style={s.row}>
       <View style={s.rowLabelGroup}>
         <Text style={s.rowLabel}>{label}</Text>
         {badge ? (
@@ -127,6 +127,7 @@ function SettingsRow({
         ) : null}
       </View>
       <Switch
+        testID={testID}
         value={value}
         onValueChange={onValueChange}
         trackColor={{ false: theme.border, true: theme.text.accent }}

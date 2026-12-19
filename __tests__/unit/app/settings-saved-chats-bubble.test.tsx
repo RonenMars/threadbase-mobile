@@ -1,11 +1,11 @@
 import React from 'react'
-import { fireEvent, render, within } from '@testing-library/react-native'
+import { fireEvent, render } from '@testing-library/react-native'
 import SettingsScreen from '@/app/settings'
 import { useQuickAccessStore } from '@/stores/quickAccess'
 
 async function bubbleSwitch() {
   const screen = await render(<SettingsScreen />)
-  return () => within(screen.getByTestId('settings-saved-chats-bubble')).getByRole('switch')
+  return () => screen.getByTestId('settings-saved-chats-bubble')
 }
 
 describe('settings saved-chats bubble switch', () => {

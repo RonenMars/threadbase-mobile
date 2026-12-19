@@ -51,49 +51,14 @@ appId: com.ronenmars.threadbase
     timeout: 10000
     speed: 40
 
-# Dwell ~10s at the tail (slow no-op swipes at the bottom edge) so the delta
-# poll runs a few ticks first — on the pre-fix client each tick appends a
-# duplicate tail row, churning layout exactly like the reported live session.
-- swipe:
-    start: 50%, 60%
-    end: 50%, 58%
-    duration: 3000
-- swipe:
-    start: 50%, 60%
-    end: 50%, 58%
-    duration: 3000
-- swipe:
-    start: 50%, 60%
-    end: 50%, 58%
-    duration: 3000
-- swipe:
-    start: 50%, 60%
-    end: 50%, 58%
-    duration: 3000
-- swipe:
-    start: 50%, 60%
-    end: 50%, 58%
-    duration: 3000
-- swipe:
-    start: 50%, 60%
-    end: 50%, 58%
-    duration: 3000
-- swipe:
-    start: 50%, 60%
-    end: 50%, 58%
-    duration: 3000
-- swipe:
-    start: 50%, 60%
-    end: 50%, 58%
-    duration: 3000
-- swipe:
-    start: 50%, 60%
-    end: 50%, 58%
-    duration: 3000
-- swipe:
-    start: 50%, 60%
-    end: 50%, 58%
-    duration: 3000
+# Dwell 30s at the tail so the delta poll runs a few ticks first — on the
+# pre-fix client each tick appends a duplicate tail row, churning layout exactly
+# like the reported live session. Nothing matches the text, so this is a plain
+# wait: a slow swipe on a message counts as a long press and opens its menu.
+- extendedWaitUntil:
+    visible: "dwell-never-matches"
+    timeout: 30000
+    optional: true
 
 # After the dwell the tail must be unchanged: the second-to-last message still
 # shares the viewport with the last one. The pre-fix client has appended a
