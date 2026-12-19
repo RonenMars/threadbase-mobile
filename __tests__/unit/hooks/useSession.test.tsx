@@ -721,6 +721,28 @@ describe('useEagerSessions with External turn and exit pushes', () => {
       expect(turnOf(result, 'extB')?.state).toBe('busy')
     })
 
+    it('does not let a turn older than a kept row overwrite it when another server is retried', async () => {
+      const result = await mountWithFailedServer()
+      later()
+      await pushTurn(result.current.qc, 'srv-B', 'extB', turn('busy'))
+      later()
+      answer('srv-A', new Error('offline'), new Error('offline'), new Error('offline'))
+      answer('srv-B', page([external('extB', turn('waiting'))]))
+      await act(async () => {
+        await result.current.eager.refetch()
+      })
+      await drainRetries()
+      await waitFor(() => expect(result.current.eager.isDone).toBe(true))
+      expect(turnOf(result, 'extB')?.state).toBe('waiting')
+
+      later()
+      answer('srv-A', page([makeSession('a1')]))
+      await act(async () => result.current.eager.retryFailed())
+
+      await waitFor(() => expect(idsOf(result).sort()).toEqual(['a1', 'extB']))
+      expect(turnOf(result, 'extB')?.state).toBe('waiting')
+    })
+
     it('keeps a turn for a server whose fetch finished while another server was still loading', async () => {
       setActiveServers([{ id: 'srv-A' }, { id: 'srv-B' }])
       const slow = pending()
@@ -740,6 +762,36 @@ describe('useEagerSessions with External turn and exit pushes', () => {
 
       await waitFor(() => expect(view.result.current.eager.isDone).toBe(true))
       expect(turnOf(view.result, 'extA')?.state).toBe('busy')
+    })
+
+    it("keeps a turn for a failed server's stored rows while another server was still loading", async () => {
+      setActiveServers([{ id: 'srv-A' }, { id: 'srv-B' }])
+      const slow = pending()
+      answer(
+        'srv-A',
+        page([external('extA', turn('idle'))]),
+        new Error('offline'),
+        new Error('offline'),
+        new Error('offline'),
+      )
+      answer('srv-B', page([makeSession('b1')]), slow.promise)
+      const result = await mount()
+
+      later()
+      await act(async () => {
+        await result.current.eager.refetch()
+      })
+      await drainRetries()
+      // srv-A has given up and fallen back to its stored rows; srv-B is still loading
+      await waitFor(() => expect(mockGet).toHaveBeenCalledTimes(6))
+      expect(result.current.eager.isDone).toBe(false)
+
+      later()
+      await pushTurn(result.current.qc, 'srv-A', 'extA', turn('busy'))
+      await act(async () => slow.resolve(page([makeSession('b1')])))
+
+      await waitFor(() => expect(result.current.eager.isDone).toBe(true))
+      expect(turnOf(result, 'extA')?.state).toBe('busy')
     })
   })
 
