@@ -594,8 +594,20 @@ jobs:
             exit 1
           fi
           echo "Booting simulator: $DEVICE"
-          xcrun simctl boot "$DEVICE" || true
-          xcrun simctl bootstatus "$DEVICE" -b
+          for attempt in 1 2; do
+            xcrun simctl boot "$DEVICE" || echo "::warning::simctl boot failed on attempt $attempt."
+            xcrun simctl bootstatus "$DEVICE" -b || echo "::warning::simctl bootstatus failed on attempt $attempt."
+            STATE=$(xcrun simctl list devices --json | jq -r --arg udid "$DEVICE" '[.devices[][]? | select(.udid == $udid) | .state][0] // empty') || STATE=
+            if [ "$STATE" = "Booted" ]; then
+              break
+            fi
+            echo "::warning::Simulator state after boot attempt $attempt: ${STATE:-unavailable}."
+          done
+          if [ "$STATE" != "Booted" ]; then
+            echo '::error::The iOS simulator did not remain booted after two attempts.'
+            xcrun simctl list devices >&2
+            exit 1
+          fi
           echo "IOS_UDID=$DEVICE" >> "$GITHUB_ENV"
 
       - name: Install iOS app
@@ -609,7 +621,7 @@ jobs:
             ls -la e2e-ios-app.tgz build/ios-ci/Build/Products/Release-iphonesimulator >&2 || true
             exit 1
           fi
-          xcrun simctl install booted "$APP_PATH"
+          xcrun simctl install "$IOS_UDID" "$APP_PATH"
 
       # A freshly booted runner simulator hangs the XCTest driver on the first
       # flow of a shard (screenshot / accessibility-query timeouts), after which
