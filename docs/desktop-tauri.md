@@ -63,8 +63,8 @@ On a display whose logical width is under 1440, macOS shrinks the window to fit 
 
 | Mode | Expected origin | Observed |
 |---|---|---|
-| `tauri dev` | `http://localhost:8081` (`build.devUrl`) | not yet recorded |
-| Packaged `.app` (release or `--debug`) | `tauri://localhost` | not yet recorded |
+| `tauri dev` | `http://localhost:8081` (`build.devUrl`) | `http://localhost:8081` (`location.href` `http://localhost:8081/onboarding`) |
+| Packaged `.app` (release or `--debug`) | `tauri://localhost` | `tauri://localhost` (`location.href` `tauri://localhost/onboarding`; later hub `tauri://localhost/`) |
 
 Record each by evaluating `location.origin` in the Web Inspector of that build, and cross-check with the `Origin` header the server receives.
 The packaged origin is what a streamer's `browser_cors` must allow; the dev origin is already in the streamer's development defaults.
@@ -124,13 +124,13 @@ A pinned streamer seals `/api/info`; a bare `fetch` then returns a sealed or ref
 
 | Item | Value |
 |---|---|
-| POC Mac macOS version (`sw_vers`) | not yet recorded |
-| Packaged launch renders onboarding from bundled assets | not yet recorded |
-| `tauri dev` origin | not yet recorded |
-| Bundled origin | not yet recorded |
-| Mock pairing → split layout at default width | not yet recorded |
-| Real streamer `GET /api/info` — origin, result, `browser_cors` / setup | not yet recorded |
-| Encrypted pairing attempted? | not yet recorded (POC-only if attempted) |
+| POC Mac macOS version (`sw_vers`) | macOS 27.2.1 (`26B131`). Toolchain on 2026-12-20: `xcode-select -p` `/Applications/Xcode.app/Contents/Developer`; worktree `rustc`/`cargo` 1.100.1 (machine default `rustc` 1.88.0, below the 1.92 crate floor); Node `v26.15.1` (`.nvmrc` is `24.15.0`); `npm ci` succeeded. `cd ios && bundle exec pod install` moved only path-noise checksums; `scripts/reset-podfile-lock-path-noise.sh` left `ios/Podfile.lock` unchanged. |
+| Packaged launch renders onboarding from bundled assets | Yes. `npm run desktop:build -- --debug` produced `src-tauri/target/debug/bundle/macos/Threadbase Desktop.app`, which rendered the language onboarding screen from bundled assets. Console warnings: `expo-notifications` web stubs, Animated `useNativeDriver` fallback, and a non-fatal unhandled rejection `webview:internal_toggle_devtools not allowed`. Cmd+R on `/onboarding` re-rendered “Choose your language.” |
+| `tauri dev` origin | `http://localhost:8081`. `npm run desktop:dev` could not bind 8081 because that port was already serving Expo; origin was recorded from `npx tauri dev` against that existing server, then the dev window was stopped. Packaged-app origin is the bundled row below. |
+| Bundled origin | `tauri://localhost` |
+| Mock pairing → split layout at default width | Yes. Manual pair to `127.0.0.1:7071` / `mock-key-123`. The first attempt failed with “Could not reach that server” because nothing was listening on 7071; after `node e2e/mock-server.js` started, Retry succeeded and the mock logged `GET /api/info`, `/api/profiles`, `/api/sessions`, and `/api/conversations`. At 1440×866 the hub showed the docked session list beside “Select a session.” Narrowing to 1000px and 500px reached the framed and phone layouts. |
+| Real streamer `GET /api/info` — origin, result, `browser_cors` / setup | Disposable unpinned streamer on `127.0.0.1:8799` (`HOME`/`THREADBASE_CONFIG_DIR` under `/tmp`, `feature_flags: {"e2ee":false}`, `browser_cors: tauri://localhost`). Packaged Web Inspector `fetch` sent `Origin: tauri://localhost` and received HTTP 200 with `Access-Control-Allow-Origin: tauri://localhost` and JSON including `"version":"1.177.2+source"`. The streamer accepted the `tauri://` origin. Inspector Security labeled the `http://` request “requested insecurely,” but the request was not blocked. |
+| Encrypted pairing attempted? | No completed encrypted pairing. The mock pair screen showed the wrapped-key warning (“Weaker key protection in this browser”). The mock is unpinned. Wrapped-key custody remains POC-only. |
 
 The scaffold was written on Windows, where the macOS bundle cannot be built: Tauri does not cross-compile a macOS app from Windows.
 On that machine `npm run web:export` produced `dist/` with only root-relative local asset references (`/_expo/...`, `/favicon.ico`), the Metro `blockList` entry was checked to match `src-tauri/` and nothing else, `tauri.conf.json` validated against the Tauri 2 config schema, and `cargo build` in `src-tauri/` compiled the shell without warnings (rustc 1.100.1, MSVC 2017 Build Tools), which is where `Cargo.lock` comes from.
@@ -140,3 +140,5 @@ None of that is macOS evidence.
 
 If the packaged app fails on an ungated native-only module, it is a web-parity gap tracked in [#1705](https://github.com/RonenMars/threadbase-mobile/issues/1705), not a Tauri defect; record it here and in that issue's scope.
 Known in advance: `hooks/useBiometricLock.ts` imports `expo-local-authentication` with no web gate, and session start/resume and the terminal are unverified on web.
+On this Mac the packaged launch reached onboarding, mock pairing, and the hub without failing on that ungated import.
+`#1784` networking: `http://127.0.0.1` requests from `tauri://localhost` left WKWebView and succeeded with no `Info.plist` exceptions.
