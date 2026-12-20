@@ -95,7 +95,7 @@ Empty-list copy can stay unless the user wants the new product named.
 
 ```bash
 npx tsc --noEmit
-npx jest --ci --runInBand --testPathPattern 'browse-provider-flow|BrowseRecents|BrowseDisabledOnError|provider-health|modelEffortSupport|constants/providers'
+npx jest --ci --runInBand --testPathPatterns 'browse-provider-flow|BrowseRecents|BrowseDisabledOnError|provider-health|modelEffortSupport|constants/providers'
 ```
 
 ## Out of scope here

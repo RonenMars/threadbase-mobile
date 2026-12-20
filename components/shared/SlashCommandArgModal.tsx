@@ -107,7 +107,7 @@ export function SlashCommandArgModal({ command, onConfirm, onDismiss }: Props) {
               placeholderTextColor={theme.text.secondary}
               autoFocus
               returnKeyType="done"
-              blurOnSubmit={false}
+              submitBehavior="newline"
               onSubmitEditing={handleConfirm}
             />
           </View>

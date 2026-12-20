@@ -81,6 +81,7 @@ Build / lint / type config (any change can flip CI):
 - `babel.config.js` — Babel transpilation (test + prod)
 - `metro.config.js` — Metro bundler (NativeWind, polyfills)
 - `jest.setup.js` — global jest mocks + setup
+- `jest.config.js` — app Jest config (Jest 30)
 - `jest.config.scripts.js` — config for `test:scripts`
 - `eslint.config.js` — lint config (CI `lint` job)
 - `tailwind.config.js` — NativeWind content paths

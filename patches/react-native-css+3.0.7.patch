@@ -1,11 +1,11 @@
 diff --git a/node_modules/react-native-css/src/components/index.cts b/node_modules/react-native-css/src/components/index.cts
 --- a/node_modules/react-native-css/src/components/index.cts
 +++ b/node_modules/react-native-css/src/components/index.cts
-@@ -259,5 +259,53 @@ module.exports = {
+@@ -259,5 +259,59 @@ module.exports = {
    },
    get VirtualViewMode() {
      return require("react-native").VirtualViewMode;
-+  },,
++  },
 +  get EventEmitter() {
 +    return require("react-native").EventEmitter;
    },
@@ -53,12 +53,18 @@ diff --git a/node_modules/react-native-css/src/components/index.cts b/node_modul
 +  },
 +  get usePressability() {
 +    return require("react-native").usePressability;
++  },
++  get useAppState() {
++    return require("react-native").useAppState;
++  },
++  get useVerticalBarEdgeIOS() {
++    return require("react-native").useVerticalBarEdgeIOS;
 +  }
  };
 diff --git a/node_modules/react-native-css/dist/commonjs/components/index.cjs b/node_modules/react-native-css/dist/commonjs/components/index.cjs
 --- a/node_modules/react-native-css/dist/commonjs/components/index.cjs
 +++ b/node_modules/react-native-css/dist/commonjs/components/index.cjs
-@@ -260,6 +260,54 @@ module.exports = {
+@@ -260,6 +260,60 @@ module.exports = {
    },
    get VirtualViewMode() {
      return require("react-native").VirtualViewMode;
@@ -110,6 +116,12 @@ diff --git a/node_modules/react-native-css/dist/commonjs/components/index.cjs b/
 +  },
 +  get usePressability() {
 +    return require("react-native").usePressability;
++  },
++  get useAppState() {
++    return require("react-native").useAppState;
++  },
++  get useVerticalBarEdgeIOS() {
++    return require("react-native").useVerticalBarEdgeIOS;
    }
  };
  //# sourceMappingURL=index.cjs.map
@@ -117,7 +129,7 @@ diff --git a/node_modules/react-native-css/dist/commonjs/components/index.cjs b/
 diff --git a/node_modules/react-native-css/dist/module/components/index.cjs b/node_modules/react-native-css/dist/module/components/index.cjs
 --- a/node_modules/react-native-css/dist/module/components/index.cjs
 +++ b/node_modules/react-native-css/dist/module/components/index.cjs
-@@ -260,6 +260,54 @@ module.exports = {
+@@ -260,6 +260,60 @@ module.exports = {
    },
    get VirtualViewMode() {
      return require("react-native").VirtualViewMode;
@@ -169,6 +181,12 @@ diff --git a/node_modules/react-native-css/dist/module/components/index.cjs b/no
 +  },
 +  get usePressability() {
 +    return require("react-native").usePressability;
++  },
++  get useAppState() {
++    return require("react-native").useAppState;
++  },
++  get useVerticalBarEdgeIOS() {
++    return require("react-native").useVerticalBarEdgeIOS;
    }
  };
  //# sourceMappingURL=index.cjs.map

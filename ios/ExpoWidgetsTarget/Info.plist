@@ -3,11 +3,11 @@
 <plist version="1.0">
 <dict>
 	<key>CFBundleShortVersionString</key>
-	<string>$(MARKETING_VERSION)</string>
+	<string>1.0.0</string>
 	<key>CFBundleVersion</key>
-	<string>$(CURRENT_PROJECT_VERSION)</string>
+	<string>248</string>
 	<key>ExpoWidgetsAppGroupIdentifier</key>
-	<string>group.com.ronenmars.threadbase$(TB_BUNDLE_ID_SUFFIX)</string>
+	<string>group.com.ronenmars.threadbase</string>
 	<key>NSExtension</key>
 	<dict>
 		<key>NSExtensionPointIdentifier</key>

@@ -31,7 +31,7 @@ On iOS 26.x, do not use Maestro's `hideKeyboard`: it can fail in the simulator's
 The `SessionScreen.*` suites are heavy enough that jest's parallel workers oversubscribe some machines, so a batch run can report failures that aren't real. Verify them serially:
 
 ```bash
-npx jest --ci --runInBand --testPathPattern "SessionScreen"
+npx jest --ci --runInBand --testPathPatterns "SessionScreen"
 ```
 
 **Never classify a batch failure without re-running that suite alone** — a load artifact and a genuine defect are indistinguishable in batch output. Passes alone → artifact. Fails alone → real, fix it. Both mistakes are easy: during the 2026-07-22 integration snapshot four genuinely broken suites were nearly dismissed as flakes, while two others really were artifacts.
