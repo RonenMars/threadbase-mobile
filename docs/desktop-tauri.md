@@ -88,8 +88,23 @@ To verify, open any route in the packaged window and reload it (Cmd+R in a `--de
 
 macOS Tauri uses WKWebView, which goes through `services/e2ee/device-key.web.ts`.
 WebKit's IndexedDB reads a stored X25519 `CryptoKey` back as `null` (`docs/e2ee-client.md` → "WebKit drops a stored X25519 key"), so a pinned pairing in this shell is expected to fall back to the wrapped-key record, and the app shows the `WrappedKeyWarning`.
-**Any encrypted pairing performed in this POC is POC-only.** Wrapped-key IndexedDB custody is not the desktop release path; desktop credential and device-key custody belong to a later phase.
+**Any encrypted pairing performed in this POC is POC-only.** Wrapped-key IndexedDB custody is not the desktop release path; desktop credential and device-key custody belong to a later phase ([#1785](https://github.com/RonenMars/threadbase-mobile/issues/1785)).
 The no-plaintext rules in `docs/e2ee-client.md` apply unchanged: a pinned server never falls back to plaintext and a device identity is never silently replaced.
+
+### macOS WebCrypto master-key prompt
+
+The Connect screen calls `browserNeedsWrappedKey()`, which writes a throwaway X25519 key into IndexedDB.
+WKWebView then needs its own login-keychain item, labeled “Threadbase Desktop WebCrypto Master Key” (account `com.apple.WebKit.WebCrypto.master+com.ronenmars.threadbase.desktop`, comment “Used to encrypt WebCrypto keys in persistent storage, such as IndexedDB”).
+That item is not a Threadbase login, not the mock token `mock-key-123`, and not a Claude API key.
+macOS asks for the user’s Mac login password because the item lives in the login keychain.
+
+- **Always Allow** remembers this exact app binary. After Always Allow on 2026-12-20, quit and reopen of the same release `.app` did not show the dialog again.
+- **Allow** unlocks the item for the current session only.
+- **Deny** leaves WebKit unable to use the stored WebCrypto keys. The wrapped-key probe catches that failure and reports false. Deny was not tried in the MacBook pass. Mock pairing stores its token in localStorage, so it may still proceed; encrypted pairing is the path that needs those keys.
+
+Both the debug and release `.app`s in this phase are ad-hoc signed, with no Team ID.
+The keychain ACL is bound to each build’s code hash, so a rebuild can show the prompt again even after Always Allow.
+A later signed and notarized build should keep Always Allow across updates of the same identity.
 
 ## Pairing to the mock server (layout check)
 
@@ -125,12 +140,29 @@ A pinned streamer seals `/api/info`; a bare `fetch` then returns a sealed or ref
 | Item | Value |
 |---|---|
 | POC Mac macOS version (`sw_vers`) | macOS 27.2.1 (`26B131`). Toolchain on 2026-12-20: `xcode-select -p` `/Applications/Xcode.app/Contents/Developer`; worktree `rustc`/`cargo` 1.100.1 (machine default `rustc` 1.88.0, below the 1.92 crate floor); Node `v26.15.1` (`.nvmrc` is `24.15.0`); `npm ci` succeeded. `cd ios && bundle exec pod install` moved only path-noise checksums; `scripts/reset-podfile-lock-path-noise.sh` left `ios/Podfile.lock` unchanged. |
-| Packaged launch renders onboarding from bundled assets | Yes. `npm run desktop:build -- --debug` produced `src-tauri/target/debug/bundle/macos/Threadbase Desktop.app`, which rendered the language onboarding screen from bundled assets. Console warnings: `expo-notifications` web stubs, Animated `useNativeDriver` fallback, and a non-fatal unhandled rejection `webview:internal_toggle_devtools not allowed`. Cmd+R on `/onboarding` re-rendered “Choose your language.” |
-| `tauri dev` origin | `http://localhost:8081`. `npm run desktop:dev` could not bind 8081 because that port was already serving Expo; origin was recorded from `npx tauri dev` against that existing server, then the dev window was stopped. Packaged-app origin is the bundled row below. |
+| Packaged launch renders onboarding from bundled assets | Yes. `npm run desktop:build -- --debug` produced `src-tauri/target/debug/bundle/macos/Threadbase Desktop.app`, which rendered the language onboarding screen from bundled assets. Console warnings: `expo-notifications` web stubs, Animated `useNativeDriver` fallback, and a non-fatal unhandled rejection `webview:internal_toggle_devtools not allowed`. Cmd+R on `/onboarding` re-rendered “Choose your language.” A later release pass (`npm run desktop:build`, 2026-12-20 evening) produced `src-tauri/target/release/bundle/macos/Threadbase Desktop.app`, which also rendered the language onboarding screen from bundled assets, showed the Threadbase Dock icon with a running indicator, and opened at 1440×866. |
+| `tauri dev` origin | `http://localhost:8081`. The first pass could not bind 8081 because that port was already serving Expo; origin was then recorded from `npx tauri dev` against that existing server. On 2026-12-20 evening, with 8081 free, `npm run desktop:dev` started Metro itself (`expo start --port 8081`), `curl http://localhost:8081` returned HTTP 200, and the window opened at 1440×866 on the language screen. Metro logged `Web Bundled … expo-router/entry.js`. A failed inspector toggle printed stacks from `http://localhost:8081/node_modules/expo-router/entry.bundle`. That origin has its own storage, so the window showed onboarding rather than the packaged mock pairing. The release build has no Web Inspector, so this pass did not re-evaluate `location.origin` in a console. |
 | Bundled origin | `tauri://localhost` |
-| Mock pairing → split layout at default width | Yes. Manual pair to `127.0.0.1:7071` / `mock-key-123`. The first attempt failed with “Could not reach that server” because nothing was listening on 7071; after `node e2e/mock-server.js` started, Retry succeeded and the mock logged `GET /api/info`, `/api/profiles`, `/api/sessions`, and `/api/conversations`. At 1440×866 the hub showed the docked session list beside “Select a session.” Narrowing to 1000px and 500px reached the framed and phone layouts. |
+| Mock pairing → split layout at default width | Yes. Manual pair to `127.0.0.1:7071` / `mock-key-123`. The first attempt failed with “Could not reach that server” because nothing was listening on 7071; after `node e2e/mock-server.js` started, Retry succeeded and the mock logged `GET /api/info`, `/api/profiles`, `/api/sessions`, and `/api/conversations`. At 1440×866 the hub showed the docked session list beside “Select a session.” Narrowing to 1000px and 500px reached the framed and phone layouts. The release pass repeated the pair in the release `.app`. Opening `storefront · feat/guest-checkout-recovery` filled the right pane and left the list docked. Resize to 1000px, then 500px, then back to 1440×866 restored the split with the session still open. After Cmd+Q and reopen, the release app landed on the hub with the mock sessions, not onboarding. |
 | Real streamer `GET /api/info` — origin, result, `browser_cors` / setup | Disposable unpinned streamer on `127.0.0.1:8799` (`HOME`/`THREADBASE_CONFIG_DIR` under `/tmp`, `feature_flags: {"e2ee":false}`, `browser_cors: tauri://localhost`). Packaged Web Inspector `fetch` sent `Origin: tauri://localhost` and received HTTP 200 with `Access-Control-Allow-Origin: tauri://localhost` and JSON including `"version":"1.177.2+source"`. The streamer accepted the `tauri://` origin. Inspector Security labeled the `http://` request “requested insecurely,” but the request was not blocked. |
-| Encrypted pairing attempted? | No completed encrypted pairing. The mock pair screen showed the wrapped-key warning (“Weaker key protection in this browser”). The mock is unpinned. Wrapped-key custody remains POC-only. |
+| Encrypted pairing attempted? | No completed encrypted pairing. The mock pair screen showed the wrapped-key warning (“Weaker key protection in this browser”). The mock is unpinned. Wrapped-key custody remains POC-only. On the release pair screen, macOS asked for the Mac login password to allow WebKit’s “Threadbase Desktop WebCrypto Master Key”; after Always Allow, mock pairing continued. That item is WebKit’s IndexedDB wrapping key, not a Threadbase or mock credential. See “macOS WebCrypto master-key prompt” above. |
+| Deep-route SPA reload | Yes. In the `--debug` `.app`, the mock pairing restored and `storefront · feat/guest-checkout-recovery` opened in the right pane. Cmd+R re-rendered that session beside the docked list. The page was not blank and not a 404. |
+
+## MacBook remaining checklist (2026-12-20 evening)
+
+This pass filled the items the first evidence table had left open: a release `.app`, pairing persistence, a clean `desktop:dev` on a free 8081, and Cmd+R on a deep session route.
+Already-covered items were not redone: CI on [#1797](https://github.com/RonenMars/threadbase-mobile/pull/1797), the `--debug` origin `tauri://localhost`, the disposable streamer `GET /api/info`, and `pod install` leaving `ios/Podfile.lock` unchanged.
+
+| Check | Result |
+|---|---|
+| Release `.app` | Pass. `npm run desktop:build` wrote `src-tauri/target/release/bundle/macos/Threadbase Desktop.app`. The app opened from local assets, showed onboarding, and put the Threadbase icon in the Dock. Default window was 1440×866: the configured size is 1440×900, and this display is 1512×982 points, so the height is clamped by the menu bar and Dock. |
+| Mock pairing, split, resize, persistence | Pass. Manual pair to `127.0.0.1:7071` / `mock-key-123` reached the hub. On the Connect screen, macOS asked for the login password to allow WebKit’s WebCrypto master key; Always Allow unblocked pairing, and a later reopen of the same release binary did not ask again. At 1440px the session list stayed docked while a session opened in the right pane. Resize to 1000px showed the centered frame, 500px showed the full-bleed phone layout, and 1440px restored the split. Quit and reopen remembered the mock server and landed on the hub. |
+| Clean `desktop:dev` | Pass. With 8081 free, `npm run desktop:dev` started Metro itself and the window loaded `http://localhost:8081`. The process was stopped after the check. |
+| Deep-route Cmd+R | Pass. In the `--debug` `.app`, Cmd+R on the open session reloaded the session view through the SPA fallback. |
+
+Not in this pass: encrypted pairing against a real streamer, signing, notarization, a `.dmg`, the updater, tray, native notifications, or desktop shortcuts.
+The pass processes were stopped afterward.
+Packaged-app WebKit storage still holds the mock pairing to `127.0.0.1:7071`.
 
 The scaffold was written on Windows, where the macOS bundle cannot be built: Tauri does not cross-compile a macOS app from Windows.
 On that machine `npm run web:export` produced `dist/` with only root-relative local asset references (`/_expo/...`, `/favicon.ico`), the Metro `blockList` entry was checked to match `src-tauri/` and nothing else, `tauri.conf.json` validated against the Tauri 2 config schema, and `cargo build` in `src-tauri/` compiled the shell without warnings (rustc 1.100.1, MSVC 2017 Build Tools), which is where `Cargo.lock` comes from.
