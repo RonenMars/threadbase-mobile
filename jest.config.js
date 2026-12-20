@@ -2,7 +2,9 @@ module.exports = {
   preset: 'jest-expo',
   resolver: 'react-native-reanimated/jest/resolver',
   transformIgnorePatterns: [
-    'node_modules/(?!((jest-)?react-native|@react-native(-community)?)|expo(nent)?|@expo(nent)?/.*|@expo-google-fonts/.*|react-navigation|@react-navigation/.*|@unimodules/.*|unimodules|sentry-expo|native-base|react-native-svg|@shopify/flash-list|@gorhom|react-native-draggable-flatlist|nativewind|react-native-css|one-more-highlight|escape-string-regexp|@stablelib/.*)',
+    '/node_modules/(?!(.pnpm|react-native|@react-native|@react-native-community|expo|@expo|@expo-google-fonts|react-navigation|@react-navigation|@sentry/react-native|native-base|standard-navigation|@shopify/flash-list|@gorhom|nativewind|one-more-highlight|escape-string-regexp|@stablelib))',
+    '/node_modules/react-native-reanimated/plugin/',
+    '/node_modules/@react-native/babel-preset/',
   ],
   testPathIgnorePatterns: [
     '/node_modules/',
