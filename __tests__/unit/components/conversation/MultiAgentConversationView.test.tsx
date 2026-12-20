@@ -28,6 +28,7 @@ const mockPost = jest.fn()
 const mockPush = jest.fn()
 const mockAcquire = jest.fn()
 const mockRelease = jest.fn()
+const mockFocused = { current: true }
 let mockConversation: RawMsg[] = []
 let mockSession: { id: string; status: string; multiAgent: boolean; currentTurnId?: string | null; flow?: { name: string } } = {
   id: 'sess-ma',
@@ -105,7 +106,17 @@ jest.mock('@/services/api-client', () => ({
     post: (...args: [string, object]) => mockPost(...args),
   }),
 }))
-jest.mock('expo-router', () => ({ useRouter: () => ({ push: mockPush }) }))
+jest.mock('expo-router', () => ({
+  useRouter: () => ({ push: mockPush }),
+  useIsFocused: () => mockFocused.current,
+  useFocusEffect: (cb: () => void | (() => void)) => {
+    const focused = mockFocused.current
+    require('react').useEffect(() => {
+      if (!focused) return
+      return cb()
+    }, [cb, focused])
+  },
+}))
 
 // eslint-disable-next-line import/first
 import { MultiAgentConversationView, __resetFailureReasonsForTests } from '@/components/conversation/MultiAgentConversationView'
@@ -190,6 +201,7 @@ describe('MultiAgentConversationView', () => {
     mockPush.mockReset()
     mockAcquire.mockReset()
     mockRelease.mockReset()
+    mockFocused.current = true
     mockConversation = []
     mockHold = null
     mockRun = null
@@ -224,6 +236,20 @@ describe('MultiAgentConversationView', () => {
     expect(mockRelease).not.toHaveBeenCalled()
     await view.unmount()
     expect(mockRelease).toHaveBeenCalledWith('srv1', 'sess-ma')
+  })
+
+  it('releases the session while blurred and acquires again on focus', async () => {
+    const view = await renderView()
+    mockAcquire.mockClear()
+    mockRelease.mockClear()
+
+    mockFocused.current = false
+    await view.rerender(<MultiAgentConversationView serverId="srv1" sessionId="sess-ma" />)
+    expect(mockRelease).toHaveBeenCalledWith('srv1', 'sess-ma')
+
+    mockFocused.current = true
+    await view.rerender(<MultiAgentConversationView serverId="srv1" sessionId="sess-ma" />)
+    expect(mockAcquire).toHaveBeenCalledWith('srv1', 'sess-ma')
   })
 
   it('shows the done answer live and ignores drafts and other sessions', async () => {

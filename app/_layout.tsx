@@ -8,6 +8,7 @@ import {
   Stack,
   useGlobalSearchParams,
   useRootNavigationState,
+  usePathname,
   useRouter,
   useSegments,
   ThemeProvider as NavThemeProvider,
@@ -60,6 +61,7 @@ import { I18nextProvider } from 'react-i18next';
 import i18n from '@/lib/i18n';
 import { installClientLogCapture, clientLog } from '@/lib/clientLog'
 import { resolveColdStartRoute, resolveTapRoute, sessionRouteFromNotificationData } from '@/lib/coldStartDeepLink'
+import { currentFocusedPath, openLiveSurface, rememberFocusedPath } from '@/lib/openLiveSurface'
 import { createApiForServer } from '@/services/api-client'
 import { useTranslation } from 'react-i18next'
 import { RootErrorBoundary } from '@/components/RootErrorBoundary'
@@ -117,6 +119,10 @@ export function shouldRedirectPairedUserHome(
 
 export function AuthGate({ children }: { children: React.ReactNode }) {
   const router = useRouter()
+  const pathname = usePathname()
+  React.useLayoutEffect(() => {
+    rememberFocusedPath(pathname)
+  }, [pathname])
   const segments = useSegments()
   const { mode } = useGlobalSearchParams<{ mode?: string }>()
   const navState = useRootNavigationState()
@@ -379,10 +385,15 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
         response.notification.request.content.data as { sessionId?: string; serverId?: string },
         isKnownServer,
       )
-      if (target) void resolveTapRoute(target, fetchSessionForTap).then((r) => router.push(r.path))
+      if (target) {
+        void resolveTapRoute(target, fetchSessionForTap).then((r) =>
+          openLiveSurface(router, currentFocusedPath(), r.path),
+        )
+      }
     })
     return () => sub.remove()
   }, [router])
+
 
   // Cold start: a tap that launched the app is never delivered to the warm
   // handlers above, so the launch URL / notification response has to be read
@@ -418,7 +429,7 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
       if (!target) return
       const resolved = await resolveTapRoute(target, fetchSessionForTap)
       if (cancelled) return
-      router.push(resolved.path)
+      openLiveSurface(router, currentFocusedPath(), resolved.path)
     })()
     return () => {
       cancelled = true

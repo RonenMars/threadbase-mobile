@@ -2,7 +2,7 @@
 
 **2026-08-02: every measurement in the previous version of this document was invalid.** They were taken through a harness that leaked a screen per run, so run order — not any property of the app — drove the timings. On a clean harness the same conversation opens in **~400 ms**, stable across 24 consecutive opens.
 
-**This does not close the original report.** A 14-second open was seen in ordinary use, before any of this rig existed. Nothing here reproduces it and nothing here disproves it; it is **unexplained**, not resolved — and as of 2026-08-03 it has no suspect either: the navigation-stacking candidate that this document previously named was tested and [refuted](#the-navigation-stacking-candidate-is-dead).
+**This does not close the original report.** A 14-second open was seen in ordinary use, before any of this rig existed. Nothing here reproduces it and nothing here disproves it; it is **unexplained**, not resolved. The 2026-08-03 deep-link measurement of leaf routes is [historical](#navigation-stacking); current notification and link opens follow the rule in that section.
 
 What this document can now say: the message list, the merge memo, the parse path, the server and the network are all excluded, and any remaining cost is not paid per-open on the tail path.
 
@@ -32,7 +32,7 @@ One build, one conversation (`11b58c01`, 968 messages), same session, only the n
 Extended to 24 consecutive opens on the clean harness, twice: max 629 ms and max 855 ms (both first-of-run), median ~400 ms, no multi-second outliers in either.
 The `[live]` log confirms `unmount ConversationDetail — 0 live` after every one.
 
-Tapping the header back button unmounts the conversation screen, so that path does not accumulate. Neither do the app's own navigations — [measured separately](#the-navigation-stacking-candidate-is-dead); only a push to the **root** route duplicates, which is what the harness did and the app never does.
+Tapping the header back button unmounts the conversation screen, so that path does not accumulate. A push to the **root** route duplicates the hub, which is what the harness did. Current list, notification, and link opens are described in [Navigation stacking](#navigation-stacking).
 
 ## What the bisection ruled out
 
@@ -55,9 +55,11 @@ What is still known about the original 14-second report, and survives the harnes
 Whatever the cause is, it blocks the JS thread long enough for timers to fire late.
 That constrains the search. It does not name a suspect, and as of 2026-08-03 nothing does.
 
-### The navigation-stacking candidate is dead
+### Navigation stacking
 
-An earlier version of this section named `router.push` on notification taps, `session_ready` and cold-start deep links as the leading candidate, on the theory that they stack screens the way the harness did. **Measured 2026-08-03 with `useLiveInstanceCount` on all three screens — they do not.**
+An earlier version of this section named `router.push` on notification taps, `session_ready` and cold-start deep links as the leading candidate for the 14-second open, on the theory that they stack screens the way the harness did.
+
+**Measured 2026-08-03 with `useLiveInstanceCount`, driving deep links on the router of that day:**
 
 | Navigation | Live instances |
 | --- | --- |
@@ -66,17 +68,23 @@ An earlier version of this section named `router.push` on notification taps, `se
 | Conversation ↔ session, 8 alternations (16 navigations) | oscillates 1↔2, never higher |
 | **Control:** root `threadbase://` ↔ conversation, ×5 | **1 → 5, zero unmounts** |
 
-Only the last one grows, and it is the harness's own pattern. The distinguishing factor is the **root** route: pushing `/` while already deep in the stack duplicates the hub instead of returning to it. Leaf routes reconcile — same URL dedupes, different params swap in place, and alternating leaf patterns hold at depth ≤ 2.
+That measurement still holds for one finding: pushing `/` while already deep in the stack duplicates the hub instead of returning to it. The harm that made the harness timings climb was *N live `ProjectsHub` instances each re-rendering 605 sessions on every update*.
 
-That kills the candidate on two counts. All three `router.push` call sites target `/session/<id>`, a leaf route, so they do not accumulate. And the harm mechanism was never "a stacked screen" in the abstract — it was *N live `ProjectsHub` instances each re-rendering 605 sessions on every update*. None of the three paths targets `/`, so none of them can reproduce it even if a session screen did stack.
+The leaf-route rows are historical. On the installed Expo Router, an imperative `router.push` of `/session/<id>` or `/conversation/<id>` adds another screen, including a second copy of the same id. A later notification can therefore sit on top of a session opened from the homepage.
 
-**What this test did not cover:** the pushes were driven through deep links, which enter expo-router through linking reconciliation, whereas the notification listener calls `router.push` imperatively. Both end in the same navigator, but they are not the same entry point, and the imperative one could not be exercised unattended — a foreground notification renders no tappable banner. So the leaf-route result is strong evidence, not proof. The second argument above does not depend on it.
+Current open rule:
+
+- A homepage, hub, or other in-app list open pushes, so leaving returns to the list.
+- A notification tap, a cold-start launch, or a warm `threadbase://` open that lands while a session or conversation is already showing replaces that showing surface. Opening the id already on screen does not add another copy. Back does not walk earlier notification or link hops.
+- In-session drill-in (a subagent, a history-search conversation, or a fork parent) still pushes. The covered screen pauses stream, drain, and poll work and keeps its transcript. Returning focus resumes that work.
+
+The 2026-08-03 test drove deep links, which enter expo-router through linking reconciliation. The notification listener used to call `router.push` imperatively. Those were never the same entry point.
 
 ### So the 14-second open is unexplained, with no suspect
 
 Tracked in [#1712](https://github.com/RonenMars/threadbase-mobile/issues/1712).
 
-It is still an open bug. What is now excluded: the message list, row rendering, row count, the merge memo, parse/adapt, the server, the network, cached page count, conversation length, and navigation stacking on any path the app itself takes. What remains unexamined is whatever else can hold the JS thread for seconds. The idle freeze looked like the one reproduced instance of that shape and has since been [retracted](#second-open-thread--the-idle-freeze-retracted), so there is currently no measured instance of the app's own work holding the thread at all.
+It is still an open bug. What is now excluded: the message list, row rendering, row count, the merge memo, parse/adapt, the server, the network, cached page count, and conversation length. The 2026-08-03 deep-link measurement excluded the harness's own stacking of duplicate hubs; current notification and link opens replace a showing live surface, as described above. What remains unexamined is whatever else can hold the JS thread for seconds. The idle freeze looked like the one reproduced instance of that shape and has since been [retracted](#second-open-thread--the-idle-freeze-retracted), so there is currently no measured instance of the app's own work holding the thread at all.
 
 ## Second open thread — the idle freeze, RETRACTED
 

@@ -64,7 +64,12 @@ jest.mock('@/services/api-client', () => ({
     post: (...args: [string, object]) => mockPost(...args),
   }),
 }))
-jest.mock('expo-router', () => ({ useRouter: () => ({ push: jest.fn() }) }))
+jest.mock('expo-router', () => ({
+  useRouter: () => ({ push: jest.fn() }),
+  useFocusEffect: (cb: () => void | (() => void)) => {
+    require('react').useEffect(() => cb(), [cb])
+  },
+}))
 
 // eslint-disable-next-line import/first
 import { MultiAgentConversationView, __resetFailureReasonsForTests } from '@/components/conversation/MultiAgentConversationView'

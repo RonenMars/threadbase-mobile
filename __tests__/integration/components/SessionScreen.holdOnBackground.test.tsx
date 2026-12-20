@@ -24,6 +24,7 @@ const fireAppState = (s: string) => appStateListeners.forEach((l) => l(s))
 
 const mockSend = jest.fn()
 const mockForceReconnect = jest.fn()
+const mockFocused = { current: true }
 
 // ── heavy native deps (mirrors SessionScreen.stopButton.test.tsx) ─────────────
 jest.mock('expo-speech-recognition', () => ({
@@ -109,7 +110,7 @@ jest.mock('expo-router', () => ({
   useFocusEffect: (cb: () => void | (() => void)) => {
     require('react').useEffect(() => cb(), [cb])
   },
-  useIsFocused: () => true,
+  useIsFocused: () => mockFocused.current,
   useLocalSearchParams: () => ({ id: 'sess-live', server: 'srv1' }),
   useRouter: () => ({ replace: jest.fn(), back: jest.fn() }),
   useNavigation: () => ({ setOptions: jest.fn(), addListener: jest.fn(() => jest.fn()) }),
@@ -130,9 +131,15 @@ describe('SessionScreen — hold-on-background', () => {
     appStateListeners = []
     mockSend.mockClear()
     mockForceReconnect.mockClear()
+    mockFocused.current = true
     jest.spyOn(AppState, 'addEventListener').mockImplementation((_type, cb) => {
-      appStateListeners.push(cb as (s: string) => void)
-      return { remove: jest.fn() } as ReturnType<typeof AppState.addEventListener>
+      const listener = cb as (s: string) => void
+      appStateListeners.push(listener)
+      return {
+        remove: () => {
+          appStateListeners = appStateListeners.filter((registered) => registered !== listener)
+        },
+      } as ReturnType<typeof AppState.addEventListener>
     })
   })
 
@@ -165,6 +172,20 @@ describe('SessionScreen — hold-on-background', () => {
     fireAppState('inactive')
 
     expect(mockSend).not.toHaveBeenCalled()
+    expect(mockForceReconnect).not.toHaveBeenCalled()
+  })
+
+  it('does not hold or reconnect from AppState while the session screen is blurred', async () => {
+    const view = await render(<SessionDetailScreen />, { wrapper: createWrapper() })
+    mockFocused.current = false
+    await view.rerender(<SessionDetailScreen />)
+    mockSend.mockClear()
+    mockForceReconnect.mockClear()
+
+    fireAppState('background')
+    expect(mockSend).not.toHaveBeenCalled()
+
+    fireAppState('active')
     expect(mockForceReconnect).not.toHaveBeenCalled()
   })
 })

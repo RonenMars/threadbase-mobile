@@ -319,11 +319,12 @@ export default function ConversationDetailScreen() {
     return client.on('conversation_updated', (msg) => {
       if (msg.type !== 'conversation_updated' || msg.conversationId !== id) return
       // A growth push means the session is live — surface the pause control even
-      // while paused (so the user can resume). Only drain when not paused.
+      // while paused or blurred (so the user can resume). Drain only while this
+      // screen is focused and the user has not paused.
       setIsLiveEvent(true)
-      if (!livePaused) triggerDelta()
+      if (!livePaused && isFocused) triggerDelta()
     })
-  }, [serverId, id, triggerDelta, livePaused])
+  }, [serverId, id, triggerDelta, livePaused, isFocused])
 
   // Live WS frames landing are also a liveness signal (covers servers that push
   // conversation_event(s) without a separate conversation_updated). Latched at

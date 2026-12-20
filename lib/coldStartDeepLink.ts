@@ -29,6 +29,19 @@ function route(sessionId: string, serverId: string | null | undefined): SessionR
   }
 }
 
+/** `threadbase[-dev]://conversation/<id>?server=<serverId>` → a conversation path, or null. */
+export function conversationPathFromUrl(url: string | null | undefined): Href | null {
+  if (!url) return null
+  const match = /^threadbase(?:-dev)?:\/\/conversation\/([^/?#]+)(?:\?(.*))?$/.exec(url)
+  if (!match) return null
+  const conversationId = decodeURIComponent(match[1])
+  if (!conversationId) return null
+  const serverId = new URLSearchParams(match[2] ?? '').get('server')
+  return serverId
+    ? `/conversation/${conversationId}?server=${serverId}`
+    : `/conversation/${conversationId}`
+}
+
 /** `threadbase[-dev]://session/<id>?server=<serverId>` → a route, or null. */
 export function sessionRouteFromUrl(url: string | null | undefined): SessionRoute | null {
   if (!url) return null

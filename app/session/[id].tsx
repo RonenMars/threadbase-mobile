@@ -563,7 +563,7 @@ export default function SessionDetailScreen() {
   // and invalidate the cached queries so the screen rehydrates from server.
   const qc = useQueryClient()
   useEffect(() => {
-    if (!serverId || !id || isPending) return
+    if (!serverId || !id || isPending || !isFocused) return
     const sub = AppState.addEventListener('change', (nextState) => {
       if (nextState === 'active') {
         wsManager.forceReconnect(serverId)
@@ -591,7 +591,7 @@ export default function SessionDetailScreen() {
       }
     })
     return () => sub.remove()
-  }, [serverId, id, isPending, qc])
+  }, [serverId, id, isPending, isFocused, qc])
 
   // Stale favorite / hub row → vanished session: evict caches so back-nav
   // cannot reopen the same dead id.

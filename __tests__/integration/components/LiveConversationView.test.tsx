@@ -10,6 +10,7 @@ import React from 'react'
 import { Alert, Keyboard } from 'react-native'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native'
 import { NetworkError } from '@/services/api-client'
+import { useIsFocused } from 'expo-router'
 import { LiveConversationView } from '@/components/conversation/LiveConversationView'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { createWrapper } from '@/test-utils'
@@ -54,14 +55,19 @@ let mockHasNextPage = false
 const mockFetchNextPage = jest.fn(() => new Promise<void>(() => {}))
 let mockSessionStatus = 'waiting_input'
 
+const mockUseConversationOpts: { current: { drainEnabled?: boolean } | undefined } = { current: undefined }
+
 jest.mock('@/hooks/useConversations', () => ({
-  useConversation: () => ({
-    data: { messages: mockHistorical },
-    isLoading: mockHistoryLoading,
-    fetchNextPage: mockFetchNextPage,
-    hasNextPage: mockHasNextPage,
-    isFetchingNextPage: false,
-  }),
+  useConversation: (_serverId: string, _id: string, opts?: { drainEnabled?: boolean }) => {
+    mockUseConversationOpts.current = opts
+    return {
+      data: { messages: mockHistorical },
+      isLoading: mockHistoryLoading,
+      fetchNextPage: mockFetchNextPage,
+      hasNextPage: mockHasNextPage,
+      isFetchingNextPage: false,
+    }
+  },
 }))
 
 jest.mock('@/hooks/useConversationStream', () => ({
@@ -1331,7 +1337,7 @@ describe('LiveConversationView — session_update cache write', () => {
     // session_update never carries them, so a whole-object replace erases them.
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
     queryClient.setQueryData(key, cached)
-    await render(
+    const view = await render(
       <LiveConversationView serverId="srv1" sessionId="sess1" conversationId="conv1" />,
       {
         wrapper: ({ children }: { children: React.ReactNode }) => (
@@ -1341,7 +1347,7 @@ describe('LiveConversationView — session_update cache write', () => {
     )
 
     const { effort, permissionMode, model, ...frame } = cached
-    act(() => {
+    await act(async () => {
       dispatchWs('session_update', { type: 'session_update', session: { ...frame, status: 'idle' } })
     })
 
@@ -1351,5 +1357,28 @@ describe('LiveConversationView — session_update cache write', () => {
       permissionMode,
       model,
     })
+    await view.unmount()
+  })
+})
+
+describe('LiveConversationView — drain follows focus', () => {
+  it('disables conversation drain while the chat is blurred', async () => {
+    const focused = useIsFocused as jest.Mock
+    try {
+      focused.mockReturnValue(true)
+      const view = await render(
+        <LiveConversationView serverId="srv1" sessionId="sess1" conversationId="conv1" />,
+        { wrapper: createWrapper() },
+      )
+      expect(mockUseConversationOpts.current?.drainEnabled).toBe(true)
+
+      focused.mockReturnValue(false)
+      await view.rerender(
+        <LiveConversationView serverId="srv1" sessionId="sess1" conversationId="conv1" />,
+      )
+      expect(mockUseConversationOpts.current?.drainEnabled).toBe(false)
+    } finally {
+      focused.mockReturnValue(true)
+    }
   })
 })
