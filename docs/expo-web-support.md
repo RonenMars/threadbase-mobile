@@ -7,6 +7,10 @@ separate web project.
 Not to be confused with [Storybook](./storybook.md), which mounts one component at a
 time via Vite for isolated dev/design work — no app shell, no stores hydration.
 
+The same static export is also packaged into a Tauri desktop shell; see
+[desktop-tauri.md](./desktop-tauri.md). Gaps it hits on launch are web-parity gaps
+tracked here, not desktop defects.
+
 ## Prerequisites
 
 `web` must be present in `app.json`'s `expo.platforms` array, and `react-dom`,

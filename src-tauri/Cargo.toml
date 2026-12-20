@@ -1,0 +1,16 @@
+[package]
+name = "threadbase-desktop"
+version = "0.0.0"
+description = "Threadbase Desktop shell around the Expo Web export"
+authors = ["Ronen Mars <ronenmars@gmail.com>"]
+license = "MIT"
+repository = "https://github.com/RonenMars/threadbase-mobile"
+edition = "2021"
+rust-version = "1.92"
+publish = false
+
+[build-dependencies]
+tauri-build = { version = "=2.8.1", features = [] }
+
+[dependencies]
+tauri = { version = "=2.13.1", features = [] }
