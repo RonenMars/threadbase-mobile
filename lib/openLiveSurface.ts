@@ -41,18 +41,13 @@ export function openLiveSurface(
 
 let focusedPath = '/'
 
-/** AuthGate writes the visible path so a warm link can apply the same open rule. */
+/** Focused session, conversation, or hub writes this so a warm link can replace. */
 export function rememberFocusedPath(path: string): void {
   focusedPath = path
 }
 
 export function currentFocusedPath(): string {
   return focusedPath
-}
-
-function asThreadbaseUrl(url: string): string {
-  if (url.startsWith('/session/') || url.startsWith('/conversation/')) return `threadbase:/${url}`
-  return url
 }
 
 /**
@@ -66,14 +61,13 @@ export async function openWarmLiveUrl(
   url: string,
   resolve: (target: SessionRoute) => Promise<SessionRoute>,
 ): Promise<boolean> {
-  const href = asThreadbaseUrl(url)
-  const session = sessionRouteFromUrl(href)
+  const session = sessionRouteFromUrl(url)
   if (session) {
     const resolved = await resolve(session)
     openLiveSurface(router, focused, resolved.path)
     return true
   }
-  const conversation = conversationPathFromUrl(href)
+  const conversation = conversationPathFromUrl(url)
   if (conversation) {
     openLiveSurface(router, focused, conversation)
     return true

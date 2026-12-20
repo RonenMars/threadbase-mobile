@@ -41,6 +41,7 @@ import { mergeLiveMessages, resolveToolNames } from '@/utils/mergeLiveMessages'
 import { foldAnsweredQuestions } from '@/utils/foldAnsweredQuestions'
 import { evictStaleConversationFavorite, hardReloadConversation } from '@/lib/sessionLifecycle'
 import { startOpenTrace, mark as traceMark, finishOpenTrace, useLiveInstanceCount } from '@/lib/openTrace'
+import { rememberFocusedPath } from '@/lib/openLiveSurface'
 import { useSessionActions, type ResumeResult } from '@/hooks/useSessionActions'
 import { useTerminateExternal } from '@/hooks/useTerminateExternal'
 import { isExternalLive, isExternalSession } from '@/lib/externalSession'
@@ -114,6 +115,12 @@ export default function ConversationDetailScreen() {
   }>()
   const router = useRouter()
   const isFocused = useIsFocused()
+
+  useFocusEffect(
+    useCallback(() => {
+      if (id) rememberFocusedPath(`/conversation/${id}`)
+    }, [id]),
+  )
 
   // Fall back to first server if no server param provided
   const fallbackServerId = useServersStore((s) => s.activeServerIds[0] ?? '')

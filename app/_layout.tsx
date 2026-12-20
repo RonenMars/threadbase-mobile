@@ -61,7 +61,7 @@ import { I18nextProvider } from 'react-i18next';
 import i18n from '@/lib/i18n';
 import { installClientLogCapture, clientLog } from '@/lib/clientLog'
 import { resolveColdStartRoute, resolveTapRoute, sessionRouteFromNotificationData } from '@/lib/coldStartDeepLink'
-import { currentFocusedPath, openLiveSurface, rememberFocusedPath } from '@/lib/openLiveSurface'
+import { currentFocusedPath, liveSurfaceKey, openLiveSurface, rememberFocusedPath } from '@/lib/openLiveSurface'
 import { createApiForServer } from '@/services/api-client'
 import { useTranslation } from 'react-i18next'
 import { RootErrorBoundary } from '@/components/RootErrorBoundary'
@@ -121,7 +121,9 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
   const router = useRouter()
   const pathname = usePathname()
   React.useLayoutEffect(() => {
-    rememberFocusedPath(pathname)
+    // Root `usePathname()` can stay `/` while a session is showing. Do not
+    // overwrite a leaf-remembered live path with that stale homepage.
+    if (liveSurfaceKey(pathname)) rememberFocusedPath(pathname)
   }, [pathname])
   const segments = useSegments()
   const { mode } = useGlobalSearchParams<{ mode?: string }>()

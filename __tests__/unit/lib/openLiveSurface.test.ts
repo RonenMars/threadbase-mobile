@@ -1,5 +1,10 @@
 import type { SessionRoute } from '@/lib/coldStartDeepLink'
-import { openLiveSurface, openWarmLiveUrl } from '@/lib/openLiveSurface'
+import {
+  currentFocusedPath,
+  openLiveSurface,
+  openWarmLiveUrl,
+  rememberFocusedPath,
+} from '@/lib/openLiveSurface'
 
 function fakeRouter() {
   return {
@@ -89,5 +94,53 @@ describe('openWarmLiveUrl', () => {
     )
     expect(router.push).not.toHaveBeenCalled()
     expect(router.replace).not.toHaveBeenCalled()
+  })
+
+  it('replaces session A with a three-slash warm URL for session B', async () => {
+    const router = fakeRouter()
+    await expect(
+      openWarmLiveUrl(router, '/session/a', 'threadbase:///session/b?server=s1', resolve),
+    ).resolves.toBe(true)
+    expect(router.replace).toHaveBeenCalledWith('/session/b?server=s1')
+    expect(router.push).not.toHaveBeenCalled()
+  })
+
+  it('replaces session A with a path-only warm URL for session B', async () => {
+    const router = fakeRouter()
+    await expect(openWarmLiveUrl(router, '/session/a', '/session/b?server=s1', resolve)).resolves.toBe(
+      true,
+    )
+    expect(router.replace).toHaveBeenCalledWith('/session/b?server=s1')
+    expect(router.push).not.toHaveBeenCalled()
+  })
+
+  it('replaces a showing session with a three-slash conversation URL', async () => {
+    const router = fakeRouter()
+    await expect(
+      openWarmLiveUrl(router, '/session/a', 'threadbase:///conversation/c1', resolve),
+    ).resolves.toBe(true)
+    expect(router.replace).toHaveBeenCalledWith('/conversation/c1')
+    expect(router.push).not.toHaveBeenCalled()
+  })
+})
+
+describe('rememberFocusedPath', () => {
+  afterEach(() => {
+    rememberFocusedPath('/')
+  })
+
+  it('is what a warm open reads when the caller uses currentFocusedPath', async () => {
+    const router = fakeRouter()
+    rememberFocusedPath('/session/a')
+    await expect(
+      openWarmLiveUrl(
+        router,
+        currentFocusedPath(),
+        'threadbase:///session/b?server=s1',
+        async (target: SessionRoute) => target,
+      ),
+    ).resolves.toBe(true)
+    expect(router.replace).toHaveBeenCalledWith('/session/b?server=s1')
+    expect(router.push).not.toHaveBeenCalled()
   })
 })

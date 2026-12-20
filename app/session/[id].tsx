@@ -63,6 +63,7 @@ import { hostPressureServerName } from '@/utils/hostPressureCopy'
 import { useLoadingStateStore } from '@/stores/loading-state'
 import { useNavLockStore } from '@/stores/navLock'
 import { useLiveInstanceCount } from '@/lib/openTrace'
+import { rememberFocusedPath } from '@/lib/openLiveSurface'
 import { useSessionNamesStore } from '@/stores/sessionNames'
 import { useRenameSession } from '@/hooks/useSessionName'
 import { MatrixRain } from '@/components/terminal/MatrixRain'
@@ -521,6 +522,7 @@ export default function SessionDetailScreen() {
 
   useFocusEffect(
     useCallback(() => {
+      if (id) rememberFocusedPath(`/session/${id}`)
       if (!serverId || !id) return
       setViewedSession({ serverId, sessionId: id })
       return () => setViewedSession(null)
