@@ -10,8 +10,8 @@ updates:
       schedule:
           interval: "weekly"
       # Majors the toolchain cannot accept yet. Each entry lifts when the constraint
-      # below lifts — check that condition before deleting the pin, because both of
-      # these bumps look safe from the outside.
+      # below lifts — check that condition before deleting the pin, because these
+      # bumps look safe from the outside.
       ignore:
           # jest-expo@57 depends on the jest 29 family (babel-jest, jest-environment-jsdom,
           # jest-snapshot, all ^29.2.1). npm hoists jest-mock@29 under jest-runtime@30 and
@@ -31,3 +31,10 @@ updates:
           # LIFTS WHEN: eslint-config-expo moves to a typescript-eslint that parses TS 7.
           - dependency-name: "typescript"
             versions: ["7.x"]
+          # Babel 8 drops the sync loadPartialConfig API jest still uses, and Expo/Metro
+          # plugins (@babel/preset-typescript, react-native-worklets) still assertVersion(^7).
+          # PR #1584 loaded Babel 8.1.8 and every transform job died before tests ran.
+          # Lint and tsc stayed green, so those passing is not evidence this is safe.
+          # LIFTS WHEN: babel-jest, Expo Metro, and worklets ship Babel 8-ready plugins.
+          - dependency-name: "@babel/core"
+            versions: ["8.x"]
