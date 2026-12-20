@@ -24,6 +24,7 @@
     "unpinFolder": "إلغاء تثبيت هذا المجلد",
     "unpinDirectory": "إلغاء تثبيت {{name}}",
     "pinFailed": "تعذّر تحديث المجلدات المثبّتة",
+    "createFolderFailed": "تعذّر إنشاء المجلد",
     "resume": "استئناف",
     "resumeIn": "استئناف العمل في {{name}}"
   },

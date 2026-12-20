@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { View, Text, TouchableOpacity, Alert, StyleSheet, type AlertButton } from 'react-native'
+import { View, Text, TouchableOpacity, StyleSheet } from 'react-native'
 import { useRouter, useLocalSearchParams, type Href } from 'expo-router'
 import Animated, {
   useSharedValue,
@@ -17,6 +17,7 @@ import { NetworkError } from '@/services/api-client'
 import { CLAUDE_CODE_PROVIDER, isProviderName } from '@/constants/providers'
 import { font, radius, spacing, type Theme } from '@/constants/theme'
 import { useTheme } from '@/contexts/ThemeContext'
+import { useDialog } from '@/hooks/useDialog'
 import { clientLog } from '@/lib/clientLog'
 import { parseAdditionalPathsParam } from '@/lib/additionalPaths'
 import type { RemediationCode } from '@/types/server-diagnostics'
@@ -175,6 +176,7 @@ export default function NewSessionScreen() {
     idempotencyKey?: string
   }>()
   const serverId = params.server ?? ''
+  const dialog = useDialog(serverId)
   const path = params.path ?? ''
   const projectName = params.projectName ?? '~'
   const provider = params.provider
@@ -227,31 +229,26 @@ export default function NewSessionScreen() {
       const isAdditionalPathsError =
         err instanceof NetworkError && ADDITIONAL_PATHS_ERROR_CODES.has(err.code ?? '')
       const message = isTimeout ? t('error.startTimeout') : err.message
-      const cancelButton: AlertButton = {
-        text: t('common:button.cancel'),
-        style: 'cancel',
-        onPress: () => {
-          clientLog.info('startSession', 'error dialog CANCEL → back to hub')
-          router.back()
-        },
-      }
+      const cancel = { id: 'cancel', label: t('common:button.cancel'), variant: 'secondary' } as const
       // The CLI won't appear in the time it takes to tap Retry, so don't offer it.
-      const buttons: AlertButton[] = isProviderNotInstalled || isAdditionalPathsError
-        ? [cancelButton]
-        : [
-            cancelButton,
-            {
-              text: t('common:button.retry'),
-              onPress: () => {
-                clientLog.info('startSession', 'error dialog RETRY → new attempt')
-                setRemainingMs(START_SESSION_TIMEOUT_MS)
-                setAttempt((a) => a + 1)
-              },
-            },
-          ]
-      Alert.alert(t('error.startFailed'), message, buttons, { cancelable: false })
+      const actions = isProviderNotInstalled || isAdditionalPathsError
+        ? [cancel]
+        : [cancel, { id: 'retry', label: t('common:button.retry') } as const]
+      void dialog.choose({ title: t('error.startFailed'), message, actions }).then((choice) => {
+        // Unmounted or signed out: nothing left to go back from.
+        if (!dialog.isCurrent()) return
+        if (choice === 'retry') {
+          clientLog.info('startSession', 'error dialog RETRY → new attempt')
+          setRemainingMs(START_SESSION_TIMEOUT_MS)
+          setAttempt((a) => a + 1)
+          return
+        }
+        // Back, Escape and the backdrop all count as Cancel: the screen has nothing to show without a session.
+        clientLog.info('startSession', 'error dialog CANCEL → back to hub')
+        router.back()
+      })
     },
-    [router, t],
+    [dialog, router, t],
   )
 
   useEffect(() => {

@@ -1,9 +1,11 @@
 import React from 'react'
-import { Alert, Pressable, StyleSheet, Text, View } from 'react-native'
+import { Pressable, StyleSheet, Text, View } from 'react-native'
 import { LockKeyOpen } from 'phosphor-react-native'
 import { useTranslation } from 'react-i18next'
 import { useTheme } from '@/contexts/ThemeContext'
 import { font, radius, spacing, type Theme } from '@/constants/theme'
+import { useDialog } from '@/hooks/useDialog'
+import { sameDialogServer } from '@/lib/dialogServer'
 import { useServersStore } from '@/stores/servers'
 import { encryptionPinRefuses } from '@/types/api'
 import { removeServerAndUnregisterPush } from '@/services/server-removal'
@@ -27,24 +29,23 @@ export function EncryptionRefusalBanner() {
     const server = servers[id]
     return server ? encryptionPinRefuses(server) : false
   })
+  const dialog = useDialog(refusedId)
   if (!refusedId) return null
 
   const refused = servers[refusedId]
   const serverName = refused.label ?? refused.url
 
-  function handleForget(serverId: string) {
-    Alert.alert(
-      t('encryption.forgetTitle', { server: serverName }),
-      t('encryption.forgetMessage', { server: serverName }),
-      [
-        { text: t('encryption.forgetCancel'), style: 'cancel' },
-        {
-          text: t('encryption.forgetConfirm'),
-          style: 'destructive',
-          onPress: () => { void removeServerAndUnregisterPush(serverId) },
-        },
-      ],
-    )
+  async function handleForget(serverId: string) {
+    const accepted = await dialog.confirm({
+      title: t('encryption.forgetTitle', { server: serverName }),
+      message: t('encryption.forgetMessage', { server: serverName }),
+      cancelLabel: t('encryption.forgetCancel'),
+      confirmLabel: t('encryption.forgetConfirm'),
+      destructive: true,
+    })
+    const stillCurrent = () => dialog.isCurrent() &&
+      sameDialogServer(refused, useServersStore.getState().servers[serverId])
+    if (accepted && stillCurrent()) await removeServerAndUnregisterPush(serverId, stillCurrent)
   }
 
   return (
@@ -68,7 +69,7 @@ export function EncryptionRefusalBanner() {
         </Pressable>
         <Pressable
           style={styles.action}
-          onPress={() => handleForget(refusedId)}
+          onPress={() => { void handleForget(refusedId) }}
           accessibilityRole="button"
           testID="encryption-refusal-forget"
         >

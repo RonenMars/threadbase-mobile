@@ -1,5 +1,5 @@
 import React from 'react'
-import { render } from '@testing-library/react-native'
+import { fireEvent, render } from '@testing-library/react-native'
 import { ReviewSheet } from '@/components/review/ReviewSheet'
 import { createWrapper } from '@/test-utils'
 import '@/test-utils/i18n-setup'
@@ -34,4 +34,24 @@ describe('ReviewSheet summary', () => {
     )
     expect(r.getByText(expected)).toBeTruthy()
   })
+})
+
+it('invalidates an open review confirmation when the session changes', async () => {
+  const onSendNote = jest.fn()
+  const sheet = (sessionKey: string) => (
+    <ReviewSheet
+      visible
+      messages={[]}
+      sessionKey={sessionKey}
+      canSendNote
+      onSendNote={onSendNote}
+      onClose={jest.fn()}
+    />
+  )
+  const screen = await render(sheet('one'), { wrapper: createWrapper() })
+  await fireEvent.press(screen.getByTestId('review-send-note'))
+  expect(screen.getByTestId('dialog')).toBeTruthy()
+  await screen.rerender(sheet('two'))
+  expect(screen.queryByTestId('dialog')).toBeNull()
+  expect(onSendNote).not.toHaveBeenCalled()
 })

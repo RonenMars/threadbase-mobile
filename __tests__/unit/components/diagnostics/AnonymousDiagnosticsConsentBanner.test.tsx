@@ -1,9 +1,9 @@
-import { Alert } from 'react-native'
 import { fireEvent } from '@testing-library/react-native'
 import { AnonymousDiagnosticsConsentBanner } from '@/components/diagnostics/AnonymousDiagnosticsConsentBanner'
 import { isQaForceDiagnosticsConsentUi } from '@/lib/diagnosticsConsentFlag'
 import { useSettingsStore } from '@/stores/settings'
 import { renderWithI18n } from '@/test-utils/render'
+import { currentDialog, mountRootDialogScope } from '@/test-utils/dialogs'
 
 jest.mock('@/lib/diagnosticsConsentFlag', () => ({
   isQaForceDiagnosticsConsentUi: jest.fn(() => false),
@@ -14,10 +14,11 @@ const isQaForceUi = isQaForceDiagnosticsConsentUi as jest.MockedFunction<
 >
 
 describe('AnonymousDiagnosticsConsentBanner', () => {
+  mountRootDialogScope()
+
   beforeEach(() => {
     isQaForceUi.mockReturnValue(false)
     useSettingsStore.setState({ anonymousDiagnosticsEnabled: false })
-    jest.spyOn(Alert, 'alert').mockImplementation(() => {})
   })
 
   afterEach(() => {
@@ -46,14 +47,14 @@ describe('AnonymousDiagnosticsConsentBanner', () => {
   it('turning the switch on grants standing consent', async () => {
     isQaForceUi.mockReturnValue(true)
     const { getByTestId } = await renderWithI18n(<AnonymousDiagnosticsConsentBanner />)
-    fireEvent(getByTestId('diagnostics-consent-banner-toggle'), 'valueChange', true)
+    await fireEvent(getByTestId('diagnostics-consent-banner-toggle'), 'valueChange', true)
     expect(useSettingsStore.getState().anonymousDiagnosticsEnabled).toBe(true)
   })
 
-  it('Learn more opens the disclosure alert', async () => {
+  it('Learn more opens the disclosure dialog', async () => {
     isQaForceUi.mockReturnValue(true)
     const { getByTestId } = await renderWithI18n(<AnonymousDiagnosticsConsentBanner />)
-    fireEvent.press(getByTestId('diagnostics-consent-banner-learn-more'))
-    expect(Alert.alert).toHaveBeenCalled()
+    await fireEvent.press(getByTestId('diagnostics-consent-banner-learn-more'))
+    expect(currentDialog()?.title).toBe('Anonymous diagnostics')
   })
 })

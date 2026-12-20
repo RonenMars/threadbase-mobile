@@ -8,7 +8,6 @@ import {
   ActivityIndicator,
   Share,
   TextInput,
-  Alert,
   Platform,
 } from 'react-native'
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
@@ -20,6 +19,8 @@ import { GlassFill } from '@/components/ui/GlassFill'
 import { type Theme, font, radius, spacing } from '@/constants/theme'
 import { MIN_TOUCH_TARGET } from '@/constants/a11y'
 import { useThemedStyles } from '@/hooks/useThemedStyles'
+import { useDialog } from '@/hooks/useDialog'
+import { sameDialogServer } from '@/lib/dialogServer'
 import type { RtlStyleKit } from '@/lib/rtl'
 import { useServersStore } from '@/stores/servers'
 import { useBackupRestore } from '@/hooks/useBackup'
@@ -57,6 +58,7 @@ export default function BackupRestoreScreen() {
     pickedId && serverIds.includes(pickedId) ? pickedId : (serverIds[0] ?? null)
 
   const restore = useBackupRestore(selectedId)
+  const dialog = useDialog(selectedId ?? undefined)
 
   const [exporting, setExporting] = useState(false)
   const [exported, setExported] = useState<BackupArchive | null>(null)
@@ -176,47 +178,45 @@ export default function BackupRestoreScreen() {
     }
   }, [authRemedy, pathMap, resolveArchiveFromPaste, restore, selectedId, t])
 
-  const handleApply = useCallback(() => {
+  const handleApply = useCallback(async () => {
     if (!selectedId || !dryRun) return
     const archive = resolveArchiveFromPaste()
     if (!archive) return
+    const target = servers[selectedId]
 
-    Alert.alert(t('backup.applyTitle'), t('backup.applyBody'), [
-      { text: t('common:button.cancel'), style: 'cancel' },
-      {
-        text: t('backup.applyConfirm'),
-        style: 'destructive',
-        onPress: () => {
-          void (async () => {
-            setActionError(null)
-            setActionMsg(null)
-            try {
-              const result = await restore.mutateAsync({ archive, apply: true, pathMap })
-              if (!result.applied) {
-                setActionError(t('backup.applyFailed'))
-                return
-              }
-              setActionMsg(t('backup.applied', { count: result.appliedCount }))
-              setDryRun(null)
-            } catch (err) {
-              if (err instanceof RestoreConflictError) {
-                setDryRun({ applied: false, summary: err.summary, plan: err.plan })
-                setActionError(t('backup.conflict'))
-                return
-              }
-              if (err instanceof NetworkError && err.code === 'RESTORE_CONFLICT') {
-                setActionError(t('backup.conflict'))
-                return
-              }
-              setActionError(
-                authRemedy(err) ?? (err instanceof Error ? err.message : t('backup.applyFailed')),
-              )
-            }
-          })()
-        },
-      },
-    ])
-  }, [authRemedy, dryRun, pathMap, resolveArchiveFromPaste, restore, selectedId, t])
+    const accepted = await dialog.confirm({
+      title: t('backup.applyTitle'),
+      message: t('backup.applyBody'),
+      confirmLabel: t('backup.applyConfirm'),
+      destructive: true,
+    })
+    if (!accepted || !sameDialogServer(target, useServersStore.getState().servers[selectedId])) return
+
+    setActionError(null)
+    setActionMsg(null)
+    try {
+      const result = await restore.mutateAsync({ archive, apply: true, pathMap })
+      if (!result.applied) {
+        setActionError(t('backup.applyFailed'))
+        return
+      }
+      setActionMsg(t('backup.applied', { count: result.appliedCount }))
+      setDryRun(null)
+    } catch (err) {
+      if (err instanceof RestoreConflictError) {
+        setDryRun({ applied: false, summary: err.summary, plan: err.plan })
+        setActionError(t('backup.conflict'))
+        return
+      }
+      if (err instanceof NetworkError && err.code === 'RESTORE_CONFLICT') {
+        setActionError(t('backup.conflict'))
+        return
+      }
+      setActionError(
+        authRemedy(err) ?? (err instanceof Error ? err.message : t('backup.applyFailed')),
+      )
+    }
+  }, [authRemedy, dialog, dryRun, pathMap, resolveArchiveFromPaste, restore, selectedId, servers, t])
 
   if (serverIds.length === 0) {
     return (
@@ -375,7 +375,7 @@ export default function BackupRestoreScreen() {
           {dryRun ? (
             <TouchableOpacity
               style={s.toolbarBtn}
-              onPress={handleApply}
+              onPress={() => { void handleApply() }}
               disabled={restore.isPending || dryRun.summary.conflict > 0}
               accessibilityRole="button"
               testID="backup-apply"

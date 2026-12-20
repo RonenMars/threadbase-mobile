@@ -1,10 +1,11 @@
 import { useMemo } from 'react'
-import { Alert, StyleSheet, Switch, Text, TouchableOpacity, View } from 'react-native'
+import { StyleSheet, Switch, Text, TouchableOpacity, View } from 'react-native'
 import { useTranslation } from 'react-i18next'
 import { Info } from 'phosphor-react-native'
 import { Card } from '@/components/ui/Card'
 import { font, spacing, type Theme } from '@/constants/theme'
 import { useTheme } from '@/contexts/ThemeContext'
+import { useDialog } from '@/hooks/useDialog'
 import { isQaForceDiagnosticsConsentUi } from '@/lib/diagnosticsConsentFlag'
 import { useSettingsStore } from '@/stores/settings'
 
@@ -19,11 +20,12 @@ export function AnonymousDiagnosticsConsentBanner({ forceVisible = false }: Prop
   const { t } = useTranslation('settings')
   const enabled = useSettingsStore((s) => s.anonymousDiagnosticsEnabled)
   const setEnabled = useSettingsStore((s) => s.setAnonymousDiagnosticsEnabled)
+  const dialog = useDialog()
 
   if (!forceVisible && !isQaForceDiagnosticsConsentUi()) return null
 
   const handleLearnMore = () => {
-    Alert.alert(t('anonymousDiagnostics.title'), t('anonymousDiagnostics.learnMoreBody'))
+    void dialog.alert({ title: t('anonymousDiagnostics.title'), message: t('anonymousDiagnostics.learnMoreBody') })
   }
 
   return (

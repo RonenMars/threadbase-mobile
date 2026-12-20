@@ -14,11 +14,13 @@ import { unregisterPushToken } from './push'
  * require cycle (`api-client → servers → push → api-client`) and leave
  * `api-client` half-initialised for anything loading it first.
  */
-export async function removeServerAndUnregisterPush(serverId: string): Promise<void> {
+export async function removeServerAndUnregisterPush(serverId: string, stillCurrent?: () => boolean): Promise<void> {
   // `unregisterPushToken` swallows its own failures; this catch is the second
   // line of that defence. Being unable to delete a server would be a worse
   // outcome than a token row outliving the pairing, and the streamer expires
   // tokens whose device is revoked, so that row is not permanent either.
   await unregisterPushToken(serverId).catch(() => {})
+  // The pairing can change while push unregistration is in flight.
+  if (stillCurrent && !stillCurrent()) return
   await useServersStore.getState().removeServer(serverId)
 }

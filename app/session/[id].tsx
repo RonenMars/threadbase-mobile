@@ -6,7 +6,6 @@ import {
   Pressable,
   StyleSheet,
   ActivityIndicator,
-  Alert,
   AppState,
 } from 'react-native'
 import { useQueryClient } from '@tanstack/react-query'
@@ -59,6 +58,7 @@ import { HandoffDialog } from '@/components/sessions/HandoffDialog'
 import { EndSessionStatus } from '@/components/sessions/EndSessionStatus'
 import { getProviderLabel } from '@/components/sessions/providerLabel'
 import { useEndSession } from '@/hooks/useEndSession'
+import { useDetachedDialog, useDialog } from '@/hooks/useDialog'
 import { hostPressureServerName } from '@/utils/hostPressureCopy'
 import { useLoadingStateStore } from '@/stores/loading-state'
 import { useNavLockStore } from '@/stores/navLock'
@@ -361,6 +361,7 @@ function DiscoveredSessionScreen({
   const theme = useTheme()
   const discStyles = makeDiscStyles(theme)
   const { adoptSession } = useSessionActions(serverId, sessionId)
+  const dialog = useDialog(JSON.stringify([serverId, sessionId]))
 
   const handleRestart = () => {
     adoptSession.mutate(undefined, {
@@ -368,10 +369,10 @@ function DiscoveredSessionScreen({
         router.replace(`/session/${data.sessionId}?server=${serverId}`)
       },
       onError: (err) => {
-        Alert.alert(
-          'Restart failed',
-          err instanceof Error ? err.message : 'Unknown error',
-        )
+        void dialog.alert({
+          title: t('session.restartFailedTitle'),
+          message: err instanceof Error ? err.message : t('session.takeOverFailedUnknown'),
+        })
       },
     })
   }
@@ -662,6 +663,28 @@ export default function SessionDetailScreen() {
     serverId,
     id ?? '',
   )
+  const dialog = useDialog(JSON.stringify([serverId, id]))
+  // The hand-off result outlives this screen: the stop sends it to history.
+  const report = useDetachedDialog()
+  const afterHandoff = useRef<(() => void) | null>(null)
+  const screenMounted = useRef(false)
+  // Waits for the hand-off dialog to leave, or for the screen if it goes first.
+  const flushAfterHandoff = useCallback(() => {
+    const next = afterHandoff.current
+    afterHandoff.current = null
+    next?.()
+  }, [])
+  useEffect(() => {
+    screenMounted.current = true
+    return () => {
+      screenMounted.current = false
+      flushAfterHandoff()
+    }
+  }, [flushAfterHandoff])
+  const reportAfterHandoff = (show: () => void) => {
+    if (screenMounted.current) afterHandoff.current = show
+    else show()
+  }
 
   // Adopt replaces the session with a streamer-owned one under a new id, so the
   // route this screen is mounted on stops existing — replace rather than push,
@@ -672,10 +695,10 @@ export default function SessionDetailScreen() {
         router.replace(`/session/${data.sessionId}?server=${serverId}`)
       },
       onError: (err) => {
-        Alert.alert(
-          t('session.takeOverFailedTitle'),
-          err instanceof Error ? err.message : t('session.takeOverFailedUnknown'),
-        )
+        void dialog.alert({
+          title: t('session.takeOverFailedTitle'),
+          message: err instanceof Error ? err.message : t('session.takeOverFailedUnknown'),
+        })
       },
     })
   }
@@ -842,7 +865,7 @@ export default function SessionDetailScreen() {
   // Esc interrupts the agent's current response without killing the PTY session.
   const stopResponse = () => {
     sendKeys.mutate('\x1b', {
-      onError: () => Alert.alert(t('terminal:dialog.stopTitle'), t('terminal:dialog.stopFailed')),
+      onError: () => { void dialog.alert({ title: t('terminal:dialog.stopTitle'), message: t('terminal:dialog.stopFailed') }) },
     })
   }
   const stopRunFailure = (err: Error) => {
@@ -859,24 +882,21 @@ export default function SessionDetailScreen() {
   const stopRun = () => {
     cancelRun.mutate(undefined, {
       onError: (err) => {
-        Alert.alert(t('conversation:multiAgent.stopRun'), stopRunFailure(err))
+        void dialog.alert({ title: t('conversation:multiAgent.stopRun'), message: stopRunFailure(err) })
       },
     })
   }
   const stopLabel = isMultiAgent ? t('conversation:multiAgent.stopRun') : t('terminal:action.stop')
-  const openRawKeyboard = () => {
+  const openRawKeyboard = async () => {
     if (!rawKeysSupported) {
-      Alert.alert(t('terminal:rawKeyboard.unavailableTitle'), t('terminal:rawKeyboard.unavailableBody'))
+      void dialog.alert({ title: t('terminal:rawKeyboard.unavailableTitle'), message: t('terminal:rawKeyboard.unavailableBody') })
       return
     }
-    Alert.alert(
-      t('terminal:rawKeyboard.title'),
-      t('terminal:rawKeyboard.warning'),
-      [
-        { text: t('common:button.cancel'), style: 'cancel' },
-        { text: t('terminal:rawKeyboard.agree'), onPress: () => setRawKeyboardVisible(true) },
-      ],
-    )
+    if (await dialog.confirm({
+      title: t('terminal:rawKeyboard.title'),
+      message: t('terminal:rawKeyboard.warning'),
+      confirmLabel: t('terminal:rawKeyboard.agree'),
+    })) setRawKeyboardVisible(true)
   }
   const historyNavigationId = session?.boundConversationId ?? session?.conversationId ?? id
 
@@ -1152,19 +1172,23 @@ export default function SessionDetailScreen() {
       const attach = result.attachCommand
         ? tSessions('handoff.attach', { command: result.attachCommand })
         : tSessions('handoff.openInTerminal')
-      // A native alert, not a toast: toasts render only on the home screen, and
+      // A dialog, not a toast: toasts render only on the home screen, and
       // the stop has already sent this screen to history.
-      Alert.alert(title, openTerminal && result.terminalOpened === false
+      const message = openTerminal && result.terminalOpened === false
         ? `${attach}\n${tSessions('handoff.terminalNotOpened', { terminal: handoffTerminal })}`
-        : attach, [
-        { text: t('common:button.close'), onPress: navigateHome },
-      ])
+        : attach
+      reportAfterHandoff(() => {
+        void report.alert({ title, message }).then(() => {
+          if (report.isCurrent()) navigateHome()
+        })
+      })
     } catch (err) {
       setHandoffBusy(false)
       setHandoffVisible(false)
       // A 404 means the session is already gone, as with the end-session actions.
       if (err instanceof NotFoundError) return
-      Alert.alert(tSessions('handoff.action'), getHandoffFailedMessage(err instanceof NetworkError ? err.code : undefined, tSessions))
+      const message = getHandoffFailedMessage(err instanceof NetworkError ? err.code : undefined, tSessions)
+      reportAfterHandoff(() => { void report.alert({ title: tSessions('handoff.action'), message }) })
     }
   }
 
@@ -1317,7 +1341,7 @@ export default function SessionDetailScreen() {
             key: 'raw-keys',
             label: t('terminal:rawKeyboard.menu'),
             icon: Warning,
-            onPress: openRawKeyboard,
+            onPress: () => { void openRawKeyboard() },
             disabled: !isLive,
             testID: 'session-raw-keys',
           },
@@ -1393,7 +1417,7 @@ export default function SessionDetailScreen() {
               : activeQuestion?.source === 'permission'
                 ? activeQuestion.permissionGateId
                 : undefined
-          const fail = () => Alert.alert(t('terminal:rawKeyboard.failedTitle'), t('terminal:rawKeyboard.failedBody'))
+          const fail = () => { void dialog.alert({ title: t('terminal:rawKeyboard.failedTitle'), message: t('terminal:rawKeyboard.failedBody') }) }
           if (!promptId && action !== 'escape') {
             sendKeys.mutate(RAW_KEY_BYTES[action], { onError: fail })
             return
@@ -1617,6 +1641,7 @@ export default function SessionDetailScreen() {
         onConfirm={() => void confirmHandoff(false)}
         onConfirmOpen={() => void confirmHandoff(true)}
         onDismiss={() => setHandoffVisible(false)}
+        onClosed={flushAfterHandoff}
       />
 
       <NameSessionModal
@@ -1649,7 +1674,8 @@ export default function SessionDetailScreen() {
         loading={isReviewLoading}
         projectPath={session.projectPath}
         machineName={session.machineName}
-        canSendNote={isLive && !isWakingUp}
+        sessionKey={JSON.stringify([serverId, id])}
+        canSendNote={isLive && !isWakingUp && presentation.capabilities.canSendInput && session.ownership !== 'external'}
         onClose={() => setReviewVisible(false)}
         onSendNote={(note) => {
           sendInput.mutate(note, {

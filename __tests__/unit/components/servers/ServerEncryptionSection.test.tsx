@@ -1,10 +1,10 @@
 import React from 'react'
-import { Alert } from 'react-native'
 import { fireEvent, waitFor } from '@testing-library/react-native'
 import * as deviceKey from '@/services/e2ee/device-key'
 import { ServerEncryptionSection } from '@/components/servers/ServerEncryptionSection'
 import { useServersStore } from '@/stores/servers'
 import { renderWithI18n } from '@/test-utils/render'
+import { answerDialog, currentDialog, mountRootDialogScope } from '@/test-utils/dialogs'
 import type { ServerConfig } from '@/types/api'
 import vectors from '@/__tests__/fixtures/noise-ikpsk1-vectors.json'
 
@@ -47,6 +47,8 @@ beforeEach(() => {
 })
 
 describe('ServerEncryptionSection', () => {
+  mountRootDialogScope()
+
   it('warns, in yellow, where this browser keeps a wrapped key for the server', async () => {
     seedServer()
     const probe = jest.spyOn(deviceKey, 'isDeviceStaticKeyWrapped').mockResolvedValue(true)
@@ -74,41 +76,52 @@ describe('ServerEncryptionSection', () => {
     // nothing to warn about — and a prompt here would train the user to dismiss
     // the one that matters.
     seedServer({ requireEncryption: false })
-    const alertSpy = jest.spyOn(Alert, 'alert').mockImplementation(() => {})
     const { getByTestId } = await renderWithI18n(<ServerEncryptionSection serverId={SERVER_ID} />)
 
-    fireEvent(getByTestId('server-require-encryption'), 'valueChange', true)
+    await fireEvent(getByTestId('server-require-encryption'), 'valueChange', true)
 
     expect(useServersStore.getState().setRequireEncryption).toHaveBeenCalledWith(SERVER_ID, true)
-    expect(alertSpy).not.toHaveBeenCalled()
+    expect(currentDialog()).toBeUndefined()
   })
 
   it('does not clear the pin until a confirmation naming the loss is accepted', async () => {
     seedServer({ requireEncryption: true })
-    const alertSpy = jest.spyOn(Alert, 'alert').mockImplementation(() => {})
     const { getByTestId } = await renderWithI18n(<ServerEncryptionSection serverId={SERVER_ID} />)
 
-    fireEvent(getByTestId('server-require-encryption'), 'valueChange', false)
+    await fireEvent(getByTestId('server-require-encryption'), 'valueChange', false)
     expect(useServersStore.getState().setRequireEncryption).not.toHaveBeenCalled()
 
-    const [, message, buttons] = alertSpy.mock.calls[0]
+    const message = currentDialog()?.message
     expect(message).toContain('Studio Mac')
     expect(message).toContain('plaintext')
+    expect(currentDialog()?.actions.find((a) => a.id === 'confirm')?.variant).toBe('destructive')
 
     // Positive control: the assertion above would also pass if the switch were
     // wired to nothing.
-    buttons?.find((b) => b.style === 'destructive')?.onPress?.()
+    await answerDialog('confirm')
     expect(useServersStore.getState().setRequireEncryption).toHaveBeenCalledWith(SERVER_ID, false)
   })
 
   it('leaves the pin set when the confirmation is cancelled', async () => {
     seedServer({ requireEncryption: true })
-    const alertSpy = jest.spyOn(Alert, 'alert').mockImplementation(() => {})
     const { getByTestId } = await renderWithI18n(<ServerEncryptionSection serverId={SERVER_ID} />)
 
-    fireEvent(getByTestId('server-require-encryption'), 'valueChange', false)
-    const [, , buttons] = alertSpy.mock.calls[0]
-    buttons?.find((b) => b.style === 'cancel')?.onPress?.()
+    await fireEvent(getByTestId('server-require-encryption'), 'valueChange', false)
+    await answerDialog('cancel')
+    await fireEvent(getByTestId('server-require-encryption'), 'valueChange', false)
+    await answerDialog(null)
+
+    expect(useServersStore.getState().setRequireEncryption).not.toHaveBeenCalled()
+  })
+
+  it('does not clear the pin of a server that was re-paired while asking', async () => {
+    const server = seedServer({ requireEncryption: true })
+    const { getByTestId } = await renderWithI18n(<ServerEncryptionSection serverId={SERVER_ID} />)
+
+    await fireEvent(getByTestId('server-require-encryption'), 'valueChange', false)
+    const pending = currentDialog()
+    useServersStore.setState({ servers: { [SERVER_ID]: { ...server, apiKey: 'rotated' } } })
+    if (pending) await answerDialog('confirm')
 
     expect(useServersStore.getState().setRequireEncryption).not.toHaveBeenCalled()
   })
@@ -124,7 +137,7 @@ describe('ServerEncryptionSection', () => {
       { exact: false },
     )
     expect(queryByTestId('identity-how-to-check-steps')).toBeNull()
-    fireEvent.press(getByTestId('identity-how-to-check'))
+    await fireEvent.press(getByTestId('identity-how-to-check'))
     expect(await findByTestId('identity-how-to-check-steps')).toBeTruthy()
   })
 

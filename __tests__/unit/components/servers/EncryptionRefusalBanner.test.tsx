@@ -1,9 +1,9 @@
 import React from 'react'
-import { Alert } from 'react-native'
 import { fireEvent, waitFor } from '@testing-library/react-native'
 import { EncryptionRefusalBanner } from '@/components/servers/EncryptionRefusalBanner'
 import { useServersStore } from '@/stores/servers'
 import { renderWithI18n } from '@/test-utils/render'
+import { answerDialog, currentDialog, mountRootDialogScope } from '@/test-utils/dialogs'
 import { E2EE_CLIENT_VERSION } from '@/types/api'
 import type { E2eeCapability, ServerConfig, ServerInfo } from '@/types/api'
 
@@ -53,6 +53,8 @@ beforeEach(() => {
 })
 
 describe('EncryptionRefusalBanner', () => {
+  mountRootDialogScope()
+
   it('names the server it is refusing', async () => {
     // The positive control for every "renders nothing" case below.
     seedServer({ requireEncryption: true })
@@ -92,22 +94,24 @@ describe('EncryptionRefusalBanner', () => {
   it('re-reads the server when retry is pressed', async () => {
     seedServer({ requireEncryption: true })
     const { getByTestId } = await renderWithI18n(<EncryptionRefusalBanner />)
-    fireEvent.press(getByTestId('encryption-refusal-retry'))
+    await fireEvent.press(getByTestId('encryption-refusal-retry'))
     expect(useServersStore.getState().refreshServerInfo).toHaveBeenCalledWith(SERVER_ID)
   })
 
   it('does not forget the server until the confirmation is accepted', async () => {
     seedServer({ requireEncryption: true })
-    const alertSpy = jest.spyOn(Alert, 'alert').mockImplementation(() => {})
     const { getByTestId } = await renderWithI18n(<EncryptionRefusalBanner />)
 
-    fireEvent.press(getByTestId('encryption-refusal-forget'))
+    await fireEvent.press(getByTestId('encryption-refusal-forget'))
+    expect(useServersStore.getState().removeServer).not.toHaveBeenCalled()
+    await answerDialog('cancel')
     expect(useServersStore.getState().removeServer).not.toHaveBeenCalled()
 
     // Positive control for the assertion above: it would also pass if the
     // button were wired to nothing at all.
-    const buttons = alertSpy.mock.calls[0][2]
-    buttons?.find((b) => b.style === 'destructive')?.onPress?.()
+    await fireEvent.press(getByTestId('encryption-refusal-forget'))
+    expect(currentDialog()?.actions.find((a) => a.id === 'confirm')?.variant).toBe('destructive')
+    await answerDialog('confirm')
     // Removal is awaited behind the push-token unregister now, so it lands a
     // microtask after the press rather than synchronously with it.
     await waitFor(() =>

@@ -1,5 +1,5 @@
 import React, { useCallback, useState } from 'react'
-import { Alert, Pressable, StyleSheet, Text, View } from 'react-native'
+import { Pressable, StyleSheet, Text, View } from 'react-native'
 import { MagnifyingGlass } from 'phosphor-react-native'
 import Reanimated from 'react-native-reanimated'
 import { useRouter } from 'expo-router'
@@ -11,6 +11,7 @@ import { font, spacing } from '@/constants/theme'
 import { usePromptSuggestion } from '@/hooks/usePromptSuggestion'
 import { useSessionActions } from '@/hooks/useSessionActions'
 import { useComposerState } from '@/hooks/useComposerState'
+import { useDialog } from '@/hooks/useDialog'
 import { useFileMentions } from '@/hooks/useFileMentions'
 import { useKeyboardInset } from '@/hooks/useKeyboardInset'
 import { useQuestionAnswer } from '@/hooks/useQuestionAnswer'
@@ -57,6 +58,7 @@ export function TerminalView({
   const theme = useTheme()
   const router = useRouter()
   const leaveToHome = useCallback(() => router.replace('/'), [router])
+  const dialog = useDialog(JSON.stringify([serverId, sessionId]))
   const { suggestion, chipSuggestion, dismiss: dismissSuggestion } = usePromptSuggestion(serverId, sessionId)
   const { lines, frameLines, lineStyles, isStreaming, userMessageTexts, prompts } = useTerminalStream(
     serverId,
@@ -156,7 +158,7 @@ export function TerminalView({
       // would take the focus this is trying to hand to the card. The rethrow is
       // what keeps the draft — sendAndReset only clears on success.
       if (isPromptPendingError(err instanceof Error ? err : null)) throw err
-      Alert.alert(t('dialog.sendFailedTitle'), err instanceof Error ? err.message : String(err))
+      void dialog.alert({ title: t('dialog.sendFailedTitle'), message: err instanceof Error ? err.message : String(err) })
       throw err
     }
   }

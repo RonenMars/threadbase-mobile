@@ -7,8 +7,7 @@
 // "an error appeared" passes on the broken behaviour these tests exist to
 // catch, so each case asserts the remedy it MUST name and the one it must NOT.
 
-import { fireEvent, render, waitFor } from '@testing-library/react-native'
-import { Alert } from 'react-native'
+import { act, fireEvent, render, waitFor } from '@testing-library/react-native'
 import BackupRestoreScreen from '@/app/backup-restore'
 import { ThemeProvider } from '@/contexts/ThemeContext'
 import { AuthError } from '@/services/authed-fetch'
@@ -16,6 +15,7 @@ import { useServersStore } from '@/stores/servers'
 import type { ServerConfig } from '@/types/api'
 import type { RestoreDryRunResponse } from '@/types/backup'
 import en from '@/locales/en/common.json'
+import { answerDialog, currentDialog, mountRootDialogScope } from '@/test-utils/dialogs'
 
 const mockExportBackup = jest.fn()
 const mockMutateAsync = jest.fn()
@@ -56,6 +56,8 @@ const CLEAN_DRY_RUN: RestoreDryRunResponse = {
   summary: { create: 0, update: 0, conflict: 0 },
   plan: { create: [], update: [], conflict: [] },
 }
+
+mountRootDialogScope()
 
 beforeEach(() => {
   jest.clearAllMocks()
@@ -119,18 +121,43 @@ describe('BackupRestoreScreen — the remedy a refused credential names', () => 
   })
 
   it('maps the apply failure the same way', async () => {
-    jest
-      .spyOn(Alert, 'alert')
-      .mockImplementation((_title, _body, buttons) => buttons?.[1]?.onPress?.())
     mockMutateAsync.mockResolvedValueOnce(CLEAN_DRY_RUN)
     mockMutateAsync.mockRejectedValueOnce(new AuthError('shared', '/api/backup/restore'))
 
     const screen = await renderScreen()
     await fireEvent.changeText(screen.getByTestId('backup-paste-input'), ARCHIVE_JSON)
     await fireEvent.press(screen.getByTestId('backup-dry-run'))
-    fireEvent.press(await waitFor(() => screen.getByTestId('backup-apply')))
+    await fireEvent.press(await waitFor(() => screen.getByTestId('backup-apply')))
+    await answerDialog('confirm')
 
     const node = await waitFor(() => screen.getByTestId('backup-action-error'))
     expect(node.props.children).toBe(en.error.authKeyRejected)
+  })
+})
+
+describe('BackupRestoreScreen — applying a restore', () => {
+  async function openApplyConfirm() {
+    mockMutateAsync.mockResolvedValueOnce(CLEAN_DRY_RUN)
+    const screen = await renderScreen()
+    await fireEvent.changeText(screen.getByTestId('backup-paste-input'), ARCHIVE_JSON)
+    await fireEvent.press(screen.getByTestId('backup-dry-run'))
+    await fireEvent.press(await waitFor(() => screen.getByTestId('backup-apply')))
+    expect(currentDialog()).toBeDefined()
+    return screen
+  }
+
+  it('restores nothing when the confirmation is cancelled', async () => {
+    await openApplyConfirm()
+    await answerDialog('cancel')
+    expect(mockMutateAsync).toHaveBeenCalledTimes(1)
+  })
+
+  it('restores nothing onto a server that was re-paired while asking', async () => {
+    await openApplyConfirm()
+    await act(async () => {
+      useServersStore.setState({ servers: { srv_alpha: { ...SERVER, apiKey: 'tb_rotated' } } })
+    })
+    await answerDialog('confirm')
+    expect(mockMutateAsync).toHaveBeenCalledTimes(1)
   })
 })

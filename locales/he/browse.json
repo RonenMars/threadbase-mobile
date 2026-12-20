@@ -24,6 +24,7 @@
     "unpinFolder": "ביטול הצמדת התיקייה הזו",
     "unpinDirectory": "ביטול הצמדה של {{name}}",
     "pinFailed": "לא ניתן לעדכן את התיקיות המוצמדות",
+    "createFolderFailed": "לא ניתן ליצור את התיקייה",
     "resume": "המשך",
     "resumeIn": "המשך עבודה ב-{{name}}"
   },

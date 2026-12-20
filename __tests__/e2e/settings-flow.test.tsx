@@ -6,11 +6,13 @@
  */
 import React from 'react'
 import { render, fireEvent, waitFor, act } from '@testing-library/react-native'
-import { Alert } from 'react-native'
 import SettingsScreen from '@/app/settings'
 import { useServersStore } from '@/stores/servers'
 import { useSettingsStore } from '@/stores/settings'
 import { ThemeProvider } from '@/contexts/ThemeContext'
+import { answerDialog, currentDialog, mountRootDialogScope, openDialogs } from '@/test-utils/dialogs'
+
+mountRootDialogScope()
 
 async function renderWithTheme(ui: React.ReactElement) {
   return await render(<ThemeProvider>{ui}</ThemeProvider>)
@@ -164,17 +166,16 @@ describe('Settings – notifications section', () => {
   it('alerts instead of throwing when the local test notification cannot be scheduled', async () => {
     const Notifications = require('expo-notifications')
     Notifications.scheduleNotificationAsync.mockRejectedValueOnce(new Error('ERR_NOTIFICATIONS_FAILED_TO_SCHEDULE'))
-    const alertSpy = jest.spyOn(Alert, 'alert').mockImplementation(() => {})
     const { getByText } = await renderWithTheme(<SettingsScreen />)
 
     await act(async () => {
       await fireEvent.press(getByText('Send Test Notification'))
     })
 
-    expect(alertSpy).toHaveBeenCalledWith(
-      'Test notification not delivered',
-      expect.stringContaining('Could not post a notification'),
-    )
+    expect(currentDialog()).toMatchObject({
+      title: 'Test notification not delivered',
+      message: expect.stringContaining('Could not post a notification'),
+    })
   })
 })
 
@@ -266,7 +267,6 @@ describe('Settings – notification preferences on a server that enforces them',
       .spyOn(push, 'sendTestPush')
       .mockResolvedValue({ ok: true, attempted: 1, succeeded: 1, state: 'healthy' })
     pairServer({ preferences: true })
-    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {})
     const { getByText } = await renderWithTheme(<SettingsScreen />)
 
     await act(async () => {
@@ -275,7 +275,7 @@ describe('Settings – notification preferences on a server that enforces them',
 
     expect(sendTestPush).toHaveBeenCalledWith('srv_test')
     expect(Notifications.scheduleNotificationAsync).not.toHaveBeenCalled()
-    expect(alert).not.toHaveBeenCalled()
+    expect(openDialogs()).toHaveLength(0)
   })
 
   it('says so when the server could not deliver the test push', async () => {
@@ -284,17 +284,16 @@ describe('Settings – notification preferences on a server that enforces them',
       .spyOn(push, 'sendTestPush')
       .mockResolvedValue({ ok: false, attempted: 1, succeeded: 0, state: 'failing' })
     pairServer({ preferences: true })
-    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {})
     const { getByText } = await renderWithTheme(<SettingsScreen />)
 
     await act(async () => {
       await fireEvent.press(getByText('Send Test Notification'))
     })
 
-    expect(alert).toHaveBeenCalledWith(
-      'Test notification not delivered',
-      expect.stringContaining('Delivery health'),
-    )
+    expect(currentDialog()).toMatchObject({
+      title: 'Test notification not delivered',
+      message: expect.stringContaining('Delivery health'),
+    })
   })
 })
 
@@ -369,29 +368,17 @@ describe('Settings – about section', () => {
 // ── Remove server flow ───────────────────────────────────────────────────────
 
 describe('Settings – remove server flow', () => {
-  it('shows Alert confirmation dialog when Delete server is pressed', async () => {
-    const alertSpy = jest.spyOn(Alert, 'alert').mockImplementation(() => {})
+  it('asks for confirmation when Delete server is pressed', async () => {
     const { getByLabelText } = await renderWithTheme(<SettingsScreen />)
     await fireEvent.press(getByLabelText('Delete server'))
-    expect(alertSpy).toHaveBeenCalledWith(
-      'Remove Server',
-      expect.any(String),
-      expect.any(Array)
-    )
-    alertSpy.mockRestore()
+    expect(currentDialog()?.title).toBe('Remove Server')
   })
 
   it('navigates to onboarding after removing last server', async () => {
-    jest.spyOn(Alert, 'alert').mockImplementation((_title, _msg, buttons) => {
-      const confirm = buttons?.find((b) => b.text === 'Remove')
-      confirm?.onPress?.()
-    })
-
     const { getByLabelText } = await renderWithTheme(<SettingsScreen />)
 
-    await act(async () => {
-      await fireEvent.press(getByLabelText('Delete server'))
-    })
+    await fireEvent.press(getByLabelText('Delete server'))
+    await answerDialog('confirm')
 
     await waitFor(() => {
       expect(mockReplace).toHaveBeenCalledWith('/onboarding')
@@ -399,15 +386,25 @@ describe('Settings – remove server flow', () => {
   })
 
   it('does not navigate when Cancel is chosen', async () => {
-    jest.spyOn(Alert, 'alert').mockImplementation((_title, _msg, buttons) => {
-      const cancel = buttons?.find((b) => b.style === 'cancel')
-      cancel?.onPress?.()
-    })
-
     const { getByLabelText } = await renderWithTheme(<SettingsScreen />)
     await fireEvent.press(getByLabelText('Delete server'))
+    await answerDialog('cancel')
 
-    await act(async () => {})
+    expect(mockReplace).not.toHaveBeenCalled()
+  })
+
+  it('keeps a server that was re-paired while asking', async () => {
+    const { getByLabelText } = await renderWithTheme(<SettingsScreen />)
+    await fireEvent.press(getByLabelText('Delete server'))
+    const [id] = useServersStore.getState().activeServerIds
+    await act(async () => {
+      useServersStore.setState((state) => ({
+        servers: { ...state.servers, [id]: { ...state.servers[id], apiKey: 'rotated' } },
+      }))
+    })
+    await answerDialog('confirm')
+
+    expect(useServersStore.getState().servers[id]).toBeDefined()
     expect(mockReplace).not.toHaveBeenCalled()
   })
 })
@@ -435,14 +432,12 @@ describe('Settings – anonymous diagnostics section (spec §15)', () => {
   })
 
   it('shows a Learn more disclosure explaining the random installation id', async () => {
-    const alertSpy = jest.spyOn(Alert, 'alert').mockImplementation(() => {})
     const { getByTestId } = await renderWithTheme(<SettingsScreen />)
     await fireEvent.press(getByTestId('settings-diagnostics-learn-more'))
-    expect(alertSpy).toHaveBeenCalledWith(
-      'Anonymous diagnostics',
-      expect.stringContaining('random installation ID'),
-    )
-    alertSpy.mockRestore()
+    expect(currentDialog()).toMatchObject({
+      title: 'Anonymous diagnostics',
+      message: expect.stringContaining('random installation ID'),
+    })
   })
 })
 

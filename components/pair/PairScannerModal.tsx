@@ -1,8 +1,7 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react'
+import React, { useCallback, useEffect, useId, useRef, useState } from 'react'
 import {
   ActivityIndicator,
   Linking,
-  Modal,
   StyleSheet,
   Text,
   TouchableOpacity,
@@ -25,18 +24,23 @@ import { defaultPairDeviceName } from '@/services/pair-device-name'
 import { openSupportEmail } from '@/services/feedback-transport'
 import { isServerUrlAlreadyAdded } from '@/stores/servers'
 import { useThemedStyles } from '@/hooks/useThemedStyles'
+import { DialogScope } from '@/components/dialogs/DialogScope'
+import { useDialog } from '@/hooks/useDialog'
 import type { RtlStyleKit } from '@/lib/rtl'
 
 interface Props {
   visible: boolean
   onClose: () => void
   onSuccess: (result: ExchangeResult) => void
+  onDismiss?: () => void
 }
 
 type Phase = 'permission' | 'scanning' | 'exchanging' | 'error'
 
-export function PairScannerModal({ visible, onClose, onSuccess }: Props) {
+export function PairScannerModal({ visible, onClose, onSuccess, onDismiss }: Props) {
   const { t } = useTranslation('pair')
+  const scope = useId()
+  const dialog = useDialog(undefined, scope)
   const { styles, theme } = useThemedStyles(makeStyles)
   const [permission, requestPermission] = useLiveCameraPermissions()
   const [phase, setPhase] = useState<Phase>('scanning')
@@ -170,7 +174,7 @@ export function PairScannerModal({ visible, onClose, onSuccess }: Props) {
           <TouchableOpacity
             testID="pair-scanner-support"
             onPress={() => {
-              void openSupportEmail('Threadbase Pairing Help')
+              void openSupportEmail('Threadbase Pairing Help', dialog)
             }}
           >
             <Text style={styles.supportLink}>{t('scanner.contactSupport')}</Text>
@@ -198,11 +202,13 @@ export function PairScannerModal({ visible, onClose, onSuccess }: Props) {
   }
 
   return (
-    <Modal
+    <DialogScope
+      scope={scope}
       visible={visible}
       animationType="slide"
       presentationStyle="fullScreen"
       onRequestClose={handleClose}
+      onDismiss={onDismiss}
     >
       <View style={styles.root} testID="pair-scanner-modal">
         {body}
@@ -215,7 +221,7 @@ export function PairScannerModal({ visible, onClose, onSuccess }: Props) {
           <Text style={styles.closeText}>×</Text>
         </TouchableOpacity>
       </View>
-    </Modal>
+    </DialogScope>
   )
 }
 

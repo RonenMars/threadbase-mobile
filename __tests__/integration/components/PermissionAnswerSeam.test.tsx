@@ -16,7 +16,7 @@
  * gate (#954).
  */
 import React from 'react'
-import { Alert } from 'react-native'
+import { currentDialog, mountRootDialogScope, openDialogs } from '@/test-utils/dialogs'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native'
 import { createWrapper } from '@/test-utils'
 import { NetworkError } from '@/services/api-client'
@@ -353,14 +353,7 @@ describe('permission answer seam — gate identity', () => {
 // the keyboard on every send).
 describe('composer text refused while a prompt is open (TerminalView)', () => {
   const PROMPT_PENDING_MESSAGE = 'A prompt is waiting for an answer; answer or dismiss it before sending text'
-  let alertSpy: jest.SpyInstance
-
-  beforeEach(() => {
-    alertSpy = jest.spyOn(Alert, 'alert').mockImplementation(() => {})
-  })
-  afterEach(() => {
-    alertSpy.mockRestore()
-  })
+  mountRootDialogScope()
 
   async function typeAndSend(text: string) {
     const Wrapper = createWrapper()
@@ -382,7 +375,7 @@ describe('composer text refused while a prompt is open (TerminalView)', () => {
 
     expect(mockSendInput).toHaveBeenCalledWith('keep me')
     expect(input.props.value).toBe('keep me')
-    expect(alertSpy).not.toHaveBeenCalled()
+    expect(openDialogs()).toHaveLength(0)
   })
 
   // Positive control: any other failure still alerts, so the case above passes
@@ -393,7 +386,7 @@ describe('composer text refused while a prompt is open (TerminalView)', () => {
     const input = await typeAndSend('keep me')
 
     expect(input.props.value).toBe('keep me')
-    expect(alertSpy).toHaveBeenCalledWith(expect.any(String), 'Failed to reach server')
+    expect(currentDialog()?.message).toBe('Failed to reach server')
   })
 })
 

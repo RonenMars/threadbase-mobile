@@ -9,7 +9,6 @@ import {
   Linking,
   ActivityIndicator,
   Image,
-  Alert,
   Platform,
 } from 'react-native'
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
@@ -31,6 +30,7 @@ import {
   PaperPlaneTilt,
 } from 'phosphor-react-native'
 import { useThemedStyles } from '@/hooks/useThemedStyles'
+import { useDialog } from '@/hooks/useDialog'
 import type { RtlStyleKit } from '@/lib/rtl'
 import { useIsGlass } from '@/contexts/ThemeContext'
 import { GlassFill } from '@/components/ui/GlassFill'
@@ -78,6 +78,7 @@ function isValidEmail(email: string): boolean {
 
 export default function HelpFeedbackScreen() {
   const { t } = useTranslation('feedback')
+  const dialog = useDialog()
   const { styles: s, theme } = useThemedStyles(styles)
   const isGlass = useIsGlass()
   const insets = useSafeAreaInsets()
@@ -138,9 +139,9 @@ export default function HelpFeedbackScreen() {
       const picked = await pickAndPrepareScreenshot()
       if (picked) setAttachment(picked)
     } catch {
-      Alert.alert(t('screenshotError.title'), t('screenshotError.message'))
+      void dialog.alert({ title: t('screenshotError.title'), message: t('screenshotError.message') })
     }
-  }, [t])
+  }, [dialog, t])
 
   const validate = useCallback((): boolean => {
     let ok = true

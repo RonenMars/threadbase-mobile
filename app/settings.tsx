@@ -1,6 +1,5 @@
 import React, { useState, useMemo, useCallback, useRef } from 'react'
 import {
-  Alert,
   View,
   Text,
   Switch,
@@ -43,6 +42,8 @@ import { GlassFill } from '@/components/ui/GlassFill'
 import { Badge } from '@/components/ui/Badge'
 import { CopyButton } from '@/components/shared/CopyButton'
 import { usePermissionsStatus, type PermissionStatus } from '@/hooks/usePermissionsStatus'
+import { useDialog } from '@/hooks/useDialog'
+import { useModalTransition } from '@/hooks/useModalTransition'
 import { removeServerAndUnregisterPush } from '@/services/server-removal'
 import { sendTestPush, serverSupportsPushPrefs } from '@/services/push'
 import { QuietHoursEditor } from '@/components/settings/QuietHoursEditor'
@@ -332,6 +333,21 @@ export default function SettingsScreen() {
   const [editServerId, setEditServerId] = useState<string | null | 'new'>(null)
   const [qrScannerOpen, setQrScannerOpen] = useState(false)
   const [cameraFingerprint, setCameraFingerprint] = useState<string | null>(null)
+  const [identityOpen, setIdentityOpen] = useState(false)
+  const dialog = useDialog()
+  // The scanner and identity card are native modals. A follow-up dialog waits
+  // until the one being closed is gone, or iOS refuses the presentation.
+  const afterScanModal = useRef<(() => void) | null>(null)
+  const runAfterScanModal = () => {
+    const next = afterScanModal.current
+    afterScanModal.current = null
+    next?.()
+  }
+  const scannerTransition = useModalTransition(qrScannerOpen, runAfterScanModal)
+  const identityTransition = useModalTransition(identityOpen, () => {
+    setCameraFingerprint(null)
+    runAfterScanModal()
+  })
   // Held across the identity card: the exchange already happened, and the
   // server is only added once the user dismisses the card.
   const pendingScan = useRef<ExchangeResult | null>(null)
@@ -356,65 +372,47 @@ export default function SettingsScreen() {
       } catch (error) {
         // expo-notifications rejects with an empty reason; the real message is only in the error itself.
         captureHandledError(error, { tag: 'test_notification' })
-        Alert.alert(t('notifications.testFailedTitle'), t('notifications.testLocalFailedBody'))
+        void dialog.alert({ title: t('notifications.testFailedTitle'), message: t('notifications.testLocalFailedBody') })
       }
       return
     }
     const results = await Promise.allSettled(pushPrefsServerIds.map((id) => sendTestPush(id)))
     const delivered = results.some((r) => r.status === 'fulfilled' && r.value?.ok === true)
     if (!delivered) {
-      Alert.alert(t('notifications.testFailedTitle'), t('notifications.testFailedBody'))
+      void dialog.alert({ title: t('notifications.testFailedTitle'), message: t('notifications.testFailedBody') })
     }
   }
 
   const handleDiagnosticsLearnMore = () => {
-    Alert.alert(
-      t('anonymousDiagnostics.title'),
-      t('anonymousDiagnostics.learnMoreBody'),
-    )
+    void dialog.alert({ title: t('anonymousDiagnostics.title'), message: t('anonymousDiagnostics.learnMoreBody') })
   }
 
-  const handleTestCrash = () => {
-    Alert.alert(
-      t('anonymousDiagnostics.testCrashConfirmTitle'),
-      t('anonymousDiagnostics.testCrashConfirmMessage'),
-      [
-        { text: t('common:button.cancel', 'Cancel'), style: 'cancel' },
-        {
-          text: t('anonymousDiagnostics.testCrashSend'),
-          onPress: () => {
-            // Route through the explicit capture helper so it is sanitized and
-            // gated on consent; never a raw crash of the app.
-            captureHandledError(new Error('Test crash reporting from Settings'), {
-              tag: 'test_crash',
-            })
-          },
-        },
-      ],
-    )
+  const confirmTestCrash = () => dialog.confirm({
+    title: t('anonymousDiagnostics.testCrashConfirmTitle'),
+    message: t('anonymousDiagnostics.testCrashConfirmMessage'),
+    confirmLabel: t('anonymousDiagnostics.testCrashSend'),
+  })
+
+  const handleTestCrash = async () => {
+    if (!(await confirmTestCrash())) return
+    // Route through the explicit capture helper so it is sanitized and
+    // gated on consent; never a raw crash of the app.
+    captureHandledError(new Error('Test crash reporting from Settings'), {
+      tag: 'test_crash',
+    })
   }
 
-  const handleThrowUncaught = () => {
-    Alert.alert(
-      t('anonymousDiagnostics.testCrashConfirmTitle'),
-      t('anonymousDiagnostics.testCrashConfirmMessage'),
-      [
-        { text: t('common:button.cancel', 'Cancel'), style: 'cancel' },
-        {
-          // Renders a component that throws for real, exercising
-          // RootErrorBoundary -> componentDidCatch -> captureHandledError, the
-          // same path a genuine unhandled render crash would take — distinct
-          // from the already-caught captureHandledError call above.
-          text: t('anonymousDiagnostics.testCrashSend'),
-          onPress: () => setThrowOnRender(true),
-        },
-      ],
-    )
+  // Renders a component that throws for real, exercising
+  // RootErrorBoundary -> componentDidCatch -> captureHandledError, the
+  // same path a genuine unhandled render crash would take — distinct
+  // from the already-caught captureHandledError call above.
+  const handleThrowUncaught = async () => {
+    if (await confirmTestCrash()) setThrowOnRender(true)
   }
 
-  const handleRemoveServer = async (serverId: string) => {
-    await removeServerAndUnregisterPush(serverId)
-    if (activeServerIds.length <= 1) {
+  const handleRemoveServer = async (serverId: string, stillCurrent: () => boolean) => {
+    await removeServerAndUnregisterPush(serverId, stillCurrent)
+    if (useServersStore.getState().activeServerIds.length === 0) {
       router.replace('/onboarding')
     }
   }
@@ -449,13 +447,14 @@ await refreshServerInfo(serverId)
   const finishCameraIdentity = () => {
     const result = pendingScan.current
     pendingScan.current = null
-    setCameraFingerprint(null)
-    if (result) void applyScanResult(result)
+    setIdentityOpen(false)
+    if (result) afterScanModal.current = () => { void applyScanResult(result) }
   }
 
   const rejectCameraIdentity = () => {
     pendingScan.current = null
-    setCameraFingerprint(null)
+    afterScanModal.current = null
+    setIdentityOpen(false)
   }
 
   const handleScanQrSuccess = (result: ExchangeResult) => {
@@ -463,9 +462,10 @@ await refreshServerInfo(serverId)
     if (result.serverPublicKey) {
       pendingScan.current = result
       setCameraFingerprint(formatFingerprint(result.serverPublicKey))
+      setIdentityOpen(true)
       return
     }
-    void applyScanResult(result)
+    afterScanModal.current = () => { void applyScanResult(result) }
   }
 
   const applyScanResult = async (result: ExchangeResult) => {
@@ -489,10 +489,10 @@ await refreshServerInfo(serverId)
         relayDisabled: server?.relayDisabled,
       })
     } else {
-      Alert.alert(
-        i18n.t('pair:scanner.alreadyAddedTitle'),
-        i18n.t('pair:scanner.errors.alreadyAdded'),
-      )
+      void dialog.alert({
+        title: i18n.t('pair:scanner.alreadyAddedTitle'),
+        message: i18n.t('pair:scanner.errors.alreadyAdded'),
+      })
     }
   }
 
@@ -907,7 +907,7 @@ await refreshServerInfo(serverId)
           {showCrashTestRows ? (
             <TouchableOpacity
               style={s.row}
-              onPress={handleTestCrash}
+              onPress={() => { void handleTestCrash() }}
               accessibilityRole="button"
               accessibilityLabel={t('anonymousDiagnostics.testCrash')}
               testID="settings-test-crash-btn"
@@ -919,7 +919,7 @@ await refreshServerInfo(serverId)
           {showCrashTestRows ? (
             <TouchableOpacity
               style={[s.row, { borderBottomWidth: 0 }]}
-              onPress={handleThrowUncaught}
+              onPress={() => { void handleThrowUncaught() }}
               accessibilityRole="button"
               accessibilityLabel={t('anonymousDiagnostics.testThrow')}
               testID="settings-throw-uncaught-btn"
@@ -1049,12 +1049,12 @@ await refreshServerInfo(serverId)
       />
 
       <PairScannerModal
-        visible={qrScannerOpen}
+        {...scannerTransition}
         onClose={() => setQrScannerOpen(false)}
         onSuccess={handleScanQrSuccess}
       />
       <PairCameraIdentityCard
-        visible={cameraFingerprint !== null}
+        {...identityTransition}
         fingerprint={cameraFingerprint}
         onDone={finishCameraIdentity}
         onReject={rejectCameraIdentity}

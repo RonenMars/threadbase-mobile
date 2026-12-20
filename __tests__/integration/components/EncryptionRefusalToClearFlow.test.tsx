@@ -1,5 +1,5 @@
 import React, { useState } from 'react'
-import { Alert, Text, TouchableOpacity } from 'react-native'
+import { Text, TouchableOpacity } from 'react-native'
 import { fireEvent, render, waitFor } from '@testing-library/react-native'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { I18nextProvider } from 'react-i18next'
@@ -9,6 +9,7 @@ import { useServersStore } from '@/stores/servers'
 import { wsManager } from '@/services/ws-client'
 import i18n from '@/test-utils/i18n-setup'
 import type { ServerConfig, ServerInfo } from '@/types/api'
+import { answerDialog, mountRootDialogScope, openDialogs } from '@/test-utils/dialogs'
 
 // ServerEditModal also mounts ServerClaudeFlagsSection, which fetches from the
 // server. That is unrelated to what this flow proves, so it is stubbed the
@@ -103,9 +104,10 @@ afterEach(() => {
 })
 
 describe('Encryption refusal banner does not block the settings-based clearing path', () => {
+  mountRootDialogScope()
+
   it('shows the refusal, then reaches Edit Server and clears the pin through the real store', async () => {
     seedRefusedServer()
-    const alertSpy = jest.spyOn(Alert, 'alert').mockImplementation(() => {})
 
     const screen = await renderHost()
 
@@ -114,18 +116,17 @@ describe('Encryption refusal banner does not block the settings-based clearing p
     expect(screen.getByTestId('encryption-refusal-retry')).toBeTruthy()
 
     // Ordinary navigation to Settings still works while it is showing.
-    fireEvent.press(screen.getByTestId('open-servers-status'))
-    fireEvent.press(await screen.findByTestId('server-row-dots-btn'))
-    fireEvent.press(await screen.findByText('Edit'))
+    await fireEvent.press(screen.getByTestId('open-servers-status'))
+    await fireEvent.press(await screen.findByTestId('server-row-dots-btn'))
+    await fireEvent.press(await screen.findByText('Edit'))
 
     // Edit Server is open on the refused server, with its encryption section.
     const toggle = await screen.findByTestId('server-require-encryption')
-    fireEvent(toggle, 'valueChange', false)
+    await fireEvent(toggle, 'valueChange', false)
 
     // Clearing the pin asks for a confirmation naming the loss.
-    await waitFor(() => expect(alertSpy).toHaveBeenCalled())
-    const buttons = alertSpy.mock.calls[0][2]
-    buttons?.find((b) => b.style === 'destructive')?.onPress?.()
+    await waitFor(() => expect(openDialogs()).toHaveLength(1))
+    await answerDialog('confirm', openDialogs()[0].scope)
 
     await waitFor(() =>
       expect(useServersStore.getState().servers[SERVER_ID].requireEncryption).toBe(false),

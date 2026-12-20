@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef } from 'react'
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native'
 import BottomSheet, { BottomSheetBackdrop, BottomSheetScrollView } from '@gorhom/bottom-sheet'
 import { useTranslation } from 'react-i18next'
@@ -34,6 +34,9 @@ export function StatusSheet() {
   const closeSheet = useErrorSheetStore((s) => s.closeSheet)
   const serversStatusOpen = useErrorSheetStore((s) => s.serversStatusOpen)
   const setServersStatusOpen = useErrorSheetStore((s) => s.setServersStatusOpen)
+  // Keep the native controller alive to deliver onDismiss before a queued
+  // root dialog can claim the window.
+  const [closingServers, setClosingServers] = useState(false)
   const visible = sheetOpen && rows.length > 0 && arb.critical == null
 
   // Under load, errors clear and re-push every few seconds. If the open flag
@@ -82,7 +85,7 @@ export function StatusSheet() {
     setServersStatusOpen(true)
   }
 
-  if (!visible && !serversStatusOpen) return null
+  if (!visible && !serversStatusOpen && !closingServers) return null
 
   return (
     <>
@@ -140,7 +143,11 @@ export function StatusSheet() {
       ) : null}
       <ServersStatusModal
         visible={serversStatusOpen}
-        onClose={() => setServersStatusOpen(false)}
+        onClose={() => {
+          setClosingServers(true)
+          setServersStatusOpen(false)
+        }}
+        onDismiss={() => setClosingServers(false)}
         onRetrySessions={(serverId) => {
           void queryClient.invalidateQueries({
             predicate: (query) => query.queryKey.includes(serverId),

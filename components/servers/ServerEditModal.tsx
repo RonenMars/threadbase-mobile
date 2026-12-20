@@ -1,16 +1,16 @@
-import React, { useEffect, useRef, useState } from 'react'
+import React, { useEffect, useId, useRef, useState } from 'react'
 import {
-  Modal,
   View,
   Text,
   TouchableOpacity,
   TouchableWithoutFeedback,
   StyleSheet,
-  Alert,
 } from 'react-native'
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller'
 import { X, QrCode, XCircle } from 'phosphor-react-native'
 import { useTranslation } from 'react-i18next'
+import { DialogScope } from '@/components/dialogs/DialogScope'
+import { useDialog } from '@/hooks/useDialog'
 import { PairScannerModal } from '@/components/pair/PairScannerModal'
 import { PairConfirmGate, type PendingPairTarget } from '@/components/pair/PairConfirmGate'
 import { PairCameraIdentityCard } from '@/components/pair/PairCameraIdentityCard'
@@ -44,6 +44,8 @@ export function ServerEditModal({ visible, serverId, onClose }: Props) {
   const { t } = useTranslation(['common', 'servers', 'pair'])
   const theme = useTheme()
   const { addServer, editServer } = useServersStore()
+  const scope = useId()
+  const dialog = useDialog(serverId ?? undefined, scope)
   const isEditMode = serverId !== null
   const browserWrapsKey = useWrappedKeyWarning()
 
@@ -101,13 +103,18 @@ export function ServerEditModal({ visible, serverId, onClose }: Props) {
 
   function handleDismiss() {
     if (isDirty) {
-      Alert.alert(t('servers:discardDialog.title'), t('servers:discardDialog.message'), [
-        { text: t('servers:discardDialog.keepEditing'), style: 'cancel' },
-        { text: t('servers:discardDialog.discard'), style: 'destructive', onPress: onClose },
-      ])
-    } else {
-      onClose()
+      void dialog.confirm({
+        title: t('servers:discardDialog.title'),
+        message: t('servers:discardDialog.message'),
+        cancelLabel: t('servers:discardDialog.keepEditing'),
+        confirmLabel: t('servers:discardDialog.discard'),
+        destructive: true,
+      }).then(discard => {
+        if (discard) onClose()
+      })
+      return
     }
+    onClose()
   }
 
   async function handleSave() {
@@ -241,8 +248,10 @@ export function ServerEditModal({ visible, serverId, onClose }: Props) {
         the identity card included: a scan of a pinned server opens it while this
         form is still up, and iOS then leaves an invisible modal over the app.
       */}
-      <Modal
-        visible={visible && confirmTarget === null && !scannerOpen && cameraFingerprint === null}
+      <DialogScope
+        scope={scope}
+        visible={visible}
+        suspended={confirmTarget !== null || scannerOpen || cameraFingerprint !== null}
         transparent
         animationType="fade"
         onRequestClose={handleDismiss}
@@ -322,7 +331,7 @@ export function ServerEditModal({ visible, serverId, onClose }: Props) {
             </KeyboardAwareScrollView>
           </View>
         </View>
-      </Modal>
+      </DialogScope>
 
       <PairScannerModal
         visible={scannerOpen}

@@ -6,7 +6,6 @@ import {
   ScrollView,
   StyleSheet,
   ActivityIndicator,
-  Alert,
   Platform,
 } from 'react-native'
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
@@ -18,6 +17,8 @@ import { type Theme, font, radius, spacing } from '@/constants/theme'
 import { MIN_TOUCH_TARGET } from '@/constants/a11y'
 import { useServersStore } from '@/stores/servers'
 import { useDevices, useRevokeDevice } from '@/hooks/useDevices'
+import { useDialog } from '@/hooks/useDialog'
+import { sameDialogServer } from '@/lib/dialogServer'
 import { NetworkError } from '@/services/api-client'
 import { formatDeviceEpoch } from '@/services/devices'
 import { deviceHasCapability, type DeviceCapability, type DeviceView } from '@/types/devices'
@@ -48,6 +49,7 @@ export default function PairedDevicesScreen() {
     pickedId && serverIds.includes(pickedId) ? pickedId : (serverIds[0] ?? null)
   const selected = selectedId ? servers[selectedId] : undefined
   const thisDeviceId = selected?.deviceId
+  const dialog = useDialog(selectedId ?? undefined)
 
   const { data, error, isLoading, isFetching, refetch } = useDevices(selectedId)
   const revoke = useRevokeDevice(selectedId)
@@ -59,8 +61,9 @@ export default function PairedDevicesScreen() {
   }, [refetch])
 
   const confirmRevoke = useCallback(
-    (device: DeviceView) => {
+    async (device: DeviceView) => {
       if (!selectedId) return
+      const target = servers[selectedId]
       const isThis = thisDeviceId != null && device.deviceId === thisDeviceId
       const title = t('pairedDevices.revokeTitle')
       const message = isThis
@@ -97,13 +100,21 @@ export default function PairedDevicesScreen() {
           },
         )
 
-      Alert.alert(title, `${message}\n\n${t('pairedDevices.revokeRotateNote')}`, [
-        { text: t('common:button.cancel'), style: 'cancel' },
-        { text: t('pairedDevices.revokeConfirm'), style: 'destructive', onPress: () => run(false) },
-        { text: t('pairedDevices.revokeRotateConfirm'), style: 'destructive', onPress: () => run(true) },
-      ])
+      const choice = await dialog.choose({
+        title,
+        message: `${message}\n\n${t('pairedDevices.revokeRotateNote')}`,
+        dedupeKey: `revoke:${device.deviceId}`,
+        actions: [
+          { id: 'cancel', label: t('common:button.cancel'), variant: 'secondary' },
+          { id: 'revoke', label: t('pairedDevices.revokeConfirm'), variant: 'destructive' },
+          { id: 'rotate', label: t('pairedDevices.revokeRotateConfirm'), variant: 'destructive' },
+        ],
+      })
+      if (choice !== 'revoke' && choice !== 'rotate') return
+      if (!sameDialogServer(target, useServersStore.getState().servers[selectedId])) return
+      run(choice === 'rotate')
     },
-    [revoke, selectedId, t, thisDeviceId],
+    [dialog, revoke, selectedId, servers, t, thisDeviceId],
   )
 
   if (serverIds.length === 0) {
@@ -220,7 +231,7 @@ export default function PairedDevicesScreen() {
             isThis={thisDeviceId != null && device.deviceId === thisDeviceId}
             isGlass={isGlass}
             s={s}
-            onRevoke={() => confirmRevoke(device)}
+            onRevoke={() => { void confirmRevoke(device) }}
             revoking={revoke.isPending}
           />
         ))}

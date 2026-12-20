@@ -1,8 +1,8 @@
 import { renderHook, act } from '@testing-library/react-native'
-import { Alert } from 'react-native'
 import { useEndSession } from '@/hooks/useEndSession'
 import { SessionNotFoundError, type StopWhenIdleResult } from '@/services/api-client'
 import { useSessionEndStore } from '@/stores/sessionEnd'
+import { currentDialog, mountRootDialogScope, openDialogs } from '@/test-utils/dialogs'
 
 const mockStopMutate = jest.fn<Promise<void>, [{ force?: boolean; delete?: boolean }]>()
 const mockWhenIdle = jest.fn<Promise<StopWhenIdleResult>, [{ ignoreWatchers?: boolean }?]>()
@@ -38,8 +38,9 @@ beforeEach(() => {
   mockAcquired.mockReturnValue(false)
   mockVersion = '1.96.0'
   useSessionEndStore.setState({ armed: {}, terminatingAt: {} })
-  jest.spyOn(Alert, 'alert').mockImplementation(() => {})
 })
+
+mountRootDialogScope()
 
 afterEach(() => jest.restoreAllMocks())
 
@@ -91,7 +92,7 @@ describe('useEndSession — Terminate when done', () => {
     mockWhenIdle.mockRejectedValueOnce(new Error('stop when idle: unexpected response'))
     const result = await setup()
     await act(() => result.current.terminateWhenDone())
-    expect(Alert.alert).toHaveBeenCalled()
+    expect(currentDialog()).toBeDefined()
     expect(result.current.armed).toBe(false)
   })
 })
@@ -111,14 +112,14 @@ describe('useEndSession — Terminate and Delete', () => {
       await done
     })
     expect(useSessionEndStore.getState().terminatingAt[KEY]).toBeUndefined()
-    expect(Alert.alert).toHaveBeenCalled()
+    expect(currentDialog()).toBeDefined()
   })
 
   it('treats a 404 from Terminate as already ended', async () => {
     mockStopMutate.mockRejectedValueOnce(new SessionNotFoundError('sess'))
     const result = await setup()
     await act(() => result.current.terminate())
-    expect(Alert.alert).not.toHaveBeenCalled()
+    expect(openDialogs()).toHaveLength(0)
   })
 
   it('still reports a failure that lands after the caller unmounted', async () => {
@@ -130,7 +131,7 @@ describe('useEndSession — Terminate and Delete', () => {
     await unmount()
     reject(new Error('offline'))
     await done
-    expect(Alert.alert).toHaveBeenCalled()
+    expect(currentDialog()).toBeDefined()
   })
 
   it('Force terminate goes to /kill', async () => {

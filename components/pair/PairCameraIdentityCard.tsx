@@ -12,6 +12,7 @@ interface Props {
   fingerprint: string | null
   onDone: () => void
   onReject: () => void
+  onDismiss?: () => void
 }
 
 /**
@@ -20,7 +21,7 @@ interface Props {
  * the two can be compared in the same room. "It matches" continues the add;
  * "Doesn't match" (and dismissing the sheet) discards the scan without adding.
  */
-export function PairCameraIdentityCard({ visible, fingerprint, onDone, onReject }: Props) {
+export function PairCameraIdentityCard({ visible, fingerprint, onDone, onReject, onDismiss }: Props) {
   const { t } = useTranslation('pair')
   const theme = useTheme()
   const directionStyle = useDirectionStyle()
@@ -34,7 +35,7 @@ export function PairCameraIdentityCard({ visible, fingerprint, onDone, onReject 
   const rejectLabel = t('confirm.cameraReject')
 
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onReject} statusBarTranslucent>
+    <Modal visible={visible} transparent animationType="fade" onRequestClose={onReject} onDismiss={onDismiss} statusBarTranslucent>
       <View style={[styles.backdrop, directionStyle]} testID="pair-camera-identity-card">
         <View style={styles.sheet} testID="pair-camera-identity-sheet">
           <IdentityFingerprintBlock fingerprint={fingerprint} variant="camera" />

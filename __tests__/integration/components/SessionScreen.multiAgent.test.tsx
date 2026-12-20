@@ -8,7 +8,7 @@
  * the streamer does not mark `multiAgent`, nothing changes.
  */
 import React from 'react'
-import { Alert } from 'react-native'
+import { currentDialog, mountRootDialogScope } from '@/test-utils/dialogs'
 import { act, fireEvent, render, cleanup } from '@testing-library/react-native'
 import { createWrapper } from '@/test-utils'
 
@@ -115,6 +115,7 @@ const multiAgentSession = {
 }
 
 describe('SessionScreen — multi-agent sessions', () => {
+  mountRootDialogScope()
   beforeEach(() => {
     mockReplace.mockClear()
     mockForceReconnect.mockClear()
@@ -220,12 +221,10 @@ describe('SessionScreen — multi-agent sessions', () => {
       [new NetworkError('x', 'TEMPORAL_UNAVAILABLE', undefined, 503), "The streamer can't reach the worker right now, so the run goes on. Try again in a moment."],
       [new NetworkError('x'), "Couldn't stop the run. Check your connection and try again."],
     ])('says why a stop was refused', async (error, message) => {
-      const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {})
       mockCancelRun.mutate.mockImplementation((_: undefined, opts: { onError: (err: Error) => void }) => opts.onError(error))
       const view = await open({ status: 'running', currentTurnId: 't1' })
       await fireEvent.press(view.getByTestId('session-stop-button'))
-      expect(alert).toHaveBeenCalledWith('Stop run', message)
-      alert.mockRestore()
+      expect(currentDialog()).toMatchObject({ title: 'Stop run', message })
     })
   })
 })

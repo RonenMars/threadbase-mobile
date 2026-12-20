@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
-import { Alert } from 'react-native'
 import { useTranslation } from 'react-i18next'
+import { useDetachedDialog } from '@/hooks/useDialog'
 import { useSessionActions } from '@/hooks/useSessionActions'
 import { sessionEndKey, supportsSessionEndActions } from '@/lib/sessionEnd'
 import { SessionNotFoundError } from '@/services/api-client'
@@ -33,7 +33,10 @@ export function useEndSession(serverId: string, sessionId: string, live: boolean
     if (!live) useSessionEndStore.getState().clear(key)
   }, [live, key])
 
-  const fail = () => Alert.alert(t('endSession.section'), t('endSession.failed'))
+  const report = useDetachedDialog()
+  const fail = () => {
+    void report.alert({ title: t('endSession.section'), message: t('endSession.failed') })
+  }
   // mutateAsync, not mutate's callbacks: React Query drops those once the
   // caller unmounts, and a list row can be gone before /stop answers.
   const terminate = async () => {

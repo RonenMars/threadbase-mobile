@@ -1,9 +1,10 @@
 import React from 'react'
-import { ActivityIndicator, Alert, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
+import { ActivityIndicator, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
 import { Terminal } from 'phosphor-react-native'
 import { useTranslation } from 'react-i18next'
 import { type Theme, font, spacing } from '@/constants/theme'
 import { useTheme } from '@/contexts/ThemeContext'
+import { useDialog } from '@/hooks/useDialog'
 
 interface Props {
   /** Confirmed take-over. The caller owns the mutation and the navigation. */
@@ -30,12 +31,15 @@ export function ExternalSessionBanner({ onTakeOver, isTakingOver = false }: Prop
   const { t } = useTranslation(['terminal', 'common'])
   const theme = useTheme()
   const styles = makeStyles(theme)
+  const dialog = useDialog()
 
-  const confirmTakeOver = () => {
-    Alert.alert(t('session.takeOverConfirmTitle'), t('session.takeOverConfirmBody'), [
-      { text: t('common:button.cancel'), style: 'cancel' },
-      { text: t('session.takeOver'), style: 'destructive', onPress: onTakeOver },
-    ])
+  const confirmTakeOver = async () => {
+    if (await dialog.confirm({
+      title: t('session.takeOverConfirmTitle'),
+      message: t('session.takeOverConfirmBody'),
+      confirmLabel: t('session.takeOver'),
+      destructive: true,
+    })) onTakeOver()
   }
 
   return (
@@ -48,7 +52,7 @@ export function ExternalSessionBanner({ onTakeOver, isTakingOver = false }: Prop
         <Text style={styles.subtitle}>{t('session.externalMessage')}</Text>
       </View>
       <TouchableOpacity
-        onPress={confirmTakeOver}
+        onPress={() => { void confirmTakeOver() }}
         disabled={isTakingOver}
         accessibilityRole="button"
         accessibilityLabel={t('session.takeOver')}

@@ -1,10 +1,10 @@
 import React from 'react'
-import { Alert, type AlertButton } from 'react-native'
 import { act, fireEvent, render, waitFor } from '@testing-library/react-native'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import NewSessionScreen from '@/app/session/new'
 import { ThemeProvider } from '@/contexts/ThemeContext'
 import { NetworkError } from '@/services/api-client'
+import { answerDialog, currentDialog, mountRootDialogScope, openDialogs } from '@/test-utils/dialogs'
 
 // /session/new owns the whole start-spawn lifecycle: fire the POST, show a
 // countdown against the request budget, replace to the session on success,
@@ -37,6 +37,18 @@ beforeEach(() => {
   mockStartMutate.mockClear()
   mockParams.current = { server: 'srv_alpha', path: 'work', projectName: 'work' }
 })
+
+function dialogLabels() {
+  return currentDialog()?.actions.map((action) => action.label) ?? []
+}
+
+async function pressDialog(label: string) {
+  const action = currentDialog()?.actions.find((a) => a.label === label)
+  if (!action) throw new Error(`no "${label}" action`)
+  await answerDialog(action.id)
+}
+
+mountRootDialogScope()
 
 async function renderScreen() {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
@@ -84,32 +96,26 @@ describe('/session/new start lifecycle', () => {
   })
 
   it('shows Retry/Cancel on failure; Retry re-fires, Cancel goes back', async () => {
-    const alertSpy = jest.spyOn(Alert, 'alert').mockImplementation(() => {})
     await renderScreen()
 
     const { onError } = mockStartMutate.mock.calls[0][1]
     await act(async () => onError(new NetworkError('boom', 'TIMEOUT')))
 
-    expect(alertSpy).toHaveBeenCalledTimes(1)
-    const buttons = (alertSpy.mock.calls[0][2] ?? []) as AlertButton[]
+    expect(openDialogs()).toHaveLength(1)
 
     // Retry: a fresh attempt re-fires the POST.
-    await act(async () => buttons.find((b) => b.text === 'Retry')?.onPress?.())
+    await pressDialog('Retry')
     await waitFor(() => expect(mockStartMutate).toHaveBeenCalledTimes(2))
 
     // Cancel on the next failure: back to the hub, no further attempts.
     const { onError: onError2 } = mockStartMutate.mock.calls[1][1]
     await act(async () => onError2(new NetworkError('still down')))
-    const buttons2 = (alertSpy.mock.calls[1][2] ?? []) as AlertButton[]
-    await act(async () => buttons2.find((b) => b.text === 'Cancel')?.onPress?.())
+    await pressDialog('Cancel')
     expect(mockBack).toHaveBeenCalledTimes(1)
     expect(mockStartMutate).toHaveBeenCalledTimes(2)
-
-    alertSpy.mockRestore()
   })
 
   it('starts the picked flow, and a retry after a lost connection sends the same key', async () => {
-    const alertSpy = jest.spyOn(Alert, 'alert').mockImplementation(() => {})
     mockParams.current = {
       server: 'srv_alpha',
       path: '/work/site',
@@ -130,26 +136,20 @@ describe('/session/new start lifecycle', () => {
     expect(mockStartMutate.mock.calls[0][0]).toEqual(body)
 
     await act(async () => mockStartMutate.mock.calls[0][1].onError(new NetworkError('boom')))
-    const buttons = (alertSpy.mock.calls[0][2] ?? []) as AlertButton[]
-    await act(async () => buttons.find((b) => b.text === 'Retry')?.onPress?.())
+    await pressDialog('Retry')
     await waitFor(() => expect(mockStartMutate).toHaveBeenCalledTimes(2))
     expect(mockStartMutate.mock.calls[1][0]).toEqual(body)
-
-    alertSpy.mockRestore()
   })
 
   it('suppresses Retry when the provider CLI is not installed (#748)', async () => {
-    const alertSpy = jest.spyOn(Alert, 'alert').mockImplementation(() => {})
     await renderScreen()
 
     const { onError } = mockStartMutate.mock.calls[0][1]
     await act(async () => onError(new NetworkError('The claude command was not found on this server.', 'PROVIDER_NOT_INSTALLED')))
 
-    const buttons = (alertSpy.mock.calls[0][2] ?? []) as AlertButton[]
-    expect(buttons.some((b) => b.text === 'Retry')).toBe(false)
-    expect(buttons.some((b) => b.text === 'Cancel')).toBe(true)
-
-    alertSpy.mockRestore()
+    const buttons = dialogLabels()
+    expect(buttons.includes('Retry')).toBe(false)
+    expect(buttons.includes('Cancel')).toBe(true)
   })
 
   it('sends the extra directories from the `extra` param and names how many', async () => {
@@ -180,44 +180,52 @@ describe('/session/new start lifecycle', () => {
   it.each(['INVALID_ADDITIONAL_PATHS', 'MULTI_DIRECTORY_UNSUPPORTED'])(
     'offers no Retry when the server refuses the directories (%s)',
     async (code) => {
-      const alertSpy = jest.spyOn(Alert, 'alert').mockImplementation(() => {})
       await renderScreen()
 
       const { onError } = mockStartMutate.mock.calls[0][1]
       await act(async () => onError(new NetworkError('Path not found: /w/gone', code)))
 
-      const buttons = (alertSpy.mock.calls[0][2] ?? []) as AlertButton[]
-      expect(alertSpy.mock.calls[0][1]).toBe('Path not found: /w/gone')
-      expect(buttons.some((b) => b.text === 'Retry')).toBe(false)
-
-      alertSpy.mockRestore()
+      const buttons = dialogLabels()
+      expect(currentDialog()?.message).toBe('Path not found: /w/gone')
+      expect(buttons.includes('Retry')).toBe(false)
     },
   )
 
   it('still offers Retry for an ordinary failure', async () => {
-    const alertSpy = jest.spyOn(Alert, 'alert').mockImplementation(() => {})
     await renderScreen()
 
     const { onError } = mockStartMutate.mock.calls[0][1]
     await act(async () => onError(new NetworkError('boom')))
 
-    const buttons = (alertSpy.mock.calls[0][2] ?? []) as AlertButton[]
-    expect(buttons.some((b) => b.text === 'Retry')).toBe(true)
-
-    alertSpy.mockRestore()
+    const buttons = dialogLabels()
+    expect(buttons.includes('Retry')).toBe(true)
   })
 
   it('still offers Retry on a TIMEOUT failure', async () => {
-    const alertSpy = jest.spyOn(Alert, 'alert').mockImplementation(() => {})
     await renderScreen()
 
     const { onError } = mockStartMutate.mock.calls[0][1]
     await act(async () => onError(new NetworkError('boom', 'TIMEOUT')))
 
-    const buttons = (alertSpy.mock.calls[0][2] ?? []) as AlertButton[]
-    expect(buttons.some((b) => b.text === 'Retry')).toBe(true)
+    const buttons = dialogLabels()
+    expect(buttons.includes('Retry')).toBe(true)
+  })
 
-    alertSpy.mockRestore()
+  it('treats Back on the failure dialog as Cancel', async () => {
+    await renderScreen()
+    await act(async () => mockStartMutate.mock.calls[0][1].onError(new NetworkError('boom')))
+    await answerDialog(null)
+    expect(mockBack).toHaveBeenCalledTimes(1)
+    expect(mockStartMutate).toHaveBeenCalledTimes(1)
+  })
+
+  it('neither retries nor navigates once the screen is gone', async () => {
+    const { unmount } = await renderScreen()
+    await act(async () => mockStartMutate.mock.calls[0][1].onError(new NetworkError('boom')))
+    await unmount()
+    expect(openDialogs()).toHaveLength(0)
+    expect(mockBack).not.toHaveBeenCalled()
+    expect(mockStartMutate).toHaveBeenCalledTimes(1)
   })
 
   it('cancel button under the countdown goes back to the hub', async () => {

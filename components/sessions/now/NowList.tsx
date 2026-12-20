@@ -197,7 +197,13 @@ export const NowList = React.memo(function NowList({
   const dismissedFailureAt = useServerFetchStatusStore((s) => s.dismissedFailureAt)
   const dismissFailure = useServerFetchStatusStore((s) => s.dismissFailure)
   const { favorites, pinItem, unpinItem } = useQuickAccessStore()
+  // The sheet stays mounted after closing: its deferred item action runs on onDismiss.
   const [activeConv, setActiveConv] = useState<MultiConversation | null>(null)
+  const [sheetOpen, setSheetOpen] = useState(false)
+  const openConvSheet = useCallback((conv: MultiConversation) => {
+    setActiveConv(conv)
+    setSheetOpen(true)
+  }, [])
   const multiServer = displayedServerIds.length > 1
   const warming = useMemo(
     () => new Set(displayedServerIds.filter((id) => fetchStatuses[id]?.status === 'warming_up')),
@@ -349,7 +355,7 @@ export const NowList = React.memo(function NowList({
               statusLabel={item.entry.statusLabel}
               timestamp={item.entry.item.ms}
               highlight={highlight}
-              onLongPress={setActiveConv}
+              onLongPress={openConvSheet}
             />
           )
         }
@@ -378,13 +384,13 @@ export const NowList = React.memo(function NowList({
               isFirst={item.isFirst}
               highlight={highlight}
               dominantProvider={dominantProvider}
-              onLongPressConversation={setActiveConv}
+              onLongPressConversation={openConvSheet}
             />
           </View>
         )
       }
     }
-  }, [collapsedServers, toggleServer, dayBucketOpen, toggleDayBucket, isBackgroundRefreshing, multiServer, servers, highlight, dominantProvider, fetchStatuses, onRetryServer, onOpenStatus, onPromptsChanged, dismissFailure])
+  }, [collapsedServers, toggleServer, dayBucketOpen, toggleDayBucket, isBackgroundRefreshing, multiServer, servers, highlight, dominantProvider, fetchStatuses, onRetryServer, onOpenStatus, onPromptsChanged, dismissFailure, openConvSheet])
 
   const selectedId = useSplitSelectedId()
   const renderItem = useCallback(({ item }: { item: FlatItem }) => {
@@ -455,7 +461,7 @@ export const NowList = React.memo(function NowList({
         const favId = buildFavoriteId(activeConv.serverId, 'conversation', activeConv.id)
         const isFav = favorites.some((f) => f.id === favId)
         const label = activeConv.title || activeConv.projectPath || activeConv.id
-        const close = () => setActiveConv(null)
+        const close = () => setSheetOpen(false)
         const items: SessionActionItem[] = [
           {
             key: 'open',
@@ -490,7 +496,7 @@ export const NowList = React.memo(function NowList({
         ]
         return (
           <SessionActionSheet
-            visible
+            visible={sheetOpen}
             title={label}
             meta={[getProviderLabel(activeConv.provider, t), activeConv.serverLabel].filter(Boolean).join(' · ')}
             items={items}

@@ -24,6 +24,7 @@
     "unpinFolder": "Unpin this folder",
     "unpinDirectory": "Unpin {{name}}",
     "pinFailed": "Couldn't update pinned folders",
+    "createFolderFailed": "Couldn't create folder",
     "resume": "Resume",
     "resumeIn": "Resume work in {{name}}"
   },

@@ -32,6 +32,11 @@ describe('removeServerAndUnregisterPush', () => {
     expect(calls).toEqual(['unregister', 'removeServer'])
   })
 
+  it('leaves a replacement pairing alone after unregistering push', async () => {
+    await removeServerAndUnregisterPush('srv_a', () => false)
+    expect(calls).toEqual(['unregister'])
+  })
+
   it('still removes the server when the unregister rejects', async () => {
     const { unregisterPushToken } = jest.requireMock('@/services/push')
     ;(unregisterPushToken as jest.Mock).mockRejectedValueOnce(new Error('unreachable'))

@@ -1,6 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
-  Alert,
   StyleSheet,
   Text,
   TouchableOpacity,
@@ -26,6 +25,7 @@ import { useSessionDetail } from '@/hooks/useSession'
 import { useTerminalStream } from '@/hooks/useTerminalStream'
 import { usePromptSuggestion } from '@/hooks/usePromptSuggestion'
 import { useComposerState } from '@/hooks/useComposerState'
+import { useDialog } from '@/hooks/useDialog'
 import { useFileMentions } from '@/hooks/useFileMentions'
 import { useKeyboardInset } from '@/hooks/useKeyboardInset'
 import { MessageItem } from '@/components/conversation/MessageItem'
@@ -139,6 +139,7 @@ export function LiveConversationView({
   const theme = useTheme()
   const { t } = useTranslation('conversation')
   const { t: tTerminal } = useTranslation('terminal')
+  const dialog = useDialog(JSON.stringify([serverId, sessionId]))
   const styles = makeStyles(theme)
   const listRef = useRef<FlashListRef<Message>>(null)
   const { stickToEnd, releasePin, repin } = useInitialScrollToEnd(listRef, true)
@@ -429,7 +430,7 @@ export function LiveConversationView({
   // a failed send must not wipe what the user typed.
   const send = async (payload: string, optimisticText: string) => {
     if (!isConnected()) {
-      Alert.alert(t('connection.notConnectedTitle'), t('connection.notConnectedMessage'))
+      void dialog.alert({ title: t('connection.notConnectedTitle'), message: t('connection.notConnectedMessage') })
       throw new Error('not-connected')
     }
     markSessionUsed(sessionId)
@@ -463,7 +464,7 @@ export function LiveConversationView({
         jumpToLatest()
         throw err
       }
-      Alert.alert(tTerminal('dialog.sendFailedTitle'), err instanceof Error ? err.message : String(err))
+      void dialog.alert({ title: tTerminal('dialog.sendFailedTitle'), message: err instanceof Error ? err.message : String(err) })
       throw err
     }
   }

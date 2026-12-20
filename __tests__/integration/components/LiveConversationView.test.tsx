@@ -7,7 +7,8 @@
  *    back over the WebSocket.
  */
 import React from 'react'
-import { Alert, Keyboard } from 'react-native'
+import { currentDialog, mountRootDialogScope, openDialogs } from '@/test-utils/dialogs'
+import { Keyboard } from 'react-native'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native'
 import { NetworkError } from '@/services/api-client'
 import { LiveConversationView } from '@/components/conversation/LiveConversationView'
@@ -953,7 +954,7 @@ describe('LiveConversationView — raw-terminal fallback vs. history-loading rac
 // inline under the composer. (The composer itself drops the keyboard on send.)
 describe('LiveConversationView — text refused while a prompt is open', () => {
   const PROMPT_PENDING_MESSAGE = 'A prompt is waiting for an answer; answer or dismiss it before sending text'
-  let alertSpy: jest.SpyInstance
+  mountRootDialogScope()
 
   beforeEach(() => {
     mockMutate.mockClear()
@@ -964,10 +965,6 @@ describe('LiveConversationView — text refused while a prompt is open', () => {
     ]
     mockLive = []
     mockPtyLines = []
-    alertSpy = jest.spyOn(Alert, 'alert').mockImplementation(() => {})
-  })
-  afterEach(() => {
-    alertSpy.mockRestore()
   })
 
   // Scroll away from the tail first: that is the state in which "jump back to
@@ -994,7 +991,7 @@ describe('LiveConversationView — text refused while a prompt is open', () => {
     expect(input.props.value).toBe('keep me')
     // No optimistic bubble is left behind for the refused text.
     expect(screen.queryByText('keep me')).toBeNull()
-    expect(alertSpy).not.toHaveBeenCalled()
+    expect(openDialogs()).toHaveLength(0)
     expect(screen.queryByTestId('chat-jump-to-latest')).toBeNull()
   })
 
@@ -1006,7 +1003,7 @@ describe('LiveConversationView — text refused while a prompt is open', () => {
     const input = await dragThenSend('keep me')
 
     expect(input.props.value).toBe('keep me')
-    expect(alertSpy).toHaveBeenCalledWith(expect.any(String), 'Failed to reach server')
+    expect(currentDialog()?.message).toBe('Failed to reach server')
     expect(screen.queryByTestId('chat-jump-to-latest')).toBeNull()
   })
 

@@ -189,6 +189,37 @@ module.exports = defineConfig([
       ],
     },
   },
+  // A native Alert has no owner: it outlives the screen that raised it, cannot
+  // be cancelled when that screen's server is removed, and iOS refuses to show
+  // it over a presented sheet. Dialogs go through useDialog() or the exported
+  // `dialog` client in services/dialog-manager.
+  {
+    files: [
+      "app/**/*.{ts,tsx}",
+      "components/**/*.{ts,tsx}",
+      "contexts/**/*.{ts,tsx}",
+      "hooks/**/*.{ts,tsx}",
+      "lib/**/*.{ts,tsx}",
+      "services/**/*.{ts,tsx}",
+      "stores/**/*.{ts,tsx}",
+      "utils/**/*.{ts,tsx}",
+    ],
+    ignores: ["**/*.test.{ts,tsx}", "**/*.stories.tsx"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          paths: [
+            {
+              name: "react-native",
+              importNames: ["Alert"],
+              message: "Use useDialog() in components and hooks, or the `dialog` client from services/dialog-manager elsewhere.",
+            },
+          ],
+        },
+      ],
+    },
+  },
   {
     files: ["**/*.test.{js,ts,tsx}", "**/__mocks__/**/*.{js,ts,tsx}"],
     languageOptions: {

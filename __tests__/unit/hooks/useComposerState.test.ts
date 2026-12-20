@@ -1,6 +1,8 @@
 import { renderHook, act } from '@testing-library/react-native'
-import { Alert, Keyboard, Linking, Platform } from 'react-native'
+import { Keyboard, Linking, Platform } from 'react-native'
 import { onlineManager } from '@tanstack/react-query'
+import { dialogManager, ROOT_SCOPE } from '@/services/dialog-manager'
+import { useDialogStore } from '@/stores/dialogs'
 import { useComposerState } from '@/hooks/useComposerState'
 import { pickFromCamera, pickFromFiles, readWebFile, uploadAttachment } from '@/services/uploads'
 import { AuthError, NetworkError, NotFoundError } from '@/services/api-client'
@@ -62,8 +64,6 @@ jest.mock('@/services/ws-client', () => ({
   wsManager: { getClient: () => ({ status: () => 'connected' }) },
 }))
 
-jest.mock('react-native/Libraries/Alert/Alert', () => ({ __esModule: true, default: { alert: jest.fn() } }))
-
 // ── tests ────────────────────────────────────────────────────────────────────
 
 async function renderComposer(onSend = jest.fn()) {
@@ -106,7 +106,7 @@ describe('useComposerState', () => {
       const { result } = await renderComposer()
       await act(async () => { result.current.handleAttach() })
       expect(pickFromFiles).toHaveBeenCalledTimes(1)
-      expect(Alert.alert).not.toHaveBeenCalled()
+      expect(useDialogStore.getState().queue).toHaveLength(0)
     } finally {
       Platform.OS = os
     }
@@ -258,11 +258,12 @@ describe('useComposerState', () => {
     try {
       await act(async () => { await result.current.handleSend() })
       expect(onSend).not.toHaveBeenCalled()
-      expect(Alert.alert).toHaveBeenCalledTimes(1)
+      expect(useDialogStore.getState().queue).toHaveLength(1)
       expect(result.current.inputText).toBe('hello')
     } finally {
       onlineManager.setOnline(true)
     }
+    await act(async () => { dialogManager.answer(useDialogStore.getState().queue[0].id, 'close') })
     await act(async () => { await result.current.handleSend() })
     expect(onSend).toHaveBeenCalledWith('hello', 'hello')
     expect(result.current.inputText).toBe('')
@@ -312,14 +313,14 @@ describe('useComposerState', () => {
   })
 })
 
-// Triggers a real Alert.alert('Attach', ...) call via handleAttach, then invokes
-// the "Take Photo" button's onPress directly — Alert.alert itself is mocked to a
-// no-op, so button presses don't happen on their own.
+beforeEach(() => dialogManager.mount(ROOT_SCOPE))
+afterEach(() => dialogManager.invalidate(ROOT_SCOPE))
+
 async function tapTakePhoto(result: { current: { handleAttach: () => void } }) {
   await act(() => { result.current.handleAttach() })
-  const attachButtons = (Alert.alert as jest.Mock).mock.calls[0][2] as { text: string; onPress?: () => void | Promise<void> }[]
-  const takePhoto = attachButtons.find((b) => b.text === 'Take Photo')
-  await act(async () => { await takePhoto?.onPress?.() })
+  const [chooser] = useDialogStore.getState().queue
+  expect(chooser.actions.map(action => action.id)).toEqual(['camera', 'library', 'files', 'cancel'])
+  await act(async () => { dialogManager.answer(chooser.id, 'camera') })
 }
 
 describe('runUpload camera permission handling', () => {
@@ -330,7 +331,7 @@ describe('runUpload camera permission handling', () => {
     const { result } = await renderComposer()
     await tapTakePhoto(result)
     expect(result.current.attachError).toBe('Camera access denied. Try again to take a photo.')
-    expect(Alert.alert).toHaveBeenCalledTimes(1) // only the 'Attach' action sheet, no second alert
+    expect(useDialogStore.getState().queue).toHaveLength(0)
   })
 
   it('offers a translated Settings remedy when the camera permission is permanently blocked', async () => {
@@ -340,13 +341,12 @@ describe('runUpload camera permission handling', () => {
     await tapTakePhoto(result)
 
     expect(result.current.attachError).toBeNull()
-    const remedyCall = (Alert.alert as jest.Mock).mock.calls[1]
-    expect(remedyCall[0]).toBe('Camera access needed')
-    expect(remedyCall[1]).toBe('Enable camera access in Settings to take photos.')
-    const remedyButtons = remedyCall[2] as { text: string; onPress?: () => void | Promise<void> }[]
-    expect(remedyButtons.map((b) => b.text)).toEqual(['Cancel', 'Open Settings'])
+    const [remedy] = useDialogStore.getState().queue
+    expect(remedy.title).toBe('Camera access needed')
+    expect(remedy.message).toBe('Enable camera access in Settings to take photos.')
+    expect(remedy.actions.map((a) => a.label)).toEqual(['Cancel', 'Open Settings'])
 
-    await remedyButtons.find((b) => b.text === 'Open Settings')?.onPress?.()
+    await act(async () => { dialogManager.answer(remedy.id, 'confirm') })
     expect(openSettings).toHaveBeenCalledTimes(1)
   })
 })
