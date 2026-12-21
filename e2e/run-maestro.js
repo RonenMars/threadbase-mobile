@@ -20,6 +20,12 @@ const DEFAULT_POLL_MS = 250
 const XCTEST_CRASH_EXIT_CODE = 86
 const FAULTING_SYMBOL = 'XCTAutomationSession initWithAccessibilityFramework:dataSource:'
 const XCTEST_IMAGE_ID = 'com.apple.dt.XCTAutomationSupport'
+// Keep each Maestro process well below XCTest's roughly 12-minute session lifetime.
+const IOS_MAX_SESSION_DURATION_S = 6 * 60
+const IOS_MAX_FLOWS_PER_SESSION = 4
+const IOS_FLOW_DURATIONS = JSON.parse(
+  fs.readFileSync(path.join(__dirname, 'mock-suite-durations.json'), 'utf8'),
+).ios
 
 function positiveInteger(value, fallback) {
   const parsed = Number.parseInt(value || '', 10)
@@ -334,12 +340,25 @@ function splitIosFlowArgs(args) {
 
   const prefix = args.slice(0, firstFlow)
   const flows = args.slice(firstFlow)
-  if (flows.length <= 8) return [args]
 
   const groups = []
-  for (let index = 0; index < flows.length; index += 8) {
-    groups.push([...prefix, ...flows.slice(index, index + 8)])
+  let group = []
+  let groupDuration = 0
+  for (const flow of flows) {
+    const duration = IOS_FLOW_DURATIONS[flow] || 120
+    if (
+      group.length > 0 &&
+      (group.length >= IOS_MAX_FLOWS_PER_SESSION ||
+        groupDuration + duration > IOS_MAX_SESSION_DURATION_S)
+    ) {
+      groups.push([...prefix, ...group])
+      group = []
+      groupDuration = 0
+    }
+    group.push(flow)
+    groupDuration += duration
   }
+  if (group.length > 0) groups.push([...prefix, ...group])
   return groups
 }
 
