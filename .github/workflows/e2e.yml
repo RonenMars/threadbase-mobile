@@ -565,11 +565,11 @@ jobs:
         with:
           name: e2e-ios-app
 
-      - name: Install iOS 26.5 simulator runtime
+      - name: Install iOS 27.2 simulator runtime
         run: |
           set -euo pipefail
-          if ! xcrun simctl list runtimes --json | jq -e '.runtimes[]? | select(.identifier == "com.apple.CoreSimulator.SimRuntime.iOS-26-5")' >/dev/null; then
-            xcodebuild -downloadPlatform iOS -buildVersion 26.5 -architectureVariant arm64
+          if ! xcrun simctl list runtimes --json | jq -e '.runtimes[]? | select(.identifier == "com.apple.CoreSimulator.SimRuntime.iOS-27-2")' >/dev/null; then
+            xcodebuild -downloadPlatform iOS -buildVersion 27.2 -architectureVariant arm64
           fi
 
       - name: Install Maestro CLI
@@ -586,9 +586,9 @@ jobs:
 
       - name: Boot iOS simulator
         run: |
-          DEVICE=$(xcrun simctl list devices available --json | jq -r '(.devices // {}) | to_entries | map(select(.key | startswith("com.apple.CoreSimulator.SimRuntime.iOS-26"))) | sort_by(.key) | reverse | (.[0].value // []) | map(select(.name | test("iPhone 1[5-9]"))) | .[0].udid // empty')
+          DEVICE=$(xcrun simctl list devices available --json | jq -r '(.devices // {}) | to_entries | map(select(.key == "com.apple.CoreSimulator.SimRuntime.iOS-27-2")) | (.[0].value // []) | map(select(.name | test("iPhone 1[5-9]"))) | .[0].udid // empty')
           if [ -z "$DEVICE" ] || [ "$DEVICE" = "null" ]; then
-            echo '::error::No iOS 26 iPhone simulator is available after installing the iOS 26.5 runtime.'
+            echo '::error::No iOS 27.2 iPhone simulator is available after installing the iOS 27.2 runtime.'
             xcrun simctl list runtimes >&2
             xcrun simctl list devices available >&2
             exit 1

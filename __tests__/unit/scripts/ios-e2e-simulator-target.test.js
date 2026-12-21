@@ -20,7 +20,7 @@ function stepScript(name) {
   return match[1].replace(/^          /gm, '');
 }
 
-test('builds a generic simulator slice and installs it on the booted sim', () => {
+test('builds a generic simulator slice and installs it on the selected sim', () => {
   const bootSimulator = stepScript('Boot iOS simulator');
   const buildApp = stepScript('Build iOS app (Release)');
   const installApp = stepScript('Install iOS app');
@@ -34,5 +34,5 @@ test('builds a generic simulator slice and installs it on the booted sim', () =>
   expect(buildApp).toContain('lipo -archs "$APP_PATH/Threadbase"');
   expect(buildApp).toContain('tar -C "$(dirname "$APP_PATH")" -czf e2e-ios-app.tgz Threadbase.app');
   expect(installApp).toContain('tar -xzf e2e-ios-app.tgz');
-  expect(installApp).toContain('xcrun simctl install booted');
+  expect(installApp).toContain('xcrun simctl install "$IOS_UDID"');
 });
