@@ -1,11 +1,10 @@
-import React, { useState, useCallback, useEffect, useMemo } from 'react'
+import React, { useState, useCallback, useEffect, useId, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   View,
   Text,
   TouchableOpacity,
   TextInput,
-  Alert,
   StyleSheet,
   ActivityIndicator,
   Keyboard,
@@ -17,6 +16,8 @@ import { FlashList } from '@shopify/flash-list'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { CaretDown, CaretRight, ClockCounterClockwise, File, Folder, PushPin, PushPinSlash, X } from 'phosphor-react-native'
 import { useBrowse, useCreateDirectory } from '@/hooks/useBrowse'
+import { useDialog } from '@/hooks/useDialog'
+import { ScreenDialogScope, screenDialogScope } from '@/components/dialogs/ScreenDialogScope'
 import { useFlowsOffered } from '@/hooks/useFlows'
 import { usePinDir, usePinnedDirs, useUnpinDir } from '@/hooks/usePinnedDirs'
 import { useRecentDirs } from '@/hooks/useRecentDirs'
@@ -75,6 +76,8 @@ export default function BrowseScreen() {
   const copyStyle = textDirectionStyle(direction)
   const router = useRouter()
   const { server: serverId, path: initialPath } = useLocalSearchParams<{ server: string; path?: string }>()
+  const dialogScope = useId()
+  const dialog = useDialog(serverId, screenDialogScope(dialogScope))
   // Pre-fill cwd when the caller passes ?path=... (TreeView drill → FAB).
   // `useLocalSearchParams` always returns a string for declared keys, so an
   // omitted `path` arrives as undefined; we coalesce to '' (server default).
@@ -260,11 +263,11 @@ export default function BrowseScreen() {
           setShowNewFolder(false)
         },
         onError: (err) => {
-          Alert.alert('Error', err.message)
+          void dialog.alert({ title: t('nav.createFolderFailed'), message: err.message })
         },
       },
     )
-  }, [currentPath, newFolderName, createDir])
+  }, [currentPath, newFolderName, createDir, dialog, t])
 
   // Bug 14 fix, take 3: browse is presented as a modal (Stack.Screen
   // presentation: 'modal'). Pushing a route while the modal is still in
@@ -370,7 +373,9 @@ export default function BrowseScreen() {
     )
   }
 
-  const onPinError = useCallback((err: Error) => Alert.alert(t('nav.pinFailed'), err.message), [t])
+  const onPinError = useCallback((err: Error) => {
+    void dialog.alert({ title: t('nav.pinFailed'), message: err.message })
+  }, [dialog, t])
   const togglePinCurrent = useCallback(() => {
     if (currentPinned) unpinDir.mutate(currentPinned.path, { onError: onPinError })
     else pinDir.mutate(currentPath, { onError: onPinError })
@@ -437,6 +442,7 @@ export default function BrowseScreen() {
     error instanceof Error && error.message ? error.message : t('error.unknownError')
 
   return (
+    <ScreenDialogScope scope={dialogScope}>
     <GestureDetector gesture={swipeBack}>
     <SafeAreaView style={styles.container} edges={['bottom']} testID="browse-screen">
       {/* Breadcrumbs */}
@@ -763,6 +769,7 @@ export default function BrowseScreen() {
       {isBrowseSlow ? <BrowseSlowBanner onAbort={() => router.back()} /> : null}
     </SafeAreaView>
     </GestureDetector>
+    </ScreenDialogScope>
   )
 }
 

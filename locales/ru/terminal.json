@@ -124,6 +124,7 @@
     "takeOverConfirmTitle": "Перехватить эту сессию?",
     "takeOverConfirmBody": "Процесс, запущенный в вашем терминале, будет остановлен и перезапущен здесь. Несохранённая работа в том терминале будет потеряна.",
     "takeOverFailedTitle": "Не удалось перехватить",
+    "restartFailedTitle": "Не удалось перезапустить",
     "takeOverFailedUnknown": "Неизвестная ошибка",
     "notifyTurnEnd": "Сообщить, когда этот ход завершится",
     "notifyTurnEndNoPermission": "Включите уведомления для Threadbase, чтобы получить это оповещение.",

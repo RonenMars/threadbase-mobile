@@ -1,9 +1,9 @@
 import React from 'react'
 import { fireEvent, screen } from '@testing-library/react-native'
-import { Alert, type AlertButton } from 'react-native'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { NeedsYouCard } from '@/components/sessions/now/NeedsYouCard'
 import { renderWithI18n } from '@/test-utils/render'
+import { answerDialog, currentDialog, mountRootDialogScope } from '@/test-utils/dialogs'
 import { useQuickAccessStore } from '@/stores/quickAccess'
 import { useServersStore } from '@/stores/servers'
 import { useSessionNamesStore } from '@/stores/sessionNames'
@@ -89,6 +89,7 @@ beforeEach(() => {
 })
 
 describe('session swipe actions', () => {
+  mountRootDialogScope()
   it('offers favorite on the leading edge and rename, terminate, delete on the trailing edge', async () => {
     await renderCard(session())
     expect(screen.getByTestId('session-swipe-favorite')).toBeTruthy()
@@ -135,18 +136,15 @@ describe('session swipe actions', () => {
   })
 
   it('confirms before terminating an external session whose process is alive', async () => {
-    const alertSpy = jest.spyOn(Alert, 'alert').mockImplementation(() => {})
     await renderCard(session({ ownership: 'external', processLiveness: 'alive' }))
     expect(screen.getByTestId('session-swipe-rename')).toBeTruthy()
     expect(screen.queryByTestId('session-swipe-delete')).toBeNull()
     await fireEvent.press(screen.getByTestId('session-swipe-terminate'))
     expect(mockPost).not.toHaveBeenCalled()
-    expect(alertSpy.mock.calls[0][0]).toBe('Terminate this session?')
-    const buttons: AlertButton[] = alertSpy.mock.calls[0][2] ?? []
-    await buttons.find((b) => b.style === 'destructive')?.onPress?.()
+    expect(currentDialog()?.title).toBe('Terminate this session?')
+    await answerDialog('confirm')
     expect(mockPost).toHaveBeenCalledWith('/api/sessions/sid/terminate')
     expect(mockStop).not.toHaveBeenCalled()
-    alertSpy.mockRestore()
   })
 
   it('lets an external session be favorited and renamed but never ended', async () => {

@@ -1,11 +1,26 @@
 import React from 'react'
-import { Alert, type AlertButton } from 'react-native'
-import { cleanup, fireEvent } from '@testing-library/react-native'
+import { act, cleanup, fireEvent } from '@testing-library/react-native'
 import { ServersStatusModal } from '@/components/servers/ServersStatusModal'
 import { wsManager } from '@/services/ws-client'
 import { useServersStore } from '@/stores/servers'
 import { renderWithI18n } from '@/test-utils/render'
 import i18n from '@/test-utils/i18n-setup'
+
+// Jest's Modal mock never emits the native dismissal event. Deliver it
+// explicitly so the test also checks the interval during the menu fade.
+let mockDismiss: (() => void) | undefined
+jest.mock('react-native/Libraries/Modal/Modal', () => {
+  const React = jest.requireActual('react')
+  function Modal({ visible, children, onDismiss }: import('react-native').ModalProps) {
+    const shown = React.useRef(false)
+    React.useEffect(() => {
+      if (shown.current && !visible) mockDismiss = onDismiss
+      shown.current = visible
+    }, [visible, onDismiss])
+    return visible ? children : null
+  }
+  return { __esModule: true, default: Modal }
+})
 
 const PINNED = 'pinned'
 const PLAIN = 'plain'
@@ -58,23 +73,23 @@ describe('ServersStatusModal forget this device', () => {
 
   it('asks for confirmation and forgets the device only on confirm', async () => {
     seed([PINNED])
-    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {})
-    const { getByTestId, getByText } = await renderWithI18n(
+    const { getByTestId, getByText, queryByTestId } = await renderWithI18n(
       <ServersStatusModal visible onClose={() => {}} />,
     )
-    await fireEvent.press(getByTestId('server-row-dots-btn'))
-    await fireEvent.press(getByText('Forget this device'))
-
-    expect(alert).toHaveBeenCalledTimes(1)
+    async function ask() {
+      await fireEvent.press(getByTestId('server-row-dots-btn'))
+      await fireEvent.press(getByText('Forget this device'))
+      expect(queryByTestId('dialog')).toBeNull()
+      await act(() => mockDismiss?.())
+      expect(getByTestId('dialog')).toBeTruthy()
+    }
+    await ask()
+    await fireEvent.press(getByTestId('dialog-action-cancel'))
     expect(forgetDevice).not.toHaveBeenCalled()
-    const buttons = alert.mock.calls[0][2] as AlertButton[]
 
-    const cancel = buttons.find((b) => b.style === 'cancel')
-    await cancel?.onPress?.()
-    expect(forgetDevice).not.toHaveBeenCalled()
-
-    const confirm = buttons.find((b) => b.style === 'destructive')
-    await confirm?.onPress?.()
+    await ask()
+    await fireEvent.press(getByTestId('dialog-action-confirm'))
+    expect(forgetDevice).toHaveBeenCalledTimes(1)
     expect(forgetDevice).toHaveBeenCalledWith(PINNED)
   })
 })

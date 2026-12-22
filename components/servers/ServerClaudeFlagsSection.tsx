@@ -9,6 +9,7 @@ import {
   View,
 } from 'react-native'
 import { useTranslation } from 'react-i18next'
+import { useDialog } from '@/hooks/useDialog'
 import { useThemedStyles } from '@/hooks/useThemedStyles'
 import { font, radius, spacing, type Theme } from '@/constants/theme'
 import { MODEL_ALIASES } from '@/constants/models'
@@ -80,6 +81,7 @@ export function ServerClaudeFlagsSection({ serverId }: Props) {
   // fresh object on every refetch, so an identity key would re-seed mid-edit and
   // silently discard whatever the user had just typed.
   const serverSnapshot = data ? JSON.stringify([data.values, data.extraArgs]) : null
+  const dialog = useDialog(JSON.stringify([serverId, serverSnapshot]))
   const [seededFrom, setSeededFrom] = useState<string | null>(null)
   if (serverSnapshot !== null && serverSnapshot !== seededFrom) {
     setSeededFrom(serverSnapshot)
@@ -111,7 +113,7 @@ export function ServerClaudeFlagsSection({ serverId }: Props) {
     // Gate only the transition INTO a dangerous value; clearing one is always
     // allowed without friction. Everything else applies synchronously.
     if (next !== undefined && claudeFlagValueRisk(def, next) === 'dangerous') {
-      void confirmDangerousChange(t('servers:claudeFlags.dangerousExplanation')).then((ok) => {
+      void confirmDangerousChange(t('servers:claudeFlags.dangerousExplanation'), dialog).then((ok) => {
         if (ok) apply(def, next)
       })
       return

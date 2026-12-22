@@ -1,4 +1,4 @@
-import { Alert, Linking } from 'react-native'
+import { Linking } from 'react-native'
 import * as Clipboard from 'expo-clipboard'
 import * as MailComposer from 'expo-mail-composer'
 import {
@@ -11,6 +11,7 @@ import {
 } from '@/services/feedback-transport'
 import { submitFeedbackViaSentry } from '@/services/sentry'
 import type { FeedbackReport } from '@/types/feedback'
+import { currentDialog, mountRootDialogScope, openDialogs } from '@/test-utils/dialogs'
 
 jest.mock('@/services/sentry', () => ({
   submitFeedbackViaSentry: jest.fn(),
@@ -137,42 +138,55 @@ describe('copyReportToClipboard', () => {
 
 describe('openSupportEmail', () => {
   let openURL: jest.SpyInstance
-  let alertSpy: jest.SpyInstance
+  mountRootDialogScope()
 
   beforeEach(() => {
     openURL = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined)
-    alertSpy = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined)
   })
 
   afterEach(() => {
     openURL.mockRestore()
-    alertSpy.mockRestore()
   })
 
-  it('opens a mailto URL with the encoded subject and shows no alert', async () => {
+  it('opens a mailto URL with the encoded subject and shows no dialog', async () => {
     await openSupportEmail('Threadbase Pairing Help')
     expect(openURL).toHaveBeenCalledWith(
       `mailto:${SUPPORT_EMAIL}?subject=Threadbase%20Pairing%20Help`,
     )
-    expect(alertSpy).not.toHaveBeenCalled()
+    expect(openDialogs()).toHaveLength(0)
     expect(Clipboard.setStringAsync).not.toHaveBeenCalled()
   })
 
-  it('copies the address and alerts when there is no mail handler', async () => {
+  it('copies the address and explains when there is no mail handler', async () => {
     openURL.mockRejectedValue(new Error('Unable to open URL: mailto:'))
     await expect(openSupportEmail('Threadbase Support')).resolves.toBeUndefined()
     expect(Clipboard.setStringAsync).toHaveBeenCalledWith(SUPPORT_EMAIL)
-    expect(alertSpy).toHaveBeenCalledTimes(1)
-    expect(alertSpy.mock.calls[0][1]).toContain(SUPPORT_EMAIL)
-    expect(alertSpy.mock.calls[0][1]).toContain('clipboard')
+    expect(openDialogs()).toHaveLength(1)
+    expect(currentDialog()?.message).toContain(SUPPORT_EMAIL)
+    expect(currentDialog()?.message).toContain('clipboard')
   })
 
   it('still shows the address when the clipboard write also fails', async () => {
     openURL.mockRejectedValue(new Error('no handler'))
     ;(Clipboard.setStringAsync as jest.Mock).mockRejectedValueOnce(new Error('denied'))
     await expect(openSupportEmail('Threadbase Support')).resolves.toBeUndefined()
-    expect(alertSpy).toHaveBeenCalledTimes(1)
-    expect(alertSpy.mock.calls[0][1]).toContain(SUPPORT_EMAIL)
-    expect(alertSpy.mock.calls[0][1]).not.toContain('clipboard')
+    expect(openDialogs()).toHaveLength(1)
+    expect(currentDialog()?.message).toContain(SUPPORT_EMAIL)
+    expect(currentDialog()?.message).not.toContain('clipboard')
+  })
+
+  it('asks in the scope it was handed, so a caller inside a native modal can show it', async () => {
+    openURL.mockRejectedValue(new Error('no handler'))
+    const alert = jest.fn().mockResolvedValue(undefined)
+    await openSupportEmail('Threadbase Pairing Help', {
+      alert,
+      confirm: jest.fn(),
+      choose: jest.fn(),
+      isCurrent: () => true,
+    })
+    expect(alert).toHaveBeenCalledWith(expect.objectContaining({
+      message: expect.stringContaining(SUPPORT_EMAIL),
+    }))
+    expect(openDialogs()).toHaveLength(0)
   })
 })

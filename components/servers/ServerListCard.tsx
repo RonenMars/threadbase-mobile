@@ -1,13 +1,15 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
-import { View, Text, TouchableOpacity, StyleSheet, Alert, Animated, Easing } from 'react-native'
+import { View, Text, TouchableOpacity, StyleSheet, Animated, Easing } from 'react-native'
 import { Trash, PencilSimple, ArrowsClockwise, Info } from 'phosphor-react-native'
 import { useTranslation } from 'react-i18next'
-import i18n from '@/lib/i18n'
+import { useDialog } from '@/hooks/useDialog'
+import { sameDialogServer } from '@/lib/dialogServer'
 import { useTheme, useIsGlass } from '@/contexts/ThemeContext'
 import { type Theme, font, radius, spacing } from '@/constants/theme'
 import { GlassFill } from '@/components/ui/GlassFill'
 import type { ServerConfig } from '@/types/api'
 import { wsManager } from '@/services/ws-client'
+import { useServersStore } from '@/stores/servers'
 import {
   wsPermanentErrorMessage,
   wsPermanentErrorStatusLabel,
@@ -16,7 +18,8 @@ import {
 interface Props {
   server: ServerConfig
   isRefreshing: boolean
-  onRemove: (serverId: string) => void
+  /** `stillCurrent` turns false if the pairing changes before removal completes. */
+  onRemove: (serverId: string, stillCurrent: () => boolean) => void
   onEdit: (serverId: string) => void
   onRefresh: (serverId: string) => void
   onViewError: (serverId: string) => void
@@ -38,6 +41,7 @@ export function ServerListCard({ server, isRefreshing, onRemove, onEdit, onRefre
   const lastError = wsManager.lastError(server.id)
   const lastErrorText = wsPermanentErrorMessage(lastError, t)
   const hasError = Boolean(server.connectionError || lastErrorText)
+  const dialog = useDialog(server.id)
 
   useEffect(() => {
     progressAnim.current?.stop()
@@ -69,15 +73,18 @@ export function ServerListCard({ server, isRefreshing, onRemove, onEdit, onRefre
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isRefreshing])
 
-  const handleRemove = () => {
-    Alert.alert(
-      i18n.t('servers:dialog.removeTitle'),
-      i18n.t('servers:dialog.removeMessage', { server: server.label || server.url }),
-      [
-        { text: i18n.t('common:button.cancel'), style: 'cancel' },
-        { text: i18n.t('servers:dialog.removeConfirm'), style: 'destructive', onPress: () => onRemove(server.id) },
-      ]
-    )
+  const handleRemove = async () => {
+    const target = server
+    const accepted = await dialog.confirm({
+      title: t('dialog.removeTitle'),
+      message: t('dialog.removeMessage', { server: target.label || target.url }),
+      confirmLabel: t('dialog.removeConfirm'),
+      destructive: true,
+      dedupeKey: `remove:${target.id}`,
+    })
+    const stillCurrent = () => dialog.isCurrent() &&
+      sameDialogServer(target, useServersStore.getState().servers[target.id])
+    if (accepted && stillCurrent()) onRemove(target.id, stillCurrent)
   }
 
   return (
@@ -101,7 +108,7 @@ export function ServerListCard({ server, isRefreshing, onRemove, onEdit, onRefre
           ) : null}
           <TouchableOpacity
             style={styles.iconBtn}
-            onPress={handleRemove}
+            onPress={() => { void handleRemove() }}
             hitSlop={4}
             accessibilityLabel={t('card.delete')}
           >

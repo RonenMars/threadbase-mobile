@@ -13,7 +13,7 @@
  * defect in #511: the suite drove a branch no real response ever took.
  */
 import React from 'react'
-import { Alert, type AlertButton } from 'react-native'
+import { answerDialog, currentDialog, mountRootDialogScope, openDialogs } from '@/test-utils/dialogs'
 import { act, fireEvent, render, waitFor } from '@testing-library/react-native'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { useLocalSearchParams, useRouter } from 'expo-router'
@@ -120,6 +120,7 @@ function wrapper() {
 let mockReplace: jest.Mock
 
 describe('conversation detail — resume collision', () => {
+  mountRootDialogScope()
   beforeEach(() => {
     seedServer()
     mockPost.mockReset()
@@ -187,7 +188,6 @@ describe('conversation detail — resume collision', () => {
   })
 
   it('a normal 200 resume proceeds with no dialog', async () => {
-    const alertSpy = jest.spyOn(Alert, 'alert').mockImplementation(() => {})
     mockPost.mockResolvedValue(mockResumeResponse('sess-clean'))
 
     const { btn } = await renderAndFindResume()
@@ -202,9 +202,7 @@ describe('conversation detail — resume collision', () => {
     expect(target).toContain('/session/sess-clean')
     // The PTY is not attached yet: hand off to the starting screen.
     expect(target).toContain('starting=1')
-    expect(alertSpy).not.toHaveBeenCalled()
-
-    alertSpy.mockRestore()
+    expect(openDialogs()).toHaveLength(0)
   })
 
   // #511: the session id lives on `id`, and the seed is what lets /session/:id
@@ -312,7 +310,6 @@ describe('conversation detail — resume collision', () => {
   // branch (issue #507): a plain (non-409) failure offers Retry, which
   // re-issues the same mutation rather than leaving the user stuck.
   it('a generic resume failure offers Retry, which re-issues the same mutation', async () => {
-    const alertSpy = jest.spyOn(Alert, 'alert').mockImplementation(() => {})
     mockPost
       .mockRejectedValueOnce(new Error('network blip'))
       .mockResolvedValueOnce(mockResumeResponse('sess-retried'))
@@ -321,26 +318,20 @@ describe('conversation detail — resume collision', () => {
     await act(async () => {
       fireEvent.press(btn)
     })
-    await waitFor(() => expect(alertSpy).toHaveBeenCalledTimes(1))
+    await waitFor(() => expect(openDialogs()).toHaveLength(1))
 
-    const buttons = (alertSpy.mock.calls[0][2] ?? []) as AlertButton[]
-    const retry = buttons.find((b) => b.text === 'Retry')
-    await act(async () => {
-      retry?.onPress?.()
-    })
+    const retry = currentDialog()?.actions.find((a) => a.label === 'Retry')
+    await answerDialog(retry?.id ?? null)
 
     await waitFor(() => expect(mockPost).toHaveBeenCalledTimes(2))
     expect(mockPost.mock.calls[1][1]).toEqual({ sessionId: CONV_ID })
     await waitFor(() => expect(mockReplace).toHaveBeenCalledTimes(1))
     expect(mockReplace.mock.calls[0][0] as string).toContain('/session/sess-retried')
-
-    alertSpy.mockRestore()
   })
 
   // Retry must preserve force:true — a retry of a forced resume is still a
   // forced resume, not a fresh preflight that could re-open the same 409.
   it('retrying a failed forced resume re-sends force: true', async () => {
-    const alertSpy = jest.spyOn(Alert, 'alert').mockImplementation(() => {})
     mockPost
       .mockRejectedValueOnce(
         new ConversationBusyError('busy', { detectedBy: ['process_argv'], likelyOwner: 'external' }),
@@ -357,19 +348,14 @@ describe('conversation detail — resume collision', () => {
       fireEvent.press(root.getByTestId('resume-collision-confirm'))
     })
 
-    await waitFor(() => expect(alertSpy).toHaveBeenCalledTimes(1))
-    const failureButtons = (alertSpy.mock.calls[0][2] ?? []) as AlertButton[]
-    const retry = failureButtons.find((b) => b.text === 'Retry')
-    await act(async () => {
-      retry?.onPress?.()
-    })
+    await waitFor(() => expect(openDialogs()).toHaveLength(1))
+    const retry = currentDialog()?.actions.find((a) => a.label === 'Retry')
+    await answerDialog(retry?.id ?? null)
 
     await waitFor(() => expect(mockPost).toHaveBeenCalledTimes(3))
     expect(mockPost.mock.calls[2][1]).toEqual({ sessionId: CONV_ID, force: true })
     await waitFor(() => expect(mockReplace).toHaveBeenCalledTimes(1))
     expect(mockReplace.mock.calls[0][0] as string).toContain('/session/sess-force-retried')
-
-    alertSpy.mockRestore()
   })
 
   // --- Codex active-writer collision -------------------------------------
@@ -472,7 +458,6 @@ describe('conversation detail — resume collision', () => {
   })
 
   it('Fork forks and navigates from the collision dialog alone', async () => {
-    const alertSpy = jest.spyOn(Alert, 'alert').mockImplementation(() => {})
     mockPost.mockRejectedValueOnce(codexBusy()).mockResolvedValueOnce({
       id: 'sess-fork',
       conversationId: 'conv-forked-rollout',
@@ -495,7 +480,7 @@ describe('conversation detail — resume collision', () => {
 
     // One press, one fork: no second confirmation dialog to press through.
     await waitFor(() => expect(mockPost).toHaveBeenCalledTimes(2))
-    expect(alertSpy).not.toHaveBeenCalled()
+    expect(openDialogs()).toHaveLength(0)
     expect(mockPost.mock.calls[1][0]).toBe(`/api/sessions/${CONV_ID}/fork`)
     // Non-idempotent without a key: the transport never retries on its own;
     // only the user-pressed Retry does, and it carries the same key.
@@ -512,12 +497,9 @@ describe('conversation detail — resume collision', () => {
     expect(target).toContain('forkedFromConversationId=' + CONV_ID)
     expect(target).toContain('conversationId=conv-forked-rollout')
     expect(testQc.getQueryData(['session', 'srv1', 'sess-fork'])).toMatchObject({ id: 'sess-fork' })
-
-    alertSpy.mockRestore()
   })
 
   it('a failed fork offers Retry, and Retry replays the same idempotencyKey', async () => {
-    const alertSpy = jest.spyOn(Alert, 'alert').mockImplementation(() => {})
     mockPost
       .mockRejectedValueOnce(codexBusy())
       .mockRejectedValueOnce(new Error('timed out'))
@@ -540,17 +522,14 @@ describe('conversation detail — resume collision', () => {
     await act(async () => {
       fireEvent.press(root.getByTestId('resume-collision-fork'))
     })
-    await waitFor(() => expect(alertSpy).toHaveBeenCalledTimes(1))
+    await waitFor(() => expect(openDialogs()).toHaveLength(1))
     const forkCalls = () => mockPost.mock.calls.filter(([path]) => String(path).endsWith('/fork'))
     expect(forkCalls()).toHaveLength(1)
     expect(mockReplace).not.toHaveBeenCalled()
 
-    const buttons = (alertSpy.mock.calls[0][2] ?? []) as AlertButton[]
-    const retry = buttons.find((b) => b.text === 'Retry')
+    const retry = currentDialog()?.actions.find((a) => a.label === 'Retry')
     expect(retry).toBeDefined()
-    await act(async () => {
-      retry?.onPress?.()
-    })
+    await answerDialog(retry?.id ?? null)
 
     // The server dedupes on this key (10 min, per source session), so a fork
     // that succeeded behind a timed-out response is replayed, not repeated.
@@ -559,12 +538,9 @@ describe('conversation detail — resume collision', () => {
     expect(first).toEqual(expect.any(String))
     expect(second).toBe(first)
     await waitFor(() => expect(mockReplace).toHaveBeenCalledTimes(1))
-
-    alertSpy.mockRestore()
   })
 
   it('a fresh Fork press mints a new idempotencyKey', async () => {
-    const alertSpy = jest.spyOn(Alert, 'alert').mockImplementation(() => {})
     mockPost
       .mockRejectedValueOnce(codexBusy())
       .mockRejectedValueOnce(new Error('boom'))
@@ -572,7 +548,7 @@ describe('conversation detail — resume collision', () => {
       .mockRejectedValueOnce(new Error('boom'))
 
     const { root, btn } = await renderAndFindResume()
-    for (const attempt of [1, 2]) {
+    for (let round = 0; round < 2; round += 1) {
       await act(async () => {
         fireEvent.press(btn)
       })
@@ -580,7 +556,8 @@ describe('conversation detail — resume collision', () => {
       await act(async () => {
         fireEvent.press(root.getByTestId('resume-collision-fork'))
       })
-      await waitFor(() => expect(alertSpy).toHaveBeenCalledTimes(attempt))
+      await waitFor(() => expect(openDialogs()).toHaveLength(1))
+      await answerDialog('cancel')
     }
 
     const keys = mockPost.mock.calls
@@ -588,8 +565,6 @@ describe('conversation detail — resume collision', () => {
       .map(([, body]) => (body as { idempotencyKey: string }).idempotencyKey)
     expect(keys).toHaveLength(2)
     expect(keys[0]).not.toBe(keys[1])
-
-    alertSpy.mockRestore()
   })
 
   it('a legacy CONVERSATION_BUSY body keeps the Claude flow and offers no Fork', async () => {

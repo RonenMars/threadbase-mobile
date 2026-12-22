@@ -6,9 +6,9 @@
  * only while one is running; and each server error code maps to its own copy.
  */
 import React from 'react'
-import { Alert } from 'react-native'
-import { render, screen, fireEvent, waitFor } from '@testing-library/react-native'
+import { act, render, screen, fireEvent, waitFor } from '@testing-library/react-native'
 import { createWrapper } from '@/test-utils'
+import { answerDialog, currentDialog, mountRootDialogScope, openDialogs } from '@/test-utils/dialogs'
 import { NetworkError, NotFoundError } from '@/services/api-client'
 import type { ServerInfo } from '@/types/api'
 
@@ -139,7 +139,7 @@ async function confirmHandoff() {
 }
 
 describe('SessionScreen — hand off to terminal', () => {
-  let alertSpy: jest.SpyInstance
+  mountRootDialogScope()
 
   beforeEach(() => {
     mockServerInfo = { handoff: HANDOFF }
@@ -147,11 +147,6 @@ describe('SessionScreen — hand off to terminal', () => {
     mockOwnership = undefined
     mockHandoff.mockReset()
     mockReplace.mockClear()
-    alertSpy = jest.spyOn(Alert, 'alert').mockImplementation(() => {})
-  })
-
-  afterEach(() => {
-    alertSpy.mockRestore()
   })
 
   it('is hidden when the server does not advertise handoff', async () => {
@@ -201,12 +196,14 @@ describe('SessionScreen — hand off to terminal', () => {
     expect(mockHandoff).toHaveBeenCalledWith({ openTerminal: false })
     expect(screen.queryByTestId('session-handoff-dialog')).toBeNull()
     await waitFor(() =>
-      expect(alertSpy).toHaveBeenCalledWith('Moved to tmux', 'Attach with tmux attach -t threadbase', [
-        expect.objectContaining({ text: 'Close' }),
-      ]),
+      expect(currentDialog()).toMatchObject({
+        title: 'Moved to tmux',
+        message: 'Attach with tmux attach -t threadbase',
+        actions: [expect.objectContaining({ label: 'Close' })],
+      }),
     )
     expect(mockReplace).not.toHaveBeenCalledWith('/')
-    alertSpy.mock.calls[0][2][0].onPress()
+    await answerDialog('close')
     expect(mockReplace).toHaveBeenCalledWith('/')
   })
 
@@ -216,18 +213,19 @@ describe('SessionScreen — hand off to terminal', () => {
     expect(screen.getByTestId('session-handoff-dialog')).toBeTruthy()
     expect(screen.queryByTestId('session-handoff-confirm')).toBeNull()
     expect(screen.queryByTestId('session-handoff-cancel')).toBeNull()
-    expect(alertSpy).not.toHaveBeenCalled()
+    expect(openDialogs()).toHaveLength(0)
   })
 
   it('says the session is open in a terminal window when the server has no tmux', async () => {
     mockHandoff.mockResolvedValue({ status: 'handed_off', terminalOpened: true })
     await confirmHandoff()
     await waitFor(() =>
-      expect(alertSpy).toHaveBeenCalledWith('Moved to a terminal', "It's open in a terminal window on the computer.", [
-        expect.objectContaining({ text: 'Close' }),
-      ]),
+      expect(currentDialog()).toMatchObject({
+        title: 'Moved to a terminal',
+        message: "It's open in a terminal window on the computer.",
+        actions: [expect.objectContaining({ label: 'Close' })],
+      }),
     )
-    expect(alertSpy.mock.calls[0][1]).not.toContain('Attach')
   })
 
   it('offers only the plain hand-off when the server has no terminal app to open', async () => {
@@ -251,7 +249,7 @@ describe('SessionScreen — hand off to terminal', () => {
       await fireEvent.press(screen.getByText('Hand off to Windows Terminal'))
       expect(mockHandoff).toHaveBeenCalledWith({ openTerminal: true })
       await waitFor(() =>
-        expect(alertSpy).toHaveBeenCalledWith('Moved to a terminal', "It's open in a terminal window on the computer.", expect.any(Array)),
+        expect(currentDialog()).toMatchObject({ title: 'Moved to a terminal', message: "It's open in a terminal window on the computer." }),
       )
     })
 
@@ -288,7 +286,7 @@ describe('SessionScreen — hand off to terminal', () => {
       await confirmOpen()
       expect(mockHandoff).toHaveBeenCalledWith({ openTerminal: true })
       await waitFor(() =>
-        expect(alertSpy).toHaveBeenCalledWith('Moved to tmux', 'Attach with tmux attach -t threadbase', expect.any(Array)),
+        expect(currentDialog()).toMatchObject({ title: 'Moved to tmux', message: 'Attach with tmux attach -t threadbase' }),
       )
     })
 
@@ -296,11 +294,7 @@ describe('SessionScreen — hand off to terminal', () => {
       mockHandoff.mockResolvedValue({ ...RESULT, terminalOpened: false })
       await confirmOpen()
       await waitFor(() =>
-        expect(alertSpy).toHaveBeenCalledWith(
-          'Moved to tmux',
-          "Attach with tmux attach -t threadbase\nCouldn't open Ghostty.",
-          expect.any(Array),
-        ),
+        expect(currentDialog()).toMatchObject({ title: 'Moved to tmux', message: "Attach with tmux attach -t threadbase\nCouldn't open Ghostty." }),
       )
     })
 
@@ -309,7 +303,7 @@ describe('SessionScreen — hand off to terminal', () => {
       await confirmHandoff()
       expect(mockHandoff).toHaveBeenCalledWith({ openTerminal: false })
       await waitFor(() =>
-        expect(alertSpy).toHaveBeenCalledWith('Moved to tmux', 'Attach with tmux attach -t threadbase', expect.any(Array)),
+        expect(currentDialog()).toMatchObject({ title: 'Moved to tmux', message: 'Attach with tmux attach -t threadbase' }),
       )
     })
   })
@@ -326,13 +320,22 @@ describe('SessionScreen — hand off to terminal', () => {
   ])('maps error code %s to its copy', async (code, message) => {
     mockHandoff.mockRejectedValue(new NetworkError('refused', code, undefined, 409))
     await confirmHandoff()
-    await waitFor(() => expect(alertSpy).toHaveBeenCalledWith('Hand off to Terminal', message))
+    await waitFor(() => expect(currentDialog()).toMatchObject({ title: 'Hand off to Terminal', message: message }))
+  })
+
+  it('still reports the result when the stop has already sent the screen away', async () => {
+    let resolve: (value: { status: 'handed_off'; terminalOpened: boolean }) => void = () => {}
+    mockHandoff.mockReturnValue(new Promise((r) => { resolve = r }))
+    await confirmHandoff()
+    await screen.unmount()
+    await act(async () => { resolve({ status: 'handed_off', terminalOpened: true }) })
+    expect(currentDialog()).toMatchObject({ title: 'Moved to a terminal' })
   })
 
   it('stays silent on a 404, since the session is already gone', async () => {
     mockHandoff.mockRejectedValue(new NotFoundError('/api/sessions/sess-live/handoff'))
     await confirmHandoff()
     await waitFor(() => expect(mockHandoff).toHaveBeenCalledTimes(1))
-    expect(alertSpy).not.toHaveBeenCalled()
+    expect(openDialogs()).toHaveLength(0)
   })
 })

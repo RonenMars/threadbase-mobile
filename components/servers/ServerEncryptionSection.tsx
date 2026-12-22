@@ -1,12 +1,14 @@
 import React from 'react'
-import { Alert, StyleSheet, Switch, Text, View } from 'react-native'
+import { StyleSheet, Switch, Text, View } from 'react-native'
 import { ShieldWarning } from 'phosphor-react-native'
 import { useTranslation } from 'react-i18next'
 import { useTheme } from '@/contexts/ThemeContext'
 import { font, spacing, type Theme } from '@/constants/theme'
 import { IdentityFingerprintBlock } from '@/components/pair/IdentityFingerprintBlock'
 import { WrappedKeyWarning } from '@/components/servers/WrappedKeyWarning'
+import { useDialog } from '@/hooks/useDialog'
 import { useWrappedKeyWarning } from '@/hooks/useWrappedKeyWarning'
+import { sameDialogServer } from '@/lib/dialogServer'
 import { formatFingerprint } from '@/services/e2ee/fingerprint'
 import { useServersStore } from '@/stores/servers'
 
@@ -29,6 +31,7 @@ export function ServerEncryptionSection({ serverId }: Props) {
   const server = useServersStore((s) => s.servers[serverId])
   const setRequireEncryption = useServersStore((s) => s.setRequireEncryption)
   const keyWrapped = useWrappedKeyWarning(serverId)
+  const dialog = useDialog(serverId)
 
   if (!server) return null
 
@@ -39,19 +42,22 @@ export function ServerEncryptionSection({ serverId }: Props) {
   const noIdentityTitle = t('pair:confirm.noSpkTitle')
   const noIdentityBody = t('pair:confirm.noSpkBody')
 
-  function handleChange(on: boolean) {
+  async function handleChange(on: boolean) {
     if (on) {
       setRequireEncryption(serverId, true)
       return
     }
-    Alert.alert(t('encryption.clearTitle'), t('encryption.clearMessage', { server: serverName }), [
-      { text: t('encryption.clearCancel'), style: 'cancel' },
-      {
-        text: t('encryption.clearConfirm'),
-        style: 'destructive',
-        onPress: () => setRequireEncryption(serverId, false),
-      },
-    ])
+    const pinned = server
+    const accepted = await dialog.confirm({
+      title: t('encryption.clearTitle'),
+      message: t('encryption.clearMessage', { server: serverName }),
+      cancelLabel: t('encryption.clearCancel'),
+      confirmLabel: t('encryption.clearConfirm'),
+      destructive: true,
+    })
+    if (accepted && sameDialogServer(pinned, useServersStore.getState().servers[serverId])) {
+      setRequireEncryption(serverId, false)
+    }
   }
 
   return (
@@ -75,7 +81,7 @@ export function ServerEncryptionSection({ serverId }: Props) {
         </View>
         <Switch
           value={server.requireEncryption === true}
-          onValueChange={handleChange}
+          onValueChange={(on) => { void handleChange(on) }}
           trackColor={{ false: theme.border, true: theme.text.accent }}
           thumbColor="#fff"
           testID="server-require-encryption"

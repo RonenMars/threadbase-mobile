@@ -21,6 +21,10 @@ const fireAppState = (s: string) => appStateListeners.forEach((l) => l(s))
 // useKeyboardInset reads the keyboard height; a mutable mock lets a test open
 // the keyboard under the expanded editor.
 const mockKeyboardHeight = { value: 0 }
+// These tests deliver iOS's onDismiss themselves, after the blur that precedes it.
+jest.mock('react-native/Libraries/Modal/Modal', () =>
+  jest.requireActual('@react-native/jest-preset/jest/mocks/Modal'))
+
 // The keyboard's progress drives the composer's bottom gap; a mutable mock lets a
 // test read the gap part-way through the animation. Safe-area bottom is non-zero
 // so the resting pad and the open gap are distinguishable.

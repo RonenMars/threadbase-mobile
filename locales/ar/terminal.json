@@ -126,6 +126,7 @@
     "takeOverConfirmTitle": "الاستحواذ على هذه الجلسة؟",
     "takeOverConfirmBody": "سيؤدي ذلك إلى إيقاف العملية العاملة في الطرفية وإعادة تشغيلها هنا. يُفقد أي عمل غير محفوظ في تلك الطرفية.",
     "takeOverFailedTitle": "فشل الاستحواذ",
+    "restartFailedTitle": "فشلت إعادة التشغيل",
     "takeOverFailedUnknown": "خطأ غير معروف",
     "notifyTurnEnd": "أعلمني عند انتهاء هذا الدور",
     "notifyTurnEndNoPermission": "فعّل الإشعارات لتطبيق Threadbase لتلقي هذا التنبيه.",

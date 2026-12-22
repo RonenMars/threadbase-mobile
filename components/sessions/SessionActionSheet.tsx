@@ -1,10 +1,12 @@
-import React from 'react'
+import React, { useRef } from 'react'
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native'
 import type { IconProps } from 'phosphor-react-native'
 import { useTranslation } from 'react-i18next'
 import { font, radius, spacing, type Theme } from '@/constants/theme'
 import { useTheme } from '@/contexts/ThemeContext'
 import { useReduceMotion } from '@/hooks/useAccessibilitySettings'
+import { useModalTransition } from '@/hooks/useModalTransition'
+import { runAfterMenu } from '@/lib/runAfterMenu'
 import { textDirectionStyle, useAppDirection, useDirectionStyle } from '@/lib/rtl'
 import { webSheetWidth } from '@/lib/webModal'
 
@@ -39,10 +41,16 @@ export function SessionActionSheet({ visible, title, meta, items, onClose }: Pro
   const directionStyle = useDirectionStyle()
   const { direction } = useAppDirection()
   const copyStyle = textDirectionStyle(direction)
+  const pending = useRef<(() => void) | null>(null)
+  const transition = useModalTransition(visible, () => {
+    const next = pending.current
+    pending.current = null
+    next?.()
+  })
 
   return (
     <Modal
-      visible={visible}
+      {...transition}
       transparent
       animationType={reduceMotion ? 'none' : 'slide'}
       statusBarTranslucent
@@ -66,10 +74,7 @@ export function SessionActionSheet({ visible, title, meta, items, onClose }: Pro
                 {item.dividerBefore ? <View style={styles.divider} /> : null}
                 <Pressable
                   testID={item.testID}
-                  onPress={() => {
-                    onClose()
-                    item.onPress()
-                  }}
+                  onPress={() => runAfterMenu(pending, item.onPress, onClose)}
                   accessibilityRole="button"
                   accessibilityLabel={item.label}
                   accessibilityHint={item.hint}

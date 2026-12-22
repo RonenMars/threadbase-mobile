@@ -122,6 +122,7 @@
     "takeOverConfirmTitle": "Take over this session?",
     "takeOverConfirmBody": "This stops the process running in your terminal and restarts it here. Unsaved work in that terminal is lost.",
     "takeOverFailedTitle": "Take over failed",
+    "restartFailedTitle": "Restart failed",
     "takeOverFailedUnknown": "Unknown error",
     "notifyTurnEnd": "Notify me when this turn ends",
     "notifyTurnEndNoPermission": "Turn on notifications for Threadbase to get this alert.",

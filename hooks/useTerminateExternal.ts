@@ -1,6 +1,6 @@
 import { useCallback } from 'react'
-import { Alert } from 'react-native'
 import { useTranslation } from 'react-i18next'
+import { useDialog } from '@/hooks/useDialog'
 import { createApiForServer, NotFoundError } from '@/services/api-client'
 import { queryClient } from '@/services/query-client'
 
@@ -11,6 +11,7 @@ import { queryClient } from '@/services/query-client'
  */
 export function useTerminateExternal(serverId: string, sessionId: string): () => void {
   const { t } = useTranslation(['sessions', 'common'])
+  const dialog = useDialog(JSON.stringify([serverId, sessionId]))
 
   return useCallback(() => {
     const run = async () => {
@@ -19,16 +20,21 @@ export function useTerminateExternal(serverId: string, sessionId: string): () =>
       } catch (err) {
         // A 404 means the process is already gone: what was asked for.
         if (!(err instanceof NotFoundError)) {
-          Alert.alert(t('terminateExternal.failed'), err instanceof Error ? err.message : String(err))
+          void dialog.alert({ title: t('terminateExternal.failed'), message: err instanceof Error ? err.message : String(err) })
           return
         }
       }
       void queryClient.invalidateQueries({ queryKey: ['sessions'] })
       void queryClient.invalidateQueries({ queryKey: ['conversation', serverId, sessionId] })
     }
-    Alert.alert(t('terminateExternal.title'), t('terminateExternal.body'), [
-      { text: t('common:button.cancel'), style: 'cancel' },
-      { text: t('terminateExternal.confirm'), style: 'destructive', onPress: () => void run() },
-    ])
-  }, [serverId, sessionId, t])
+    void dialog.confirm({
+      title: t('terminateExternal.title'),
+      message: t('terminateExternal.body'),
+      confirmLabel: t('terminateExternal.confirm'),
+      destructive: true,
+      dedupeKey: `terminate:${serverId}:${sessionId}`,
+    }).then((confirmed) => {
+      if (confirmed) void run()
+    })
+  }, [dialog, serverId, sessionId, t])
 }

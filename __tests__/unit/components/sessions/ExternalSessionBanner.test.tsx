@@ -5,28 +5,13 @@
  * terminal — so these are weighted toward the confirmation being real: a tap
  * alone must not act, and a cancel must leave the session alone.
  */
-import { Alert } from 'react-native'
 import { fireEvent } from '@testing-library/react-native'
 import { ExternalSessionBanner } from '@/components/sessions/ExternalSessionBanner'
 import { renderWithI18n } from '@/test-utils/render'
-
-type AlertButton = { text?: string; style?: string; onPress?: () => void }
-
-/** The buttons handed to the most recent Alert.alert call. */
-function alertButtons(spy: jest.SpyInstance): AlertButton[] {
-  return (spy.mock.calls.at(-1)?.[2] ?? []) as AlertButton[]
-}
+import { answerDialog, currentDialog, mountRootDialogScope } from '@/test-utils/dialogs'
 
 describe('ExternalSessionBanner', () => {
-  let alertSpy: jest.SpyInstance
-
-  beforeEach(() => {
-    alertSpy = jest.spyOn(Alert, 'alert').mockImplementation(() => {})
-  })
-
-  afterEach(() => {
-    alertSpy.mockRestore()
-  })
+  mountRootDialogScope()
 
   it('says the session was launched outside Threadbase', async () => {
     const { getByText } = await renderWithI18n(<ExternalSessionBanner onTakeOver={jest.fn()} />)
@@ -42,9 +27,9 @@ describe('ExternalSessionBanner', () => {
       <ExternalSessionBanner onTakeOver={onTakeOver} />,
     )
 
-    fireEvent.press(getByTestId('external-session-take-over'))
+    await fireEvent.press(getByTestId('external-session-take-over'))
 
-    expect(alertSpy).toHaveBeenCalled()
+    expect(currentDialog()).toBeDefined()
     expect(onTakeOver).not.toHaveBeenCalled()
   })
 
@@ -54,25 +39,37 @@ describe('ExternalSessionBanner', () => {
       <ExternalSessionBanner onTakeOver={onTakeOver} />,
     )
 
-    fireEvent.press(getByTestId('external-session-take-over'))
-    alertButtons(alertSpy)
-      .find((b) => b.style === 'destructive')
-      ?.onPress?.()
+    await fireEvent.press(getByTestId('external-session-take-over'))
+    expect(currentDialog()?.actions.find((a) => a.id === 'confirm')?.variant).toBe('destructive')
+    await answerDialog('confirm')
 
     expect(onTakeOver).toHaveBeenCalledTimes(1)
   })
 
-  it('leaves the session alone when the confirmation is cancelled', async () => {
+  it('leaves the session alone when the confirmation is cancelled or dismissed', async () => {
     const onTakeOver = jest.fn()
     const { getByTestId } = await renderWithI18n(
       <ExternalSessionBanner onTakeOver={onTakeOver} />,
     )
 
-    fireEvent.press(getByTestId('external-session-take-over'))
-    alertButtons(alertSpy)
-      .find((b) => b.style === 'cancel')
-      ?.onPress?.()
+    await fireEvent.press(getByTestId('external-session-take-over'))
+    await answerDialog('cancel')
+    await fireEvent.press(getByTestId('external-session-take-over'))
+    await answerDialog(null)
 
+    expect(onTakeOver).not.toHaveBeenCalled()
+  })
+
+  it('does not take over after the banner is gone', async () => {
+    const onTakeOver = jest.fn()
+    const { getByTestId, unmount } = await renderWithI18n(
+      <ExternalSessionBanner onTakeOver={onTakeOver} />,
+    )
+
+    await fireEvent.press(getByTestId('external-session-take-over'))
+    await unmount()
+
+    expect(currentDialog()).toBeUndefined()
     expect(onTakeOver).not.toHaveBeenCalled()
   })
 
@@ -81,9 +78,9 @@ describe('ExternalSessionBanner', () => {
   it('warns that the terminal process is stopped', async () => {
     const { getByTestId } = await renderWithI18n(<ExternalSessionBanner onTakeOver={jest.fn()} />)
 
-    fireEvent.press(getByTestId('external-session-take-over'))
+    await fireEvent.press(getByTestId('external-session-take-over'))
 
-    expect(String(alertSpy.mock.calls.at(-1)?.[1] ?? '')).toMatch(/terminal/i)
+    expect(currentDialog()?.message ?? '').toMatch(/terminal/i)
   })
 
   it('cannot be tapped twice while the take-over is in flight', async () => {
@@ -92,9 +89,9 @@ describe('ExternalSessionBanner', () => {
       <ExternalSessionBanner onTakeOver={onTakeOver} isTakingOver />,
     )
 
-    fireEvent.press(getByTestId('external-session-take-over'))
+    await fireEvent.press(getByTestId('external-session-take-over'))
 
-    expect(alertSpy).not.toHaveBeenCalled()
+    expect(currentDialog()).toBeUndefined()
     expect(onTakeOver).not.toHaveBeenCalled()
   })
 })

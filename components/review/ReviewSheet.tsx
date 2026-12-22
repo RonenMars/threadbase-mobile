@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react'
+import React, { useId, useMemo, useState } from 'react'
 import {
   View,
   Text,
@@ -6,10 +6,10 @@ import {
   StyleSheet,
   TextInput,
   ScrollView,
-  Alert,
   ActivityIndicator,
 } from 'react-native'
-import { PaneModal } from '@/components/ui/PaneModal'
+import { DialogScope } from '@/components/dialogs/DialogScope'
+import { useDialog } from '@/hooks/useDialog'
 import { FlashList } from '@shopify/flash-list'
 import { useTranslation } from 'react-i18next'
 import { FileCode, CopySimple, PaperPlaneTilt, X } from 'phosphor-react-native'
@@ -31,6 +31,7 @@ type FilterKind = 'all' | ReviewFileKind
 
 interface Props {
   visible: boolean
+  sessionKey?: string
   messages: Message[]
   /** Messages are still being fetched; shows a spinner instead of the empty state. */
   loading?: boolean
@@ -43,6 +44,7 @@ interface Props {
 
 export function ReviewSheet({
   visible,
+  sessionKey,
   messages,
   loading = false,
   projectPath,
@@ -53,6 +55,8 @@ export function ReviewSheet({
 }: Props) {
   const { t } = useTranslation('conversation')
   const { styles, theme } = useThemedStyles(makeStyles)
+  const scope = useId()
+  const dialog = useDialog(canSendNote && onSendNote ? sessionKey ?? '' : undefined, scope)
   const [filter, setFilter] = useState<FilterKind>('all')
   const [query, setQuery] = useState('')
   const [selectedPath, setSelectedPath] = useState<string | null>(null)
@@ -85,10 +89,15 @@ export function ReviewSheet({
     await Clipboard.setStringAsync(handoffPacket)
   }
 
-  const sendNote = () => {
-    if (!onSendNote) return
+  const sendNote = async () => {
+    if (!canSendNote || !onSendNote) return
     const note = formatReviewNote(summary, selectedPath ?? undefined)
-    onSendNote(note)
+    if (await dialog.confirm({
+      title: t('review.sendNoteTitle'),
+      message: t('review.sendNoteBody'),
+      cancelLabel: t('review.cancel'),
+      confirmLabel: t('review.send'),
+    })) onSendNote(note)
   }
 
   const kindLabel = (kind: ReviewFileKind) => {
@@ -99,7 +108,7 @@ export function ReviewSheet({
   }
 
   return (
-    <PaneModal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
+    <DialogScope scope={scope} pane visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
       <View style={styles.root} testID="review-sheet">
         <View style={styles.header}>
           <Text style={[styles.title]}>{t('review.title')}</Text>
@@ -208,13 +217,7 @@ export function ReviewSheet({
           </TouchableOpacity>
           {canSendNote ? (
             <TouchableOpacity
-              onPress={() => {
-                if (!onSendNote) return
-                Alert.alert(t('review.sendNoteTitle'), t('review.sendNoteBody'), [
-                  { text: t('review.cancel'), style: 'cancel' },
-                  { text: t('review.send'), onPress: sendNote },
-                ])
-              }}
+              onPress={() => { void sendNote() }}
               style={styles.actionBtn}
               accessibilityRole="button"
               testID="review-send-note"
@@ -225,7 +228,7 @@ export function ReviewSheet({
           ) : null}
         </View>
       </View>
-    </PaneModal>
+    </DialogScope>
   )
 }
 

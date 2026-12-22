@@ -2,6 +2,7 @@ import React from 'react'
 import { StyleSheet, Text } from 'react-native'
 import { useTranslation } from 'react-i18next'
 import { CriticalDialog } from '@/components/alerts/CriticalDialog'
+import { useModalTransition } from '@/hooks/useModalTransition'
 import { font, type Theme } from '@/constants/theme'
 import { useTheme } from '@/contexts/ThemeContext'
 import { blockTextDirectionStyle, useAppDirection } from '@/lib/rtl'
@@ -21,10 +22,13 @@ interface Props {
   onConfirm: () => void
   onConfirmOpen: () => void
   onDismiss: () => void
+  /** The dialog has left the screen, so another native surface may present. */
+  onClosed?: () => void
 }
 
-export function HandoffDialog({ visible, server, running, terminalName, terminalOnly, busy = false, onConfirm, onConfirmOpen, onDismiss }: Props) {
+export function HandoffDialog({ visible, server, running, terminalName, terminalOnly, busy = false, onConfirm, onConfirmOpen, onDismiss, onClosed }: Props) {
   const { t } = useTranslation(['sessions', 'common'])
+  const transition = useModalTransition(visible, () => onClosed?.())
   const theme = useTheme()
   const styles = makeStyles(theme)
   const { direction } = useAppDirection()
@@ -40,7 +44,7 @@ export function HandoffDialog({ visible, server, running, terminalName, terminal
 
   return (
     <CriticalDialog
-      visible={visible}
+      {...transition}
       level="warning"
       title={t('handoff.title')}
       message={t('handoff.body', { server })}

@@ -8,7 +8,6 @@ import {
   Pressable,
   StyleSheet,
   Share,
-  Alert,
   ActivityIndicator,
   FlatList,
   AppState,
@@ -44,6 +43,7 @@ import { startOpenTrace, mark as traceMark, finishOpenTrace, useLiveInstanceCoun
 import { rememberFocusedPath } from '@/lib/openLiveSurface'
 import { useSessionActions, type ResumeResult } from '@/hooks/useSessionActions'
 import { useTerminateExternal } from '@/hooks/useTerminateExternal'
+import { useDialog } from '@/hooks/useDialog'
 import { isExternalLive, isExternalSession } from '@/lib/externalSession'
 import { ExternalSessionNotifyToggle } from '@/components/sessions/ExternalSessionNotifyToggle'
 import { useServersStore } from '@/stores/servers'
@@ -482,6 +482,10 @@ export default function ConversationDetailScreen() {
   }, [qc, serverId, id, router])
   const { resume, adoptSession, forkSession } = useSessionActions(serverId, id)
   const requestTerminate = useTerminateExternal(serverId, id)
+  const dialog = useDialog(JSON.stringify([serverId, id]))
+  const offerRetry = useCallback(async (title: string, err: Error, retry: () => void) => {
+    if (await dialog.confirm({ title, message: err.message, confirmLabel: t('common:button.retry') })) retry()
+  }, [dialog, t])
   const flowsOffered = useFlowsOffered(serverId)
   const [pickingFlow, setPickingFlow] = useState(false)
   const canTerminate = conversation != null && isExternalSession(conversation) && isExternalLive(conversation)
@@ -523,16 +527,13 @@ export default function ConversationDetailScreen() {
         {
           onSuccess: navigateToResumedSession,
           onError: (err) => {
-            Alert.alert(t('resume.failed'), err instanceof Error ? err.message : String(err), [
-              { text: t('common:button.cancel'), style: 'cancel' },
-              { text: t('common:button.retry'), onPress: attempt },
-            ])
+            void offerRetry(t('resume.failed'), err, attempt)
           },
         },
       )
     }
     attempt()
-  }, [resume, navigateToResumedSession, t])
+  }, [resume, navigateToResumedSession, offerRetry, t])
 
   // Take over: stop the process that already owns this conversation, then adopt
   // it as a streamer session. Destructive but SAFE — the server waits for the
@@ -545,10 +546,10 @@ export default function ConversationDetailScreen() {
         router.replace(`/session/${data.sessionId}?server=${serverId}&starting=1`)
       },
       onError: (err) => {
-        Alert.alert(t('resume.takeOverFailed'), err instanceof Error ? err.message : String(err))
+        void dialog.alert({ title: t('resume.takeOverFailed'), message: err.message })
       },
     })
-  }, [adoptSession, router, serverId, t])
+  }, [adoptSession, dialog, router, serverId, t])
 
   // Fork into Threadbase: start a separate managed continuation instead of
   // fighting the client that already holds the Codex writer lock. The original
@@ -582,15 +583,12 @@ export default function ConversationDetailScreen() {
           router.replace(`/session/${result.sessionId}?${startParams.toString()}`)
         },
         onError: (err) => {
-          Alert.alert(t('resume.forkFailed'), err instanceof Error ? err.message : String(err), [
-            { text: t('common:button.cancel'), style: 'cancel' },
-            { text: t('common:button.retry'), onPress: attempt },
-          ])
+          void offerRetry(t('resume.forkFailed'), err, attempt)
         },
       })
     }
     attempt()
-  }, [forkSession, qc, serverId, conversation?.projectPath, id, router, t])
+  }, [forkSession, qc, serverId, conversation?.projectPath, id, router, offerRetry, t])
 
   // Resume this conversation into a live session. The server soft-blocks with a
   // 409 CONVERSATION_BUSY when the conversation may still be open elsewhere; on
@@ -648,17 +646,14 @@ export default function ConversationDetailScreen() {
                 canForce: err.canForce,
               })
             } else {
-              Alert.alert(t('resume.failed'), err instanceof Error ? err.message : String(err), [
-                { text: t('common:button.cancel'), style: 'cancel' },
-                { text: t('common:button.retry'), onPress: attempt },
-              ])
+              void offerRetry(t('resume.failed'), err, attempt)
             }
           },
         },
       )
     }
     attempt()
-  }, [resume, navigateToResumedSession, t])
+  }, [resume, navigateToResumedSession, offerRetry, t])
 
   const resumeCollisionActions = useMemo((): CriticalAction[] => {
     if (!resumeCollision) return []

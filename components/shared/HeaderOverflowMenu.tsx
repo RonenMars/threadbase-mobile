@@ -1,8 +1,10 @@
-import React, { useState } from 'react'
+import React, { useRef, useState } from 'react'
 import { Modal, View, Text, Pressable, StyleSheet } from 'react-native'
 import { DotsThreeVertical, type IconProps } from 'phosphor-react-native'
 import { font, radius, spacing, type Theme } from '@/constants/theme'
 import { useTheme } from '@/contexts/ThemeContext'
+import { useModalTransition } from '@/hooks/useModalTransition'
+import { runAfterMenu } from '@/lib/runAfterMenu'
 import { textDirectionStyle, useAppDirection, useDirectionStyle } from '@/lib/rtl'
 import { useWebFrameInset } from '@/lib/webModal'
 
@@ -33,6 +35,12 @@ export function HeaderOverflowMenu({ items, accessibilityLabel = 'More options',
   const styles = makeStyles(theme)
   const frameInset = useWebFrameInset()
   const [open, setOpen] = useState(false)
+  const pending = useRef<(() => void) | null>(null)
+  const transition = useModalTransition(open, () => {
+    const next = pending.current
+    pending.current = null
+    next?.()
+  })
 
   return (
     <>
@@ -45,7 +53,7 @@ export function HeaderOverflowMenu({ items, accessibilityLabel = 'More options',
       >
         <DotsThreeVertical size={22} color={theme.text.secondary} />
       </Pressable>
-      <Modal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)}>
+      <Modal {...transition} transparent animationType="fade" onRequestClose={() => setOpen(false)}>
         <Pressable style={[styles.backdrop, frameInset, directionStyle]} onPress={() => setOpen(false)}>
           <View style={styles.menu}>
             {items.map((item, index) => (
@@ -55,10 +63,7 @@ export function HeaderOverflowMenu({ items, accessibilityLabel = 'More options',
                 <Pressable
                   testID={item.testID}
                   disabled={item.disabled}
-                  onPress={() => {
-                    setOpen(false)
-                    item.onPress()
-                  }}
+                  onPress={() => runAfterMenu(pending, item.onPress, () => setOpen(false))}
                   style={({ pressed }) => [
                     styles.item,
                     { opacity: item.disabled ? 0.4 : pressed ? 0.6 : 1 },

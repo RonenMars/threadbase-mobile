@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Alert, AppState, Keyboard, Linking, Platform } from 'react-native'
+import { AppState, Keyboard, Linking, Platform } from 'react-native'
 import { useTranslation } from 'react-i18next'
 import { onlineManager } from '@tanstack/react-query'
 import { ExpoSpeechRecognitionModule } from 'expo-speech-recognition'
+import { useDialog } from '@/hooks/useDialog'
 import { useVoiceInput } from '@/hooks/useVoiceInput'
 import { useRenameSession } from '@/hooks/useSessionName'
 import { cleanFirstMessage, isRejectedTitle } from '@/lib/displayTitle'
@@ -68,6 +69,13 @@ export function useComposerState({ serverId, sessionId, onSend }: UseComposerSta
   // Store-backed so attachments survive leaving the session, like the draft text. An upload that
   // finishes after the screen unmounted still lands on the session it was picked for.
   const attachmentKey = attachmentDraftKey(serverId, sessionId)
+  const dialog = useDialog(attachmentKey)
+  const offerSettings = async (title: string, message: string) => {
+    if (await dialog.confirm({ title, message, confirmLabel: t('button.openSettings') })) {
+      void Linking.openSettings()
+    }
+  }
+  const choosingAttachment = useRef(false)
   const attachments = useAttachmentDraftsStore((s) => s.byKey[attachmentKey]) ?? NO_ATTACHMENTS
   const setAttachments = (fn: (prev: ComposerAttachment[]) => ComposerAttachment[]) =>
     useAttachmentDraftsStore.getState().update(attachmentKey, fn)
@@ -142,10 +150,10 @@ export function useComposerState({ serverId, sessionId, onSend }: UseComposerSta
     // send replays later on reconnect. NetInfo and the WebSocket can disagree after a
     // foreground, so refuse here instead of awaiting a send that cannot start.
     if (!onlineManager.isOnline()) {
-      Alert.alert(
-        tConversation('connection.notConnectedTitle'),
-        tConversation('connection.notConnectedMessage'),
-      )
+      void dialog.alert({
+        title: tConversation('connection.notConnectedTitle'),
+        message: tConversation('connection.notConnectedMessage'),
+      })
       return false
     }
     sendingRef.current = true
@@ -235,6 +243,8 @@ export function useComposerState({ serverId, sessionId, onSend }: UseComposerSta
         images = await pickFromFiles()
         if (images.length === 0) return
       }
+      // A picker can outlive the session or pairing that opened it.
+      if (!dialog.isCurrent()) return
       const controller = new AbortController()
       uploadAbortRef.current = controller
       setIsUploading(true)
@@ -249,10 +259,7 @@ export function useComposerState({ serverId, sessionId, onSend }: UseComposerSta
     } catch (err) {
       if (uploadAbortRef.current?.signal.aborted) return
       if (err instanceof Error && err.message === 'CAMERA_PERMISSION_BLOCKED') {
-        Alert.alert(t('error.cameraAccessNeededTitle'), t('error.cameraAccessNeededMessage'), [
-          { text: t('button.cancel'), style: 'cancel' },
-          { text: t('button.openSettings'), onPress: () => Linking.openSettings() },
-        ])
+        void offerSettings(t('error.cameraAccessNeededTitle'), t('error.cameraAccessNeededMessage'))
       } else if (err instanceof Error && err.message === 'CAMERA_PERMISSION_DENIED') {
         setAttachError(t('error.cameraPermissionDenied'))
       } else {
@@ -272,25 +279,30 @@ export function useComposerState({ serverId, sessionId, onSend }: UseComposerSta
 
   // A composer sub-flow: the sheet and the picker borrow focus and hand it back,
   // so the user returns to the message they were writing.
-  const handleAttach = () => {
-    if (isUploading) return
+  const chooseAttachment = async () => {
+    if (isUploading || choosingAttachment.current) return
+    choosingAttachment.current = true
     lendComposerFocus('attach')
-    const pick = (source: 'camera' | 'library' | 'files') => async () => {
-      await runUpload(source)
-      returnComposerFocus('attach')
+    try {
+      // The browser picker needs user activation. Start it in this click, before any await.
+      if (Platform.OS === 'web') {
+        await runUpload('files')
+        return
+      }
+      const source = await dialog.choose({
+        title: t('composer.attachTitle'),
+        actions: [
+          { id: 'camera', label: t('composer.takePhoto') },
+          { id: 'library', label: t('composer.chooseFromGallery') },
+          { id: 'files', label: t('composer.chooseFiles') },
+          { id: 'cancel', label: t('button.cancel'), variant: 'secondary' },
+        ],
+      })
+      if (source && source !== 'cancel') await runUpload(source)
+    } finally {
+      choosingAttachment.current = false
+      if (dialog.isCurrent()) returnComposerFocus('attach')
     }
-    // Web has no Alert dialog, and the browser's own file chooser already covers
-    // gallery and camera. It only opens inside this click, so nothing may await first.
-    if (Platform.OS === 'web') {
-      void pick('files')()
-      return
-    }
-    Alert.alert(t('composer.attachTitle'), undefined, [
-      { text: t('composer.takePhoto'), onPress: pick('camera') },
-      { text: t('composer.chooseFromGallery'), onPress: pick('library') },
-      { text: t('composer.chooseFiles'), onPress: pick('files') },
-      { text: t('button.cancel'), style: 'cancel', onPress: () => returnComposerFocus('attach') },
-    ])
   }
 
   const attachFiles = (files: File[]) => {
@@ -313,10 +325,7 @@ export function useComposerState({ serverId, sessionId, onSend }: UseComposerSta
     } catch (err) {
       if (err instanceof Error && err.message === 'PERMISSION_DENIED') {
         setMicGranted(false)
-        Alert.alert(t('composer.micAccessNeededTitle'), t('composer.micAccessNeededMessage'), [
-          { text: t('button.cancel'), style: 'cancel' },
-          { text: t('button.openSettings'), onPress: () => Linking.openSettings() },
-        ])
+        void offerSettings(t('composer.micAccessNeededTitle'), t('composer.micAccessNeededMessage'))
       }
     }
   }
@@ -334,7 +343,7 @@ export function useComposerState({ serverId, sessionId, onSend }: UseComposerSta
     attachments,
     isUploading,
     attachError,
-    handleAttach,
+    handleAttach: () => { void chooseAttachment() },
     attachFiles,
     cancelUpload,
     removeAttachment,

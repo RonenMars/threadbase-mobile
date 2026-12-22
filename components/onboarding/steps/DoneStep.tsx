@@ -1,5 +1,5 @@
 import React, { useEffect } from 'react'
-import { Alert, StyleSheet, Switch, Text, TouchableOpacity, View } from 'react-native'
+import { StyleSheet, Switch, Text, TouchableOpacity, View } from 'react-native'
 import { useTranslation } from 'react-i18next'
 import Animated, {
   Easing,
@@ -18,6 +18,7 @@ import Svg, {
 } from 'react-native-svg'
 import { PrimaryButton } from '../components/PrimaryButton'
 import { colors, fonts } from '../theme'
+import { useDialog } from '@/hooks/useDialog'
 import { isQaForceDiagnosticsConsentUi } from '@/lib/diagnosticsConsentFlag'
 import { useSettingsStore } from '@/stores/settings'
 
@@ -48,8 +49,9 @@ export function DoneStep({ onEnter, serverHost, serverPort, serverLabel }: Props
   const showDiagnosticsToggle =
     experimentVariant === 'treatment' || isQaForceDiagnosticsConsentUi()
 
+  const dialog = useDialog()
   const handleDiagnosticsLearnMore = () => {
-    Alert.alert(t('done.diagnosticsTitle'), t('done.diagnosticsLearnMoreBody'))
+    void dialog.alert({ title: t('done.diagnosticsTitle'), message: t('done.diagnosticsLearnMoreBody') })
   }
 
   const pairedPill = serverLabel

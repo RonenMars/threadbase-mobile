@@ -24,6 +24,7 @@
     "unpinFolder": "Открепить эту папку",
     "unpinDirectory": "Открепить {{name}}",
     "pinFailed": "Не удалось обновить закреплённые папки",
+    "createFolderFailed": "Не удалось создать папку",
     "resume": "Продолжить",
     "resumeIn": "Продолжить работу в {{name}}"
   },

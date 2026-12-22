@@ -123,6 +123,7 @@
     "takeOverConfirmTitle": "להשתלט על הסשן?",
     "takeOverConfirmBody": "הפעולה עוצרת את התהליך שרץ בטרמינל שלך ומפעילה אותו מחדש כאן. עבודה שלא נשמרה בטרמינל תאבד.",
     "takeOverFailedTitle": "ההשתלטות נכשלה",
+    "restartFailedTitle": "ההפעלה מחדש נכשלה",
     "takeOverFailedUnknown": "שגיאה לא ידועה",
     "notifyTurnEnd": "הודע לי כשהתור הזה מסתיים",
     "notifyTurnEndNoPermission": "הפעל התראות עבור Threadbase כדי לקבל התראה זו.",

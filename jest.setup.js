@@ -73,6 +73,27 @@ jest.mock('react-native-context-menu-view', () => {
   return { __esModule: true, default: View }
 })
 
+// ─── Modal ───────────────────────────────────────────────────────────────────
+// iOS reports a Modal's exit through onDismiss, which the preset mock never
+// emits. useModalTransition would then wait out its fallback timeout, so every
+// hand-off from one native surface to the next would stall for a second.
+jest.mock('react-native/Libraries/Modal/Modal', () => {
+  const React = require('react')
+  const mockComponent = jest.requireActual('@react-native/jest-preset/jest/mockComponent').default
+  const Base = mockComponent('react-native/Libraries/Modal/Modal', null, true)
+  function Modal(props) {
+    const { visible, onDismiss } = props
+    const shown = React.useRef(visible !== false)
+    React.useEffect(() => {
+      const wasShown = shown.current
+      shown.current = visible !== false
+      if (wasShown && visible === false) onDismiss?.()
+    }, [visible, onDismiss])
+    return visible === false ? null : React.createElement(Base, props, props.children)
+  }
+  return { __esModule: true, default: Modal }
+})
+
 // ─── expo-clipboard ──────────────────────────────────────────────────────────
 jest.mock('expo-clipboard', () => ({
   setStringAsync: jest.fn().mockResolvedValue(undefined),

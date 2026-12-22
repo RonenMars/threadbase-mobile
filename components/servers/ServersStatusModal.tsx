@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react'
+import React, { useEffect, useId, useMemo, useRef, useState } from 'react'
 import {
   View,
   Text,
@@ -6,7 +6,6 @@ import {
   StyleSheet,
   Modal,
   Pressable,
-  Alert,
   ScrollView,
   RefreshControl,
   Animated,
@@ -15,7 +14,9 @@ import {
 import { useRouter } from 'expo-router'
 import { Cloud, DotsThreeVertical, Trash, PencilSimple, ArrowsClockwise, Key } from 'phosphor-react-native'
 import { useTranslation } from 'react-i18next'
-import i18n from '@/lib/i18n'
+import { DialogScope } from '@/components/dialogs/DialogScope'
+import { useDialog } from '@/hooks/useDialog'
+import { useModalTransition } from '@/hooks/useModalTransition'
 import { wsManager, type WsPermanentError } from '@/services/ws-client'
 import {
   wsPermanentErrorMessage,
@@ -25,6 +26,7 @@ import { useServersStore } from '@/stores/servers'
 import { useServerFetchStatusStore, type ServerFetchStatusEntry } from '@/stores/serverFetchStatus'
 import { ServerEditModal } from '@/components/servers/ServerEditModal'
 import { ServerErrorModal } from '@/components/servers/ServerErrorModal'
+import { sameDialogServer } from '@/lib/dialogServer'
 import { safeHostname } from '@/lib/serverUrl'
 import { AddServerButton } from '@/components/servers/AddServerButton'
 import { type Theme, font, radius, spacing } from '@/constants/theme'
@@ -36,6 +38,7 @@ import { webModalWidth } from '@/lib/webModal'
 interface Props {
   visible: boolean
   onClose: () => void
+  onDismiss?: () => void
   onRetrySessions?: (serverId: string) => void
 }
 
@@ -207,6 +210,7 @@ function StatusRow({
 
 interface ServerMenuModalProps {
   visible: boolean
+  onDismiss: (dismissed: boolean) => void
   serverLabel: string
   onClose: () => void
   onRefresh: () => void
@@ -215,7 +219,7 @@ interface ServerMenuModalProps {
   onDelete: () => void
 }
 
-function ServerMenuModal({ visible, serverLabel, onClose, onRefresh, onEdit, onForget, onDelete }: ServerMenuModalProps) {
+function ServerMenuModal({ visible, onDismiss, serverLabel, onClose, onRefresh, onEdit, onForget, onDelete }: ServerMenuModalProps) {
   const theme = useTheme()
   const styles = makeStyles(theme)
   const directionStyle = useDirectionStyle()
@@ -223,9 +227,10 @@ function ServerMenuModal({ visible, serverLabel, onClose, onRefresh, onEdit, onF
   const copyStyle = textDirectionStyle(direction)
   const { t } = useTranslation('servers')
 
+  const transition = useModalTransition(visible, onDismiss)
   return (
     <Modal
-      visible={visible}
+      {...transition}
       transparent
       animationType="fade"
       onRequestClose={onClose}
@@ -265,7 +270,7 @@ function ServerMenuModal({ visible, serverLabel, onClose, onRefresh, onEdit, onF
   )
 }
 
-export function ServersStatusModal({ visible, onClose, onRetrySessions }: Props) {
+export function ServersStatusModal({ visible, onClose, onDismiss, onRetrySessions }: Props) {
   const { t } = useTranslation('servers')
   const theme = useTheme()
   const styles = makeStyles(theme)
@@ -282,45 +287,47 @@ export function ServersStatusModal({ visible, onClose, onRetrySessions }: Props)
   const [isPullRefreshing, setIsPullRefreshing] = useState(false)
   const [openMenuId, setOpenMenuId] = useState<string | null>(null)
 
+  const scope = useId()
+  const dialog = useDialog(visible ? scope : undefined, scope)
+  const afterMenu = useRef<(() => void) | null>(null)
+
   const menuServer = openMenuId ? servers[openMenuId] : null
   const modalTitle = activeServerIds.length === 1 ? t('statusModal.titleSingle') : t('statusModal.titleMultiple')
 
-  const handleRemove = (serverId: string) => {
-    const server = servers[serverId]
-    Alert.alert(
-      i18n.t('servers:dialog.removeTitle'),
-      i18n.t('servers:dialog.removeMessage', { server: server?.label || server?.url }),
-      [
-        { text: i18n.t('common:button.cancel'), style: 'cancel' },
-        {
-          text: i18n.t('servers:dialog.removeConfirm'),
-          style: 'destructive',
-          onPress: async () => {
-            await removeServerAndUnregisterPush(serverId)
-            if (activeServerIds.length <= 1) {
-              onClose()
-              router.replace('/onboarding')
-            }
-          },
-        },
-      ]
-    )
+  // The menu has its own native controller. Wait for it to leave before
+  // opening the editor or showing an inline confirmation in the status sheet.
+  const closeMenuThen = (action: (id: string) => void) => {
+    if (!openMenuId || !menuServer || afterMenu.current) return
+    afterMenu.current = () => {
+      const current = useServersStore.getState().servers[openMenuId]
+      if (dialog.isCurrent() && sameDialogServer(menuServer, current)) action(openMenuId)
+    }
+    setOpenMenuId(null)
   }
 
-  const handleForgetDevice = (serverId: string) => {
-    const server = servers[serverId]
-    Alert.alert(
-      i18n.t('servers:dialog.forgetTitle'),
-      i18n.t('servers:dialog.forgetMessage', { server: server?.label || server?.url }),
-      [
-        { text: i18n.t('common:button.cancel'), style: 'cancel' },
-        {
-          text: i18n.t('servers:dialog.forgetConfirm'),
-          style: 'destructive',
-          onPress: () => forgetDevice(serverId),
-        },
-      ]
-    )
+  const confirmServerAction = async (serverId: string, action: 'remove' | 'forget') => {
+    const server = useServersStore.getState().servers[serverId]
+    if (!server || (action === 'forget' && !server.serverPublicKey)) return
+    const name = server.label || server.url
+    const accepted = await dialog.confirm({
+      title: action === 'remove' ? t('dialog.removeTitle') : t('dialog.forgetTitle'),
+      message: action === 'remove' ? t('dialog.removeMessage', { server: name }) : t('dialog.forgetMessage', { server: name }),
+      confirmLabel: action === 'remove' ? t('dialog.removeConfirm') : t('dialog.forgetConfirm'),
+      destructive: true,
+      dedupeKey: `${action}:${serverId}`,
+    })
+    const stillCurrent = () => dialog.isCurrent() &&
+      sameDialogServer(server, useServersStore.getState().servers[serverId])
+    if (!accepted || !stillCurrent()) return
+    if (action === 'forget') {
+      await forgetDevice(serverId)
+      return
+    }
+    await removeServerAndUnregisterPush(serverId, stillCurrent)
+    if (useServersStore.getState().activeServerIds.length === 0) {
+      onClose()
+      router.replace('/onboarding')
+    }
   }
 
   const handleRefresh = async (serverId: string) => {
@@ -340,8 +347,10 @@ export function ServersStatusModal({ visible, onClose, onRetrySessions }: Props)
   }
 
   return (
-    <Modal
+    <DialogScope
+      scope={scope}
       visible={visible}
+      onDismiss={onDismiss}
       transparent
       animationType="fade"
       onRequestClose={onClose}
@@ -412,25 +421,30 @@ export function ServersStatusModal({ visible, onClose, onRetrySessions }: Props)
 
       {/* Nested inside this Modal so it layers on top on iOS */}
       <ServerMenuModal
-        visible={openMenuId !== null}
+        visible={visible && openMenuId !== null && !!menuServer}
+        onDismiss={dismissed => {
+          const next = afterMenu.current
+          afterMenu.current = null
+          if (dismissed) next?.()
+        }}
         serverLabel={menuServer ? (menuServer.label || safeHostname(menuServer.url)) : ''}
         onClose={() => setOpenMenuId(null)}
         onRefresh={() => { const id = openMenuId!; setOpenMenuId(null); handleRefresh(id) }}
-        onEdit={() => { const id = openMenuId!; setOpenMenuId(null); setEditServerId(id) }}
-        onForget={menuServer?.serverPublicKey ? () => { const id = openMenuId!; setOpenMenuId(null); handleForgetDevice(id) } : null}
-        onDelete={() => { const id = openMenuId!; setOpenMenuId(null); handleRemove(id) }}
+        onEdit={() => closeMenuThen(setEditServerId)}
+        onForget={menuServer?.serverPublicKey ? () => closeMenuThen(id => confirmServerAction(id, 'forget')) : null}
+        onDelete={() => closeMenuThen(id => confirmServerAction(id, 'remove'))}
       />
       <ServerEditModal
-        visible={editServerId !== null}
+        visible={visible && editServerId !== null}
         serverId={editServerId === 'new' ? null : editServerId}
         onClose={() => setEditServerId(null)}
       />
       <ServerErrorModal
-        visible={errorServerId !== null}
+        visible={visible && errorServerId !== null}
         server={errorServerId ? servers[errorServerId] ?? null : null}
         onClose={() => setErrorServerId(null)}
       />
-    </Modal>
+    </DialogScope>
   )
 }
 

@@ -1,4 +1,5 @@
-import { Alert } from 'react-native'
+import { dialogManager, ROOT_SCOPE } from '@/services/dialog-manager'
+import type { DialogClient } from '@/types/dialogs'
 import * as LocalAuthentication from 'expo-local-authentication'
 import i18n from '@/lib/i18n'
 
@@ -15,51 +16,32 @@ import i18n from '@/lib/i18n'
  * Returns true only on an affirmative confirmation. Any error, cancel or
  * dismissal returns false — this must fail closed.
  */
-export async function confirmDangerousChange(message: string): Promise<boolean> {
+export async function confirmDangerousChange(
+  message: string,
+  dialog: DialogClient = dialogManager.client(ROOT_SCOPE).dialog,
+): Promise<boolean> {
   const title = i18n.t('servers:claudeFlags.confirmTitle')
-
-  let enrolled = false
   try {
-    enrolled = await LocalAuthentication.isEnrolledAsync()
-  } catch {
-    // Treat a failing biometric stack as "not enrolled" and fall through to the
-    // alert, rather than blocking the user out of the setting entirely.
-    enrolled = false
-  }
-
-  if (enrolled) {
-    const acknowledged = await new Promise<boolean>((resolve) => {
-      Alert.alert(title, message, [
-        { text: i18n.t('common:button.cancel'), style: 'cancel', onPress: () => resolve(false) },
-        {
-          text: i18n.t('servers:claudeFlags.confirmContinue'),
-          style: 'destructive',
-          onPress: () => resolve(true),
-        },
-      ])
+    const enrolled = await LocalAuthentication.isEnrolledAsync()
+    const acknowledged = await dialog.confirm({
+      title,
+      message,
+      confirmLabel: enrolled
+        ? i18n.t('servers:claudeFlags.confirmContinue')
+        : i18n.t('servers:claudeFlags.confirmApprove'),
+      destructive: true,
     })
-    if (!acknowledged) return false
+    if (!acknowledged || !dialog.isCurrent()) return false
+    if (!enrolled) return true
 
-    try {
-      const result = await LocalAuthentication.authenticateAsync({
-        promptMessage: title,
-        cancelLabel: i18n.t('common:button.cancel'),
-        disableDeviceFallback: false,
-      })
-      return result.success
-    } catch {
-      return false
-    }
+    const result = await LocalAuthentication.authenticateAsync({
+      promptMessage: title,
+      cancelLabel: i18n.t('common:button.cancel'),
+      disableDeviceFallback: false,
+    })
+    return result.success && dialog.isCurrent()
+  } catch {
+    // A failed enrollment check is not evidence that biometrics are absent.
+    return false
   }
-
-  return await new Promise<boolean>((resolve) => {
-    Alert.alert(title, message, [
-      { text: i18n.t('common:button.cancel'), style: 'cancel', onPress: () => resolve(false) },
-      {
-        text: i18n.t('servers:claudeFlags.confirmApprove'),
-        style: 'destructive',
-        onPress: () => resolve(true),
-      },
-    ])
-  })
 }
