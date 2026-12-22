@@ -1,4 +1,5 @@
 import { StatusSheet } from '@/components/alerts/StatusSheet'
+import { WebAlertHost } from '@/components/alerts/WebAlertHost'
 import { RecoveryHost } from '@/components/alerts/RecoveryHost'
 import { CriticalDialog, type CriticalAction } from '@/components/alerts/CriticalDialog'
 import { SlowQueryBanner } from '@/components/SlowQueryBanner'
@@ -57,6 +58,7 @@ export function AlertHost() {
       <RecoveryHost />
       <CriticalDialogHost />
       <StatusSheet />
+      <WebAlertHost />
     </>
   )
 }
