@@ -356,7 +356,7 @@ The first is fast, the sixth takes seconds, and the escalation looks like a leak
 
 **Cause:** the `threadbase://` half. A deep link to the **root** route pushes a *duplicate* hub instead of returning to the existing one, and nothing pops it.
 After six iterations the stack holds six live `ProjectsHub` instances, each still subscribed to `sessions-eager` and each re-rendering its full session list on every query and store update.
-Leaf routes are fine — an identical URL is deduped, a different `[id]` swaps params on the existing screen, and alternating two leaf patterns holds at depth ≤ 2 ([measured](./conversation-open-profile.md#the-navigation-stacking-candidate-is-dead)). It is specifically returning to the root by URL that accumulates.
+Returning to the root by URL is what accumulates duplicate hubs. The 2026-08-03 deep-link measurement of leaf routes is historical; current list, notification, and link opens are described in [conversation-open-profile.md](./conversation-open-profile.md#navigation-stacking).
 The screen you are timing is queued behind all of them.
 Nothing errors, every individual screen behaves correctly, and the timings are real measurements of a state no user can reach.
 This is what made [`conversation-open-profile.md`](./conversation-open-profile.md) wrong for three sessions.
@@ -365,7 +365,7 @@ This is what made [`conversation-open-profile.md`](./conversation-open-profile.m
 `useLiveInstanceCount` in [`lib/openTrace.ts`](../lib/openTrace.ts) logs a `[live]` line on every mount and unmount with the running total — if it climbs past 1, stop and fix the harness before reading any number under it.
 [`e2e/perf/conversation-open-loop.yaml`](../e2e/perf/conversation-open-loop.yaml) is the working shape: deep-link in, tap the header back button, repeat.
 
-Tapping the header back button unmounts correctly, so that path does not stack. The app's own `router.push` on notification taps, `session_ready` events and cold-start deep links all target `/session/<id>` — a leaf route, which [does not accumulate](./conversation-open-profile.md#the-navigation-stacking-candidate-is-dead). This trap is the harness's, not the app's.
+Tapping the header back button unmounts correctly, so that path does not stack. A homepage or list open still pushes the session or conversation, so leaving returns to the list. A notification tap, cold-start launch, or warm `threadbase://` open replaces a session or conversation that is already showing. A covered session or conversation pauses stream, drain, and poll work and keeps its transcript. Pushing `/` still duplicates the hub; that part of this trap remains the harness's.
 
 **A harness invariant only covers what you thought to name.** The `[live] == 1` check above is correct, and it passed on a run that was worthless: the machine sat at load 7.5–9.9 across 10 cores, so the simulator's JS thread was starved rather than busy, and any instrument built on timer lateness reports that as app work. The load was not the app and not the server it talks to — it was **the apparatus running the investigation**: several concurrent agent sessions, a terminal rendering their output, a bundler and a simulator on one box (57 `claude` processes, 218 `CoreSimulator` processes, 148 leftover `node`/`vitest`). Count processes rather than trusting load average, which reads as unremarkable right up until one simulator turns out to be 218 of the runnable things. Sample during the window, more than once — a single reading catches a peak and reads it as a level.
 

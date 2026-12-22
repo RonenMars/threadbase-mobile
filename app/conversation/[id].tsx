@@ -41,6 +41,7 @@ import { mergeLiveMessages, resolveToolNames } from '@/utils/mergeLiveMessages'
 import { foldAnsweredQuestions } from '@/utils/foldAnsweredQuestions'
 import { evictStaleConversationFavorite, hardReloadConversation } from '@/lib/sessionLifecycle'
 import { startOpenTrace, mark as traceMark, finishOpenTrace, useLiveInstanceCount } from '@/lib/openTrace'
+import { rememberFocusedPath } from '@/lib/openLiveSurface'
 import { useSessionActions, type ResumeResult } from '@/hooks/useSessionActions'
 import { useTerminateExternal } from '@/hooks/useTerminateExternal'
 import { isExternalLive, isExternalSession } from '@/lib/externalSession'
@@ -114,6 +115,12 @@ export default function ConversationDetailScreen() {
   }>()
   const router = useRouter()
   const isFocused = useIsFocused()
+
+  useFocusEffect(
+    useCallback(() => {
+      if (id) rememberFocusedPath(`/conversation/${id}`)
+    }, [id]),
+  )
 
   // Fall back to first server if no server param provided
   const fallbackServerId = useServersStore((s) => s.activeServerIds[0] ?? '')
@@ -319,11 +326,12 @@ export default function ConversationDetailScreen() {
     return client.on('conversation_updated', (msg) => {
       if (msg.type !== 'conversation_updated' || msg.conversationId !== id) return
       // A growth push means the session is live — surface the pause control even
-      // while paused (so the user can resume). Only drain when not paused.
+      // while paused or blurred (so the user can resume). Drain only while this
+      // screen is focused and the user has not paused.
       setIsLiveEvent(true)
-      if (!livePaused) triggerDelta()
+      if (!livePaused && isFocused) triggerDelta()
     })
-  }, [serverId, id, triggerDelta, livePaused])
+  }, [serverId, id, triggerDelta, livePaused, isFocused])
 
   // Live WS frames landing are also a liveness signal (covers servers that push
   // conversation_event(s) without a separate conversation_updated). Latched at

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, useCallback } from 'react'
-import { useFocusEffect } from 'expo-router'
+import { useFocusEffect, useIsFocused } from 'expo-router'
 import { useQuery } from '@tanstack/react-query'
 import { wsManager } from '@/services/ws-client'
 import { useSettingsStore } from '@/stores/settings'
@@ -93,6 +93,7 @@ export function useTerminalStream(
   // fallback, which carries no seq — the guard then never rejects).
   const lastSeqRef = useRef(0)
   const heldRef = useRef(false)
+  const isFocused = useIsFocused()
 
   const holdStream = useCallback(() => {
     if (skipLiveStream || !serverId || !sessionId || heldRef.current) return
@@ -206,7 +207,7 @@ export function useTerminalStream(
   }, [provider])
 
   useEffect(() => {
-    if (skipLiveStream) return
+    if (skipLiveStream || !isFocused) return
 
     let idleTimer: ReturnType<typeof setTimeout>
     let fallbackTimer: ReturnType<typeof setTimeout> | null = null
@@ -373,7 +374,7 @@ export function useTerminalStream(
     // feedHistory is a local closure that only reads refs + maxLines (already
     // in deps); excluding it avoids re-subscribing on every render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [serverId, sessionId, maxLines, skipLiveStream, holdStream, dropStream])
+  }, [serverId, sessionId, maxLines, skipLiveStream, holdStream, dropStream, isFocused])
 
   const clear = useCallback(() => {
     vtRef.current!.reset()

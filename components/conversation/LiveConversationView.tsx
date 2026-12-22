@@ -13,7 +13,7 @@ import { useKeyboardHandler } from 'react-native-keyboard-controller'
 import { FlashList, type FlashListRef } from '@shopify/flash-list'
 import { useQueryClient } from '@tanstack/react-query'
 import * as Haptics from 'expo-haptics'
-import { useRouter } from 'expo-router'
+import { useIsFocused, useRouter } from 'expo-router'
 import { useTranslation } from 'react-i18next'
 import { useConversation } from '@/hooks/useConversations'
 import { useConversationStream } from '@/hooks/useConversationStream'
@@ -144,6 +144,7 @@ export function LiveConversationView({
   const { stickToEnd, releasePin, noteScrollOffset, repin } = useInitialScrollToEnd(listRef, true)
   const qc = useQueryClient()
   const router = useRouter()
+  const isFocused = useIsFocused()
   const leaveToHome = useCallback(() => router.replace('/'), [router])
   const [showJumpToLatest, setShowJumpToLatest] = useState(false)
   // A turn finished while the reader was scrolled away from the tail.
@@ -173,6 +174,7 @@ export function LiveConversationView({
   // 2026-08-15-session-history-byte-budget-design.md).
   const { data, isLoading: isHistoryLoading, fetchNextPage, hasNextPage, isFetchingNextPage } = useConversation(serverId, conversationId, {
     maxBytes: SESSION_HISTORY_MAX_BYTES,
+    drainEnabled: isFocused,
   })
   const inheritedHistory = data?.inheritedHistory
   // Matched against the rendered rows, so the seam appears as soon as the page

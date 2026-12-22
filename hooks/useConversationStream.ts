@@ -1,6 +1,6 @@
 // hooks/useConversationStream.ts
 import { useEffect, useRef, useState, useCallback } from 'react'
-import { useFocusEffect } from 'expo-router'
+import { useFocusEffect, useIsFocused } from 'expo-router'
 import { wsManager } from '@/services/ws-client'
 import type { Message, MessageContent } from '@/types/api'
 import { cliPromptText } from '@/lib/cliPromptText'
@@ -159,6 +159,13 @@ export function useConversationStream(
   const [liveMessages, setLiveMessages] = useState<Message[]>([])
   const seenIds = useRef(new Set<string>())
   const heldRef = useRef(false)
+  const isFocused = useIsFocused()
+  const streamKey = `${serverId}\0${sessionId ?? ''}\0${conversationId}`
+  const [liveKey, setLiveKey] = useState(streamKey)
+  if (liveKey !== streamKey) {
+    setLiveKey(streamKey)
+    setLiveMessages([])
+  }
 
   const holdStream = useCallback(() => {
     if (!serverId || !sessionId || heldRef.current) return
@@ -180,9 +187,12 @@ export function useConversationStream(
   )
 
   useEffect(() => {
-    if (!serverId || !sessionId) return
-
     seenIds.current.clear()
+  }, [streamKey])
+
+  useEffect(() => {
+    if (!serverId || !sessionId || !isFocused) return
+
     holdStream()
 
     // Singular per-line frame. Old/codex servers send only this. Double-parse
@@ -218,15 +228,12 @@ export function useConversationStream(
       if (next.length > 0) setLiveMessages((prev) => [...prev, ...next])
     })
 
-    const seenIdsRef = seenIds.current
     return () => {
       unsub?.()
       unsubBatch?.()
-      setLiveMessages([])
-      seenIdsRef.clear()
       dropStream()
     }
-  }, [serverId, sessionId, conversationId, holdStream, dropStream])
+  }, [serverId, sessionId, conversationId, holdStream, dropStream, isFocused])
 
   return { liveMessages }
 }

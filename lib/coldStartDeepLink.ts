@@ -29,14 +29,39 @@ function route(sessionId: string, serverId: string | null | undefined): SessionR
   }
 }
 
+/**
+ * Two-slash (`threadbase://session/<id>`), three-slash (`threadbase:///session/<id>`),
+ * and path-only (`/session/<id>`) all resolve to the same live surface. iOS 26 and
+ * Maestro deliver the three-slash form so `session` is a path, not a host.
+ */
+function liveUrlParts(
+  url: string | null | undefined,
+  kind: 'session' | 'conversation',
+): { id: string; serverId: string | null } | null {
+  if (!url) return null
+  const match = /^(?:threadbase(?:-dev)?:\/\/\/?|\/)(session|conversation)\/([^/?#]+)(?:\?(.*))?$/.exec(
+    url,
+  )
+  if (!match || match[1] !== kind) return null
+  const id = decodeURIComponent(match[2])
+  if (!id) return null
+  return { id, serverId: new URLSearchParams(match[3] ?? '').get('server') }
+}
+
+/** `threadbase[-dev]://conversation/<id>?server=<serverId>` → a conversation path, or null. */
+export function conversationPathFromUrl(url: string | null | undefined): Href | null {
+  const parts = liveUrlParts(url, 'conversation')
+  if (!parts) return null
+  return parts.serverId
+    ? `/conversation/${parts.id}?server=${parts.serverId}`
+    : `/conversation/${parts.id}`
+}
+
 /** `threadbase[-dev]://session/<id>?server=<serverId>` → a route, or null. */
 export function sessionRouteFromUrl(url: string | null | undefined): SessionRoute | null {
-  if (!url) return null
-  const match = /^threadbase(?:-dev)?:\/\/session\/([^/?#]+)(?:\?(.*))?$/.exec(url)
-  if (!match) return null
-  const sessionId = decodeURIComponent(match[1])
-  if (!sessionId) return null
-  return route(sessionId, new URLSearchParams(match[2] ?? '').get('server'))
+  const parts = liveUrlParts(url, 'session')
+  if (!parts) return null
+  return route(parts.id, parts.serverId)
 }
 
 /**

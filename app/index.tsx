@@ -12,12 +12,13 @@ import {
   type HostInstance,
   } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import { usePathname, useRouter, useIsFocused } from 'expo-router'
+import { usePathname, useRouter, useIsFocused, useFocusEffect } from 'expo-router'
 import { useEagerSessions } from '@/hooks/useSession'
 import { dedupeByServerAndId, useConversations, useConversationSearch } from '@/hooks/useConversations'
 import { useProjectSummaries } from '@/hooks/useProjectSummaries'
 import { useServersStore } from '@/stores/servers'
 import { useLiveInstanceCount } from '@/lib/openTrace'
+import { rememberFocusedPath } from '@/lib/openLiveSurface'
 import { useSettingsStore } from '@/stores/settings'
 import { useTreeDrillStore } from '@/stores/treeDrill'
 import { SessionNamesSyncer } from '@/hooks/useSessionName'
@@ -159,6 +160,11 @@ export function ProjectsHub() {
   const onLayoutTab = hubTab === 'layout'
   const router = useRouter()
   const isFocused = useIsFocused()
+  useFocusEffect(
+    useCallback(() => {
+      rememberFocusedPath('/')
+    }, []),
+  )
   const sessionsLayout = useSettingsStore((s) => s.sessionsLayout)
   const setSessionsLayout = useSettingsStore((s) => s.setSessionsLayout)
   const sessionsTreeView = useSettingsStore((s) => s.sessionsTreeView)

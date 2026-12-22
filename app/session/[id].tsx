@@ -63,6 +63,7 @@ import { hostPressureServerName } from '@/utils/hostPressureCopy'
 import { useLoadingStateStore } from '@/stores/loading-state'
 import { useNavLockStore } from '@/stores/navLock'
 import { useLiveInstanceCount } from '@/lib/openTrace'
+import { rememberFocusedPath } from '@/lib/openLiveSurface'
 import { useSessionNamesStore } from '@/stores/sessionNames'
 import { useRenameSession } from '@/hooks/useSessionName'
 import { MatrixRain } from '@/components/terminal/MatrixRain'
@@ -167,6 +168,12 @@ function PendingSessionScreen({
   expectExactId?: boolean
 }) {
   const router = useRouter()
+  const isFocused = useIsFocused()
+  const isFocusedRef = useRef(isFocused)
+  const deferredReadyRef = useRef<Href | null>(null)
+  useEffect(() => {
+    isFocusedRef.current = isFocused
+  }, [isFocused])
   const { t } = useTranslation(['terminal', 'common'])
   const theme = useTheme()
   const pendingStyles = makePendingStyles(theme)
@@ -223,6 +230,10 @@ function PendingSessionScreen({
     const goReady = (sessionId: string, via: string) => {
       const target: Href = `/session/${sessionId}?server=${serverId}`
       clientLog.info('session.pending', 'ready — replace to session', { sessionId, via, target })
+      if (!isFocusedRef.current) {
+        deferredReadyRef.current = target
+        return
+      }
       router.replace(target)
     }
 
@@ -259,6 +270,13 @@ function PendingSessionScreen({
       unsubUpdate()
     }
   }, [serverId, router, pendingId, expectExactId])
+
+  useEffect(() => {
+    if (!isFocused || !deferredReadyRef.current) return
+    const target = deferredReadyRef.current
+    deferredReadyRef.current = null
+    router.replace(target)
+  }, [isFocused, router])
 
   if (stuck) {
     return (
@@ -521,6 +539,7 @@ export default function SessionDetailScreen() {
 
   useFocusEffect(
     useCallback(() => {
+      if (id) rememberFocusedPath(`/session/${id}`)
       if (!serverId || !id) return
       setViewedSession({ serverId, sessionId: id })
       return () => setViewedSession(null)
@@ -541,6 +560,10 @@ export default function SessionDetailScreen() {
   const isPending =
     (id?.startsWith('pending_') ?? false) ||
     (isStarting && !isMultiAgent && !hasAttached && session?.ptyAttached !== true)
+  useEffect(() => {
+    if (!isFocused || !id) return
+    rememberFocusedPath(isPending ? `/session/${id}?starting=1` : `/session/${id}`)
+  }, [id, isFocused, isPending])
   const isDetailSlowGlobal = useLoadingStateStore((s) => s.slowCounts['session-detail'] > 0)
   const isBlankLoading = isLoading && !session
   const [slowSince, setSlowSince] = useState<string | null>(null)
@@ -563,7 +586,7 @@ export default function SessionDetailScreen() {
   // and invalidate the cached queries so the screen rehydrates from server.
   const qc = useQueryClient()
   useEffect(() => {
-    if (!serverId || !id || isPending) return
+    if (!serverId || !id || isPending || !isFocused) return
     const sub = AppState.addEventListener('change', (nextState) => {
       if (nextState === 'active') {
         wsManager.forceReconnect(serverId)
@@ -591,7 +614,7 @@ export default function SessionDetailScreen() {
       }
     })
     return () => sub.remove()
-  }, [serverId, id, isPending, qc])
+  }, [serverId, id, isPending, isFocused, qc])
 
   // Stale favorite / hub row → vanished session: evict caches so back-nav
   // cannot reopen the same dead id.
@@ -725,6 +748,7 @@ export default function SessionDetailScreen() {
   const { data: historyConversation } = useConversation(serverId, reviewConversationId, {
     maxBytes: SESSION_HISTORY_MAX_BYTES,
     enabled: Boolean(serverId && reviewConversationId),
+    drainEnabled: isFocused,
   })
   // The uncapped tail is fetched only while the review sheet is open. Keeping it
   // mounted for the menu's enabled state meant a second ~0.5 MB copy of the
@@ -732,7 +756,7 @@ export default function SessionDetailScreen() {
   const { data: reviewConversation, isLoading: isReviewLoading } = useConversation(
     serverId,
     reviewConversationId,
-    { enabled: reviewVisible && Boolean(serverId && reviewConversationId) },
+    { enabled: reviewVisible && Boolean(serverId && reviewConversationId), drainEnabled: isFocused },
   )
   const reviewMessages = useMemo(() => reviewConversation?.messages ?? [], [reviewConversation])
   const messageCount = historyConversation
@@ -902,10 +926,10 @@ export default function SessionDetailScreen() {
     //
     // An external session always opens as its conversation (a push or a
     // favourite lands here; the list already routes it there).
-    if (isMultiAgent || isPending || isLeaving || endSession.deleting || session == null) return
+    if (!isFocused || isMultiAgent || isPending || isLeaving || endSession.deleting || session == null) return
     const convId = historyConversationIdFor(session)
     if (convId) router.replace(`/conversation/${convId}?server=${serverId}`)
-  }, [isMultiAgent, isPending, isLeaving, endSession.deleting, session, serverId, router])
+  }, [isFocused, isMultiAgent, isPending, isLeaving, endSession.deleting, session, serverId, router])
 
   // Codex bind race: before boundConversationId arrives, history may 404 on the
   // placeholder id. When the streamer first publishes the rollout UUID, switch
