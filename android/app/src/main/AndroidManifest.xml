@@ -43,6 +43,7 @@
         <category android:name="android.intent.category.BROWSABLE"/>
         <data android:scheme="${tbScheme}"/>
         <data android:scheme="exp+threadbase-mobile"/>
+        <data android:scheme="threadbase"/>
       </intent-filter>
     </activity>
   </application>
