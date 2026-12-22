@@ -4,6 +4,7 @@ import {
   sessionRouteFromUrl,
   type SessionRoute,
 } from '@/lib/coldStartDeepLink'
+import { clientLog } from '@/lib/clientLog'
 import {
   armLiveSurfaceNavigation,
   clearLiveSurfaceNavigation,
@@ -36,6 +37,11 @@ export function liveSurfaceKey(path: string): string | null {
 }
 
 function landLiveSurface(router: LiveSurfaceRouter, resolvedPath: Href): void {
+  clientLog.info('liveNav', 'land', {
+    resolvedPath: String(resolvedPath),
+    stackDepth,
+    dismiss: stackDepth > 2 && Boolean(router.dismissTo),
+  })
   if (stackDepth > 2 && router.dismissTo) {
     router.dismissTo('/')
     router.push(resolvedPath)
@@ -56,12 +62,29 @@ export function openLiveSurface(
 ): void {
   const showing = liveSurfaceKey(focusedPath)
   const target = liveSurfaceKey(String(resolvedPath))
+  clientLog.info('liveNav', 'openLiveSurface', {
+    focusedPath,
+    resolvedPath: String(resolvedPath),
+    showing,
+    target,
+  })
   if (showing && target && showing === target) return
   if (showing) {
     const land = () => landLiveSurface(router, resolvedPath)
     armLiveSurfaceNavigation(land)
     land()
-    if (peekLiveSurfaceNavigation() === land) clearLiveSurfaceNavigation()
+    const stillArmed = peekLiveSurfaceNavigation() === land
+    clientLog.info('liveNav', 'after land()', { stillArmed })
+    // iOS runs usePreventRemove after this function returns. Clearing here
+    // made take() miss and the leave notice swallow the replace.
+    if (stillArmed) {
+      setTimeout(() => {
+        if (peekLiveSurfaceNavigation() === land) {
+          clientLog.info('liveNav', 'deferred clear')
+          clearLiveSurfaceNavigation()
+        }
+      }, 250)
+    }
     return
   }
   router.push(resolvedPath)
@@ -95,6 +118,7 @@ export async function openWarmLiveUrl(
   url: string,
   resolve: (target: SessionRoute) => Promise<SessionRoute>,
 ): Promise<boolean> {
+  clientLog.info('liveNav', 'openWarmLiveUrl', { focused, url })
   const session = sessionRouteFromUrl(url)
   if (session) {
     const resolved = await resolve(session)

@@ -260,8 +260,15 @@ export function useSessionLeaveGuard(opts: {
   usePreventRemove(shouldPreventRemove, ({ data }) => {
     if (!sessionId) return
 
+    clientLog.info('liveNav', 'preventRemove', {
+      sessionId,
+      action: data.action.type,
+      shouldPreventRemove,
+      leavePhase: leavePhaseRef.current,
+    })
     const liveNav = takeLiveSurfaceNavigation()
     if (liveNav) {
+      clientLog.info('liveNav', 'bypass leave gate', { sessionId, action: data.action.type })
       liveNavRef.current = true
       pendingHomeRef.current = false
       clearDismissFallback()
@@ -319,6 +326,11 @@ export function useSessionLeaveGuard(opts: {
 
     modalVisibleRef.current = true
     modalIsShowingRef.current = true
+    clientLog.info('liveNav', 'leave gate', {
+      sessionId,
+      action: data.action.type,
+      decision,
+    })
     if (decision.kind === 'apply') setLeaveNotice('open')
     else setLeaveModalVisible(true)
   })

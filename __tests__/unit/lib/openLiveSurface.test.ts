@@ -97,7 +97,13 @@ describe('openLiveSurface', () => {
     })
     openLiveSurface(router, '/session/a', '/session/b?server=s1')
     expect(router.replace).toHaveBeenCalledWith('/session/b?server=s1')
-    expect(peekLiveSurfaceNavigation()).toBeNull()
+    expect(peekLiveSurfaceNavigation()).toEqual(expect.any(Function))
+  })
+
+  it('does not clear the bypass when replace is not taken in the same turn', () => {
+    const router = fakeRouter()
+    openLiveSurface(router, '/session/a', '/session/b?server=s1')
+    expect(peekLiveSurfaceNavigation()).toEqual(expect.any(Function))
   })
 })
 

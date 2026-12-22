@@ -1,5 +1,6 @@
 import { router } from 'expo-router'
 import { resolveTapRoute } from '@/lib/coldStartDeepLink'
+import { clientLog } from '@/lib/clientLog'
 import { currentFocusedPath, openWarmLiveUrl } from '@/lib/openLiveSurface'
 import { createApiForServer } from '@/services/api-client'
 import type { Session } from '@/types/api'
@@ -23,14 +24,20 @@ export async function redirectSystemPath({
 }): Promise<string | null> {
   if (initial) return path
   try {
+    const focused = currentFocusedPath()
+    clientLog.info('liveNav', 'redirectSystemPath', { path, focused })
     const handled = await openWarmLiveUrl(
       router,
-      currentFocusedPath(),
+      focused,
       path,
       (target) => resolveTapRoute(target, fetchSessionForTap),
     )
+    clientLog.info('liveNav', 'redirectSystemPath done', { handled })
     return handled ? null : path
-  } catch {
+  } catch (err) {
+    clientLog.warn('liveNav', 'redirectSystemPath failed', {
+      err: err instanceof Error ? err.message : String(err),
+    })
     return path
   }
 }
