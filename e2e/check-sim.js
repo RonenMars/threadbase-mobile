@@ -156,7 +156,7 @@ if (E2E_PLATFORM !== 'ios') {
 
 // Highest iOS major exercised here with Maestro 2.6.1 or newer. Bump only after
 // a newer iOS runtime is verified; this ceiling is not a teardown-health claim.
-const MAX_SUPPORTED_IOS_MAJOR = 26
+const MAX_SUPPORTED_IOS_MAJOR = 27
 
 function runtimeMajor(runtimeId) {
   // e.g. "com.apple.CoreSimulator.SimRuntime.iOS-26-5" -> 26
@@ -201,7 +201,7 @@ if (supported.length === 0 && !allowUnsupported) {
       `Booted: ${offending}`,
       '',
       `Fix: boot a simulator on iOS ${MAX_SUPPORTED_IOS_MAJOR} or older, e.g.`,
-      '  xcrun simctl list devices | grep -i "iOS 26"   # find one',
+      '  xcrun simctl list devices | grep -i "iOS 27"   # find one',
       '  xcrun simctl boot "<device UDID>"',
       'Then install the app on it and re-run.',
       '',

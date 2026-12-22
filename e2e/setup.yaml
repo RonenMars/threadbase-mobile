@@ -1,7 +1,8 @@
 # Reusable setup flow. On first run (no stored credentials) walks the
 # 5-step onboarding flow; on subsequent runs the app lands on the hub
 # directly because `expo-secure-store` survives `launchApp: clearState`.
-# Either way, the flow ends with hub-screen visible.
+# Either way, the flow ends with hub-screen visible and the blocking sessions
+# load finished.
 # Requires: mock server running at E2E_MOCK_SERVER_URL (localhost:7071 by default;
 # Android CI uses 10.0.2.2:7071 to reach the GitHub runner host).
 
@@ -334,3 +335,10 @@ appId: com.ronenmars.threadbase
     visible:
       id: "hub-screen"
     timeout: 30000
+
+# hub-screen mounts behind the blocking loader; don't let the next flow tap
+# through a screen whose controls are still covered.
+- extendedWaitUntil:
+    notVisible:
+      id: "sessions-loading-overlay"
+    timeout: 120000
