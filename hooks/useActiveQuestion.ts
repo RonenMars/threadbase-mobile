@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { AppState } from 'react-native'
+import { useIsFocused } from 'expo-router'
 import { wsManager } from '@/services/ws-client'
 import { useServersStore } from '@/stores/servers'
 import { mapAskQuestionToBlock } from '@/utils/mapAskQuestionToBlock'
@@ -331,9 +332,19 @@ export function useActiveQuestion(serverId: string, sessionId: string, ignorePro
   const multiQuestion = useServersStore((s) => s.servers[serverId]?.serverInfo?.promptContract?.multiQuestion === true)
   const { question, questionKey, phase, onMessage, clear, reset, resetAndUnsuppress, markPending, expireIfStale } =
     useActiveQuestionReducer(sessionId, ignorePromptContract, multiQuestion)
+  const isFocused = useIsFocused()
+  const blurredRef = useRef(false)
 
   useEffect(() => {
     if (!serverId || !sessionId) return
+    if (!isFocused) {
+      blurredRef.current = true
+      return
+    }
+    if (blurredRef.current) {
+      blurredRef.current = false
+      reset()
+    }
     let unsubs: (() => void)[] = []
 
     // The client is resolved on every bind, never once. On a cold start React
@@ -391,7 +402,7 @@ export function useActiveQuestion(serverId: string, sessionId: string, ignorePro
       unsubs.forEach((u) => u())
       unsubStatus()
     }
-  }, [serverId, sessionId, onMessage, resetAndUnsuppress])
+  }, [serverId, sessionId, onMessage, resetAndUnsuppress, isFocused, reset])
 
   // A ghost only ever leaves by re-evaluation, never by a timer's own reckoning.
   // Both of these are prompts to *look*: the timeout for a session that has gone

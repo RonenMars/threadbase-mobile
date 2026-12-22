@@ -1,7 +1,8 @@
-import React from 'react'
+import React, { useCallback } from 'react'
 import { ScrollView, StyleSheet } from 'react-native'
-import { useLocalSearchParams } from 'expo-router'
+import { useFocusEffect, useLocalSearchParams } from 'expo-router'
 import { useTranslation } from 'react-i18next'
+import { rememberFocusedPath } from '@/lib/openLiveSurface'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { InlineError } from '@/components/alerts/InlineError'
 import { ChatMarkdown } from '@/components/conversation/ChatMarkdown'
@@ -18,6 +19,11 @@ type Params = { server: string; session: string; turn: string; step: string; att
 export default function AttemptScreen() {
   const { server, session, turn, step, attempt, label } = useLocalSearchParams<Params>()
   const { t } = useTranslation('conversation')
+  useFocusEffect(
+    useCallback(() => {
+      rememberFocusedPath('/session/attempt')
+    }, []),
+  )
   const { styles } = useThemedStyles(makeStyles)
   const { data, isPending, refetch } = useAttemptOutput({
     serverId: server,

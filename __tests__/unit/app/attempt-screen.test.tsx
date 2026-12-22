@@ -7,6 +7,9 @@ const mockGetAttemptOutput = jest.fn()
 
 jest.mock('expo-router', () => ({
   useRouter: () => ({ back: jest.fn(), canGoBack: () => true }),
+  useFocusEffect: (cb: () => void | (() => void)) => {
+    require('react').useEffect(() => cb(), [cb])
+  },
   useLocalSearchParams: () => ({
     server: 'srv1', session: 'sess-ma', turn: 't1', step: 'dev', attempt: '2', label: 'Development',
   }),

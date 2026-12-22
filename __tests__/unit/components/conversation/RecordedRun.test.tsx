@@ -69,6 +69,7 @@ jest.mock('expo-router', () => ({
   useFocusEffect: (cb: () => void | (() => void)) => {
     require('react').useEffect(() => cb(), [cb])
   },
+  useIsFocused: () => true,
 }))
 
 // eslint-disable-next-line import/first

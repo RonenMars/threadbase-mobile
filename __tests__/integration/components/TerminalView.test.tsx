@@ -40,6 +40,7 @@ jest.mock('expo-router', () => ({
     React.useEffect(() => cb(), [cb])
   },
   useLocalSearchParams: () => ({}),
+  useIsFocused: () => true,
 }))
 
 // ── feature mocks ────────────────────────────────────────────────────────────

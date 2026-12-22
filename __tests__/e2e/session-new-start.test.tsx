@@ -13,6 +13,7 @@ import { NetworkError } from '@/services/api-client'
 const mockBack = jest.fn()
 const mockReplace = jest.fn()
 const mockStartMutate = jest.fn()
+const mockFocused = { current: true }
 const mockParams: { current: Record<string, string> } = {
   current: { server: 'srv_alpha', path: 'work', projectName: 'work' },
 }
@@ -22,6 +23,10 @@ jest.mock('expo-router', () => ({
   useLocalSearchParams: () => mockParams.current,
   useGlobalSearchParams: () => ({}),
   useSegments: () => [],
+  useIsFocused: () => mockFocused.current,
+  useFocusEffect: (cb: () => void | (() => void)) => {
+    require('react').useEffect(() => cb(), [cb])
+  },
   router: { push: jest.fn(), replace: jest.fn(), back: jest.fn() },
   Stack: { Screen: () => null },
 }))
@@ -35,6 +40,7 @@ beforeEach(() => {
   mockBack.mockClear()
   mockReplace.mockClear()
   mockStartMutate.mockClear()
+  mockFocused.current = true
   mockParams.current = { server: 'srv_alpha', path: 'work', projectName: 'work' }
 })
 
@@ -69,6 +75,36 @@ describe('/session/new start lifecycle', () => {
     await act(async () => onSuccess({ kind: 'ready', session: { id: 'sess_1', projectId: 'proj_1' } }))
 
     expect(mockReplace).toHaveBeenCalledTimes(1)
+    expect(mockReplace).toHaveBeenCalledWith(expect.stringContaining('/session/sess_1'))
+  })
+
+  it('does not replace a covering session when start completes while blurred', async () => {
+    const view = await renderScreen()
+    mockFocused.current = false
+    await view.rerender(
+      <ThemeProvider>
+        <QueryClientProvider
+          client={new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })}
+        >
+          <NewSessionScreen />
+        </QueryClientProvider>
+      </ThemeProvider>,
+    )
+
+    const { onSuccess } = mockStartMutate.mock.calls[0][1]
+    await act(async () => onSuccess({ kind: 'ready', session: { id: 'sess_1', projectId: 'proj_1' } }))
+    expect(mockReplace).not.toHaveBeenCalled()
+
+    mockFocused.current = true
+    await view.rerender(
+      <ThemeProvider>
+        <QueryClientProvider
+          client={new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })}
+        >
+          <NewSessionScreen />
+        </QueryClientProvider>
+      </ThemeProvider>,
+    )
     expect(mockReplace).toHaveBeenCalledWith(expect.stringContaining('/session/sess_1'))
   })
 

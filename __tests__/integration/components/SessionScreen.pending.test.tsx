@@ -24,6 +24,7 @@ const mockOn = jest.fn((type: string, handler: (msg: unknown) => void) => {
 const mockReplace = jest.fn()
 const mockBack = jest.fn()
 const mockStopMutate = jest.fn()
+const mockFocused = { current: true }
 
 jest.mock('expo-speech-recognition', () => ({
   ExpoSpeechRecognitionModule: {
@@ -86,7 +87,7 @@ jest.mock('expo-router', () => ({
   useFocusEffect: (cb: () => void | (() => void)) => {
     require('react').useEffect(() => cb(), [cb])
   },
-  useIsFocused: () => true,
+  useIsFocused: () => mockFocused.current,
   useLocalSearchParams: () => ({ id: 'pending_sess-real-id', server: 'srv1' }),
   useRouter: () => ({ replace: mockReplace, back: mockBack, push: jest.fn() }),
   useNavigation: () => ({ setOptions: jest.fn(), addListener: jest.fn(() => jest.fn()) }),
@@ -112,6 +113,7 @@ describe('SessionScreen — pending session', () => {
     mockReplace.mockClear()
     mockBack.mockClear()
     mockStopMutate.mockClear()
+    mockFocused.current = true
   })
 
   afterEach(() => {
@@ -146,6 +148,21 @@ describe('SessionScreen — pending session', () => {
       }))
     })
 
+    expect(mockReplace).toHaveBeenCalledWith('/session/sess-real-id?server=srv1')
+  })
+
+  it('does not replace a covering session when the pending start becomes ready while blurred', async () => {
+    const view = await render(<SessionDetailScreen />, { wrapper: createWrapper() })
+    mockFocused.current = false
+    await view.rerender(<SessionDetailScreen />)
+
+    await act(async () => {
+      sessionReadyHandler?.({ type: 'session_ready', session: { id: 'sess-real-id' } })
+    })
+    expect(mockReplace).not.toHaveBeenCalled()
+
+    mockFocused.current = true
+    await view.rerender(<SessionDetailScreen />)
     expect(mockReplace).toHaveBeenCalledWith('/session/sess-real-id?server=srv1')
   })
 

@@ -91,6 +91,21 @@ describe('useSubagents polling', () => {
     expect(mockGet).toHaveBeenCalledTimes(2)
   })
 
+  it('stops the running-child poll while disabled and keeps the loaded rows', async () => {
+    mockGet.mockResolvedValue({ conversations: [child('a', 'p1', { subagentActive: true })], hasMore: false })
+    const { result, rerender } = await renderHook(
+      ({ enabled }: { enabled: boolean }) => useSubagents('s1', 'p1', { enabled }),
+      { wrapper: createWrapper(), initialProps: { enabled: true } },
+    )
+    await waitFor(() => expect(result.current.items).toHaveLength(1))
+    expect(mockGet).toHaveBeenCalledTimes(1)
+
+    await rerender({ enabled: false })
+    await jest.advanceTimersByTimeAsync(20_000)
+    expect(mockGet).toHaveBeenCalledTimes(1)
+    expect(result.current.items).toHaveLength(1)
+  })
+
   it('does not poll when no child is active', async () => {
     mockGet.mockResolvedValue({ conversations: [child('a')], hasMore: false })
     const { result } = await renderHook(() => useSubagents('s1', 'p1'), { wrapper: createWrapper() })
