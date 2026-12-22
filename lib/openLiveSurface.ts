@@ -4,19 +4,44 @@ import {
   sessionRouteFromUrl,
   type SessionRoute,
 } from '@/lib/coldStartDeepLink'
+import {
+  armLiveSurfaceNavigation,
+  clearLiveSurfaceNavigation,
+  peekLiveSurfaceNavigation,
+} from '@/lib/liveSurfaceNavigation'
 
 type LiveSurfaceRouter = {
   push: (href: Href) => void
   replace: (href: Href) => void
+  dismissTo?: (href: Href) => void
 }
 
-/** `/session/<id>` or `/conversation/<id>`, excluding the start-session screen. */
+function pathParts(path: string): { pathname: string; starting: boolean } {
+  const [pathname = path, query = ''] = path.split('?')
+  return { pathname, starting: new URLSearchParams(query).get('starting') === '1' }
+}
+
+/**
+ * `/session/<id>` or `/conversation/<id>` for a live detail surface.
+ * Start, pending, and attempt screens are not live replace targets.
+ */
 export function liveSurfaceKey(path: string): string | null {
-  const pathname = path.split('?')[0] ?? path
-  if (pathname === '/session/new') return null
+  const { pathname, starting } = pathParts(path)
+  if (pathname === '/session/new' || pathname === '/session/attempt') return null
   const match = /^\/(session|conversation)\/([^/]+)$/.exec(pathname)
   if (!match) return null
-  return `${match[1]}/${decodeURIComponent(match[2])}`
+  const id = decodeURIComponent(match[2])
+  if (match[1] === 'session' && (id.startsWith('pending_') || starting)) return null
+  return `${match[1]}/${id}`
+}
+
+function landLiveSurface(router: LiveSurfaceRouter, resolvedPath: Href): void {
+  if (stackDepth > 2 && router.dismissTo) {
+    router.dismissTo('/')
+    router.push(resolvedPath)
+    return
+  }
+  router.replace(resolvedPath)
 }
 
 /**
@@ -33,13 +58,17 @@ export function openLiveSurface(
   const target = liveSurfaceKey(String(resolvedPath))
   if (showing && target && showing === target) return
   if (showing) {
-    router.replace(resolvedPath)
+    const land = () => landLiveSurface(router, resolvedPath)
+    armLiveSurfaceNavigation(land)
+    land()
+    if (peekLiveSurfaceNavigation() === land) clearLiveSurfaceNavigation()
     return
   }
   router.push(resolvedPath)
 }
 
 let focusedPath = '/'
+let stackDepth = 1
 
 /** Focused session, conversation, or hub writes this so a warm link can replace. */
 export function rememberFocusedPath(path: string): void {
@@ -48,6 +77,11 @@ export function rememberFocusedPath(path: string): void {
 
 export function currentFocusedPath(): string {
   return focusedPath
+}
+
+/** Root stack length, so a notification over a drill-in can dismiss back to home. */
+export function rememberStackDepth(depth: number): void {
+  stackDepth = depth
 }
 
 /**

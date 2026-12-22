@@ -61,7 +61,7 @@ import { I18nextProvider } from 'react-i18next';
 import i18n from '@/lib/i18n';
 import { installClientLogCapture, clientLog } from '@/lib/clientLog'
 import { resolveColdStartRoute, resolveTapRoute, sessionRouteFromNotificationData } from '@/lib/coldStartDeepLink'
-import { currentFocusedPath, liveSurfaceKey, openLiveSurface, rememberFocusedPath } from '@/lib/openLiveSurface'
+import { currentFocusedPath, liveSurfaceKey, openLiveSurface, rememberFocusedPath, rememberStackDepth } from '@/lib/openLiveSurface'
 import { createApiForServer } from '@/services/api-client'
 import { useTranslation } from 'react-i18next'
 import { RootErrorBoundary } from '@/components/RootErrorBoundary'
@@ -120,14 +120,23 @@ export function shouldRedirectPairedUserHome(
 export function AuthGate({ children }: { children: React.ReactNode }) {
   const router = useRouter()
   const pathname = usePathname()
+  const navState = useRootNavigationState()
   React.useLayoutEffect(() => {
+    rememberStackDepth(navState?.routes?.length ?? 1)
     // Root `usePathname()` can stay `/` while a session is showing. Do not
     // overwrite a leaf-remembered live path with that stale homepage.
     if (liveSurfaceKey(pathname)) rememberFocusedPath(pathname)
-  }, [pathname])
+    else if (
+      pathname &&
+      pathname !== '/' &&
+      !pathname.startsWith('/session/') &&
+      !pathname.startsWith('/conversation/')
+    ) {
+      rememberFocusedPath(pathname)
+    }
+  }, [pathname, navState?.routes?.length])
   const segments = useSegments()
   const { mode } = useGlobalSearchParams<{ mode?: string }>()
-  const navState = useRootNavigationState()
   const activeServerIds = useServersStore((s) => s.activeServerIds)
   // The relay route arrives after the socket is up, and the toggle changes it
   // later still; either has to reach the socket's address list.

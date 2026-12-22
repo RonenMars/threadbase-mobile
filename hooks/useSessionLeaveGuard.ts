@@ -12,6 +12,7 @@ import {
 } from '@/lib/sessionLeavePolicy'
 import { wsManager } from '@/services/ws-client'
 import { useSettingsStore } from '@/stores/settings'
+import { takeLiveSurfaceNavigation } from '@/lib/liveSurfaceNavigation'
 
 export interface SessionLeaveNavigation {
   dispatch: (action: { type: string }) => void
@@ -29,7 +30,10 @@ export interface SessionLeaveNavigation {
 // stack has never heard of — and StackRouter answers null: the action is
 // dropped in silence, and every leave option left the user on the session
 // screen. Going home has to go through the router, not through a replay.
-type LeaveContinuation = { kind: 'home' } | { kind: 'action'; action: { type: string } }
+type LeaveContinuation =
+  | { kind: 'home' }
+  | { kind: 'action'; action: { type: string } }
+  | { kind: 'liveNav'; run: () => void }
 
 // 'navigating' spans the gap between a successful leave action and the
 // navigation it queued actually being dispatched — on iOS that gap is a real
@@ -178,7 +182,10 @@ export function useSessionLeaveGuard(opts: {
     }
   }, [])
 
+  const liveNavRef = useRef(false)
+
   const finishLeave = useCallback(() => {
+    if (liveNavRef.current) return
     if (Platform.OS === 'ios' && modalIsShowingRef.current) {
       pendingHomeRef.current = true
       clearDismissFallback()
@@ -253,6 +260,20 @@ export function useSessionLeaveGuard(opts: {
   usePreventRemove(shouldPreventRemove, ({ data }) => {
     if (!sessionId) return
 
+    const liveNav = takeLiveSurfaceNavigation()
+    if (liveNav) {
+      liveNavRef.current = true
+      pendingHomeRef.current = false
+      clearDismissFallback()
+      modalVisibleRef.current = false
+      modalIsShowingRef.current = false
+      setLeaveModalVisible(false)
+      setLeaveNotice(null)
+      setLeavePhase('idle')
+      proceed({ kind: 'liveNav', run: liveNav })
+      return
+    }
+
     // An acknowledged error means the user already saw it and this back
     // press (or swipe) is the "now take me home" the spec asks for — skip
     // the leave-options modal entirely, this choice was already made.
@@ -309,6 +330,10 @@ export function useSessionLeaveGuard(opts: {
     if (!continuation) return
     if (continuation.kind === 'home') {
       homeRef.current()
+      return
+    }
+    if (continuation.kind === 'liveNav') {
+      continuation.run()
       return
     }
     navRef.current.dispatch(continuation.action)

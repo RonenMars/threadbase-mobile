@@ -5,6 +5,10 @@ import { usePreventRemove } from 'expo-router/react-navigation'
 import { useSessionLeaveGuard } from '@/hooks/useSessionLeaveGuard'
 import { useSettingsStore } from '@/stores/settings'
 import { wsManager } from '@/services/ws-client'
+import {
+  armLiveSurfaceNavigation,
+  clearLiveSurfaceNavigation,
+} from '@/lib/liveSurfaceNavigation'
 
 jest.mock('@/services/ws-client', () => ({
   wsManager: {
@@ -115,9 +119,13 @@ describe('useSessionLeaveGuard', () => {
 
   afterEach(() => {
     Platform.OS = originalPlatformOS
+    clearLiveSurfaceNavigation()
   })
 
-  async function setup(session = live, extra?: { isPending?: boolean; skipInitialReplace?: boolean }) {
+  async function setup(
+    session = live,
+    extra?: { isPending?: boolean; skipInitialReplace?: boolean },
+  ) {
     const nav = makeNav()
     const probe = (current: typeof live) => (
       <LeaveGuardProbe
@@ -264,6 +272,45 @@ describe('useSessionLeaveGuard', () => {
 
     await fireModalDismiss()
     expect(navigateHome).toHaveBeenCalled()
+  })
+
+  it('lets a helper replace of a live session proceed without the leave notice', async () => {
+    useSettingsStore.setState({ sessionLeaveAction: 'leave' })
+    const completeLiveNavigation = jest.fn()
+    armLiveSurfaceNavigation(completeLiveNavigation)
+    const { fire, dispatch, navigateHome } = await setup(live)
+    await fire('REPLACE')
+
+    expect(screen.getByTestId('leave-modal-visible')).toHaveTextContent('no')
+    expect(screen.getByTestId('leave-notice')).toHaveTextContent('none')
+    expect(stopSessionMutateAsync).not.toHaveBeenCalled()
+    expect(wsManager.holdSessionWaitingInput).not.toHaveBeenCalled()
+    expect(completeLiveNavigation).toHaveBeenCalledTimes(1)
+    expect(dispatch).not.toHaveBeenCalled()
+    expect(navigateHome).not.toHaveBeenCalled()
+    clearLiveSurfaceNavigation()
+  })
+
+  it('dismisses an open leave modal for a helper replace without kill or hold', async () => {
+    const completeLiveNavigation = jest.fn()
+    const { fire } = await setup(live)
+    await fire()
+    expect(screen.getByTestId('leave-modal-visible')).toHaveTextContent('yes')
+
+    armLiveSurfaceNavigation(completeLiveNavigation)
+    await fire('REPLACE')
+
+    expect(screen.getByTestId('leave-modal-visible')).toHaveTextContent('no')
+    expect(stopSessionMutateAsync).not.toHaveBeenCalled()
+    expect(wsManager.holdSessionWaitingInput).not.toHaveBeenCalled()
+    expect(completeLiveNavigation).toHaveBeenCalledTimes(1)
+    clearLiveSurfaceNavigation()
+  })
+
+  it('still runs the leave guard for header Back after a helper replace is not armed', async () => {
+    const { fire } = await setup()
+    await fire()
+    expect(screen.getByTestId('leave-modal-visible')).toHaveTextContent('yes')
   })
 
   it('allows the automatic replacement that opens a starting session', async () => {

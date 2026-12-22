@@ -4,16 +4,27 @@ import {
   openLiveSurface,
   openWarmLiveUrl,
   rememberFocusedPath,
+  rememberStackDepth,
 } from '@/lib/openLiveSurface'
+import {
+  clearLiveSurfaceNavigation,
+  peekLiveSurfaceNavigation,
+} from '@/lib/liveSurfaceNavigation'
 
 function fakeRouter() {
   return {
     push: jest.fn(),
     replace: jest.fn(),
+    dismissTo: jest.fn(),
   }
 }
 
 describe('openLiveSurface', () => {
+  afterEach(() => {
+    rememberStackDepth(1)
+    clearLiveSurfaceNavigation()
+  })
+
   it('pushes a session when the homepage is focused', () => {
     const router = fakeRouter()
     openLiveSurface(router, '/', '/session/a?server=s1')
@@ -54,6 +65,39 @@ describe('openLiveSurface', () => {
     openLiveSurface(router, '/session/new', '/session/a?server=s1')
     expect(router.push).toHaveBeenCalledWith('/session/a?server=s1')
     expect(router.replace).not.toHaveBeenCalled()
+  })
+
+  it('pushes when a pending start is focused', () => {
+    const router = fakeRouter()
+    openLiveSurface(router, '/session/pending_b?starting=1', '/session/c?server=s1')
+    expect(router.push).toHaveBeenCalledWith('/session/c?server=s1')
+    expect(router.replace).not.toHaveBeenCalled()
+  })
+
+  it('pushes when a starting=1 session is focused before attach', () => {
+    const router = fakeRouter()
+    openLiveSurface(router, '/session/b?starting=1', '/session/c?server=s1')
+    expect(router.push).toHaveBeenCalledWith('/session/c?server=s1')
+    expect(router.replace).not.toHaveBeenCalled()
+  })
+
+  it('dismisses a drill-in stack before opening the notification target', () => {
+    const router = fakeRouter()
+    rememberStackDepth(3)
+    openLiveSurface(router, '/conversation/history', '/session/b?server=s1')
+    expect(router.dismissTo).toHaveBeenCalledWith('/')
+    expect(router.push).toHaveBeenCalledWith('/session/b?server=s1')
+    expect(router.replace).not.toHaveBeenCalled()
+  })
+
+  it('arms the leave-guard bypass before replacing a live session', () => {
+    const router = fakeRouter()
+    router.replace.mockImplementation(() => {
+      expect(peekLiveSurfaceNavigation()).toEqual(expect.any(Function))
+    })
+    openLiveSurface(router, '/session/a', '/session/b?server=s1')
+    expect(router.replace).toHaveBeenCalledWith('/session/b?server=s1')
+    expect(peekLiveSurfaceNavigation()).toBeNull()
   })
 })
 
@@ -127,6 +171,8 @@ describe('openWarmLiveUrl', () => {
 describe('rememberFocusedPath', () => {
   afterEach(() => {
     rememberFocusedPath('/')
+    rememberStackDepth(1)
+    clearLiveSurfaceNavigation()
   })
 
   it('is what a warm open reads when the caller uses currentFocusedPath', async () => {
