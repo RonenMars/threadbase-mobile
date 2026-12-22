@@ -56,6 +56,7 @@ jest.mock('expo-router', () => ({
     React.useEffect(() => cb(), [cb])
   },
   useLocalSearchParams: () => ({}),
+  useIsFocused: () => true,
 }))
 
 type ClientHandler = (msg: unknown) => void

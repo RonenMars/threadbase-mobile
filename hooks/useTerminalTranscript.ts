@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useIsFocused } from 'expo-router'
 import { useQueryClient } from '@tanstack/react-query'
 import { useConversation } from '@/hooks/useConversations'
 import { useConversationStream } from '@/hooks/useConversationStream'
@@ -48,9 +49,11 @@ export function useTerminalTranscript({
   cardOpen,
 }: Options) {
   const qc = useQueryClient()
+  const isFocused = useIsFocused()
   const history = useConversation(serverId, conversationId ?? '', {
     maxBytes: SESSION_HISTORY_MAX_BYTES,
     enabled: conversationId != null,
+    drainEnabled: isFocused,
   })
   const { liveMessages } = useConversationStream(serverId, conversationId ? sessionId : null, conversationId ?? '')
   const { data: session } = useSessionDetail(serverId, sessionId)

@@ -1,7 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { View, Text, TouchableOpacity, Alert, StyleSheet, type AlertButton } from 'react-native'
-import { useRouter, useLocalSearchParams, type Href } from 'expo-router'
+import { useRouter, useLocalSearchParams, useIsFocused, useFocusEffect, type Href } from 'expo-router'
+import { rememberFocusedPath } from '@/lib/openLiveSurface'
 import Animated, {
   useSharedValue,
   useAnimatedStyle,
@@ -160,6 +161,12 @@ function buildSessionRoute(
 // failure.
 export default function NewSessionScreen() {
   const router = useRouter()
+  const isFocused = useIsFocused()
+  const isFocusedRef = useRef(isFocused)
+  const deferredReplaceRef = useRef<Href | null>(null)
+  useEffect(() => {
+    isFocusedRef.current = isFocused
+  }, [isFocused])
   const { t } = useTranslation(['browse', 'common'])
   const theme = useTheme()
   const styles = makeStyles(theme)
@@ -192,6 +199,30 @@ export default function NewSessionScreen() {
   // Dev double-effect guard: one POST per attempt.
   const lastAttemptRef = useRef(-1)
 
+  useFocusEffect(
+    useCallback(() => {
+      rememberFocusedPath('/session/new')
+    }, []),
+  )
+
+  const replaceWhenFocused = useCallback(
+    (target: Href) => {
+      if (!isFocusedRef.current) {
+        deferredReplaceRef.current = target
+        return
+      }
+      router.replace(target)
+    },
+    [router],
+  )
+
+  useEffect(() => {
+    if (!isFocused || !deferredReplaceRef.current) return
+    const target = deferredReplaceRef.current
+    deferredReplaceRef.current = null
+    router.replace(target)
+  }, [isFocused, router])
+
   const handleResult = useCallback(
     (result: { kind: 'ready'; session: { id: string; projectId?: string; projectPath?: string | null } } | { kind: 'pending'; id: string }) => {
       if (result.kind === 'ready') {
@@ -200,7 +231,7 @@ export default function NewSessionScreen() {
           sessionId: result.session.id,
           target,
         })
-        router.replace(target)
+        replaceWhenFocused(target)
       } else {
         // Server ready-wait timed out (202): hand over to the existing
         // exact-id pending screen, which replaces itself on session_ready.
@@ -209,10 +240,10 @@ export default function NewSessionScreen() {
           sessionId: result.id,
           target,
         })
-        router.replace(target)
+        replaceWhenFocused(target)
       }
     },
-    [router, serverId],
+    [replaceWhenFocused, serverId],
   )
 
   const handleError = useCallback(

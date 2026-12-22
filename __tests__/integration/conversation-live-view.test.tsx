@@ -454,4 +454,44 @@ describe('conversation live view — freshness triggers (P2.1)', () => {
       focused.mockReturnValue(true)
     }
   })
+
+  it('keeps a user pause across blur and restore', async () => {
+    const focused = useIsFocused as jest.Mock
+    try {
+      focused.mockReturnValue(true)
+      const root = await render(<ConversationDetailScreen />, { wrapper: createWrapper() })
+      await act(async () => {})
+      await act(async () => {
+        emit('conversation_updated', {
+          type: 'conversation_updated',
+          conversationId: 'conv-1',
+          messageCount: 2,
+          lastActivity: '2026-07-19T12:01:00Z',
+          ownership: 'external',
+        })
+      })
+      await act(async () => {
+        fireEvent.press(root.getByTestId('live-pause-toggle'))
+      })
+
+      focused.mockReturnValue(false)
+      await root.rerender(<ConversationDetailScreen />)
+      focused.mockReturnValue(true)
+      await root.rerender(<ConversationDetailScreen />)
+
+      mockTriggerDelta.mockClear()
+      await act(async () => {
+        emit('conversation_updated', {
+          type: 'conversation_updated',
+          conversationId: 'conv-1',
+          messageCount: 4,
+          lastActivity: '2026-07-19T12:05:00Z',
+          ownership: 'external',
+        })
+      })
+      expect(mockTriggerDelta).not.toHaveBeenCalled()
+    } finally {
+      focused.mockReturnValue(true)
+    }
+  })
 })

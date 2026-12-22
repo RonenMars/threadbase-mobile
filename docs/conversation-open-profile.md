@@ -75,7 +75,7 @@ The leaf-route rows are historical. On the installed Expo Router, an imperative 
 Current open rule:
 
 - A homepage, hub, or other in-app list open pushes, so leaving returns to the list.
-- A notification tap, a cold-start launch, or a warm `threadbase://` open that lands while a session or conversation is already showing replaces that showing surface. Opening the id already on screen does not add another copy. Back does not walk earlier notification or link hops.
+- A notification tap, a cold-start launch, or a warm `threadbase://` open that lands while a session or conversation is already showing replaces that showing surface. Opening the id already on screen does not add another copy. Back does not walk earlier notification or link hops. A notification over a drill-in dismisses that stack and lands the target as the only live surface above the homepage.
 - In-session drill-in (a subagent, a history-search conversation, or a fork parent) still pushes. The covered screen pauses stream, drain, and poll work and keeps its transcript. Returning focus resumes that work.
 
 The 2026-08-03 test drove deep links, which enter expo-router through linking reconciliation. The notification listener used to call `router.push` imperatively. Those were never the same entry point.

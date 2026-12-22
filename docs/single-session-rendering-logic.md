@@ -71,8 +71,9 @@ isWakingUp = status === 'running' && !hasReachedPrompt && (promptCount ?? 0) ===
 WS `plan_ready` for this `id` → `setPendingPlan(msg.plan)` + `setPlanVisible(true)`. Surfaced **only** by passing `pendingPlan` into the conversation child (the `PlanPreviewSheet` lives in `LiveConversationView`, not here).
 
 ### WS / lifecycle subscriptions that flip rendered state
-- `session_ready` (`:211`) and `session_update` w/ `ptyAttached` (`:217`) → navigate pending → real detail.
-- `AppState` resume (`:419`) → reconnect WS + invalidate `['session', serverId, id]`.
+- `session_ready` and `session_update` w/ `ptyAttached` replace the pending start with the real session, and only while that pending screen is focused.
+- `AppState` resume reconnects the WS and invalidates `['session', serverId, id]` only while the session screen is focused.
+- A covered session or conversation pauses stream, drain, and poll work and keeps its transcript. Notification and link opens replace a showing live surface; list opens still push.
 
 ### Modals / banners
 - `NameSessionModal` (`:688`): `visible = renameSheetVisible`, `mode="exit"` (hardcoded), `onSave` → `renameSession.mutate`.

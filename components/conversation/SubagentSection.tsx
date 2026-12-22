@@ -33,7 +33,7 @@ export function SubagentSection({ serverId, parentId, active = true }: Props) {
   const { height: windowHeight } = useWindowDimensions()
   const [expanded, setExpanded] = useState(false)
   const { items, isLoading, unsupported, isError, hasNextPage, fetchNextPage, isFetchingNextPage, refetch } =
-    useSubagents(serverId, parentId, { enabled: expanded })
+    useSubagents(serverId, parentId, { enabled: expanded && active })
 
   const count = useSubagentCount(serverId, parentId, { enabled: active })
 

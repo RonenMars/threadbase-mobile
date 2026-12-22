@@ -17,6 +17,7 @@ const PLACEHOLDER_UUID = 'b80a4f91-17f4-4375-b65f-00e46c872b01'
 const BOUND_ROLLOUT_UUID = '01a04720-4f11-4a2d-9e2d-b90e9c2d8c72'
 
 const mockReplace = jest.fn()
+const mockFocused = { current: true }
 let mockSessionData: Record<string, unknown>
 let mockParams: Record<string, string>
 
@@ -92,7 +93,7 @@ jest.mock('expo-router', () => ({
   useFocusEffect: (cb: () => void | (() => void)) => {
     require('react').useEffect(() => cb(), [cb])
   },
-  useIsFocused: () => true,
+  useIsFocused: () => mockFocused.current,
   useLocalSearchParams: () => mockParams,
   useRouter: () => ({ replace: mockReplace, back: jest.fn() }),
   useNavigation: () => ({ setOptions: jest.fn(), addListener: jest.fn(() => jest.fn()) }),
@@ -120,6 +121,7 @@ const endedSession = (overrides: Record<string, unknown>) => ({
 describe('SessionScreen — ended-session redirect', () => {
   beforeEach(() => {
     mockReplace.mockClear()
+    mockFocused.current = true
     mockParams = { id: PLACEHOLDER_UUID, server: 'srv1' }
   })
 
@@ -235,6 +237,20 @@ describe('SessionScreen — ended-session redirect', () => {
     mockSessionData = endedSession({ conversationId: PLACEHOLDER_UUID, lifecycle: 'resumable' })
     await rerender(<SessionDetailScreen />)
     expect(queryByText('Starting session…')).toBeNull()
+    expect(mockReplace).toHaveBeenCalledWith(`/conversation/${PLACEHOLDER_UUID}?server=srv1`)
+  })
+
+  it('waits until the screen is focused again before redirecting an ended session', async () => {
+    mockSessionData = endedSession({
+      conversationId: PLACEHOLDER_UUID,
+      lifecycle: 'completed',
+    })
+    mockFocused.current = false
+    const view = await render(<SessionDetailScreen />, { wrapper: createWrapper() })
+    expect(mockReplace).not.toHaveBeenCalled()
+
+    mockFocused.current = true
+    await view.rerender(<SessionDetailScreen />)
     expect(mockReplace).toHaveBeenCalledWith(`/conversation/${PLACEHOLDER_UUID}?server=srv1`)
   })
 })

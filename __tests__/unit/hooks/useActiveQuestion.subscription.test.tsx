@@ -167,4 +167,30 @@ describe('useActiveQuestion subscription', () => {
 
     expect(ws.handlerCount('permission')).toBe(0)
   })
+
+  it('ignores a gate while blurred, then restores it on focus only if the gate is still open', async () => {
+    const { useIsFocused } = require('expo-router') as { useIsFocused: jest.Mock }
+    ws.connect('srv')
+    const hook = await renderHook(() => useActiveQuestion('srv', 's1'))
+    await act(() => ws.emit('permission', gate))
+    expect(hook.result.current.question?.source).toBe('permission')
+
+    useIsFocused.mockReturnValue(false)
+    await hook.rerender({})
+    expect(ws.handlerCount('permission')).toBe(0)
+    expect(hook.result.current.question?.source).toBe('permission')
+
+    await act(() =>
+      ws.emit('permission', { ...gate, prompt: 'A later gate while blurred' }),
+    )
+    expect(hook.result.current.question?.questions[0]?.question).toBe(gate.prompt)
+
+    useIsFocused.mockReturnValue(true)
+    await hook.rerender({})
+    expect(hook.result.current.question).toBeNull()
+
+    await act(() => ws.emit('permission', gate))
+    expect(hook.result.current.question?.source).toBe('permission')
+    useIsFocused.mockReturnValue(true)
+  })
 })

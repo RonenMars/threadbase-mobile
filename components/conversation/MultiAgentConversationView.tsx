@@ -4,7 +4,7 @@ import Reanimated from 'react-native-reanimated'
 import { FlashList } from '@shopify/flash-list'
 import type { RerunChoice, RunEnding } from '@threadbase-sh/agent-types'
 import { useQueryClient } from '@tanstack/react-query'
-import { useFocusEffect, useRouter } from 'expo-router'
+import { useFocusEffect, useIsFocused, useRouter } from 'expo-router'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
 import { PaperPlaneRight } from 'phosphor-react-native'
@@ -179,8 +179,10 @@ export function MultiAgentConversationView({ serverId, sessionId }: Props) {
   const router = useRouter()
   const keyboardInset = useKeyboardInset()
 
+  const isFocused = useIsFocused()
   const { data, fetchNextPage, hasNextPage, isFetchingNextPage } = useConversation(serverId, sessionId, {
     maxBytes: SESSION_HISTORY_MAX_BYTES,
+    drainEnabled: isFocused,
   })
   const { onStartReached } = useVirtualizedMessageList({
     older: { hasMore: Boolean(hasNextPage), isFetching: isFetchingNextPage, fetch: fetchNextPage },
