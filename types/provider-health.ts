@@ -3,7 +3,12 @@
  * `src/services/providers/providerHealth.ts` + capabilities.ts.
  */
 
-import { PROVIDER_NAMES, type ProviderName } from '@/constants/providers'
+import {
+  COPILOT_PROVIDER,
+  GROK_BUILD_PROVIDER,
+  PROVIDER_NAMES,
+  type ProviderName,
+} from '@/constants/providers'
 
 export type FreshSessionIdMode = 'explicit' | 'late-bound'
 export type ResumeMode = 'native' | 'unsupported'
@@ -170,4 +175,23 @@ export function findProviderHealth(
   name: ProviderName,
 ): ProviderHealth | undefined {
   return list?.find((p) => p.name === name)
+}
+
+/**
+ * Copilot and Grok Build 400/501 on start unless this streamer's health list
+ * names them available. Older servers omit the entry; that must not fail open.
+ */
+export function providerStartRequiresAdvertisedAvailability(name: ProviderName): boolean {
+  return name === COPILOT_PROVIDER || name === GROK_BUILD_PROVIDER
+}
+
+export function isProviderStartUnavailable(
+  name: ProviderName,
+  health: ProviderHealth | undefined,
+): boolean {
+  if (health?.available === false) return true
+  if (providerStartRequiresAdvertisedAvailability(name) && health?.available !== true) {
+    return true
+  }
+  return false
 }

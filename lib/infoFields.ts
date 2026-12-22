@@ -55,6 +55,8 @@ function providerLabel(provider: string | null | undefined): string {
       return t('sessions:provider.copilot')
     case 'cursor':
       return t('sessions:provider.cursor')
+    case 'grok':
+      return t('sessions:provider.grok')
   }
 }
 

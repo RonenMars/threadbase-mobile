@@ -11,5 +11,7 @@ export function getProviderLabel(provider: string | null | undefined, t: TFuncti
       return t('provider.copilot')
     case 'cursor':
       return t('provider.cursor')
+    case 'grok':
+      return t('provider.grok')
   }
 }

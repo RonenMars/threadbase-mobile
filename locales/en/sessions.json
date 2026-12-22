@@ -25,6 +25,7 @@
     "claude": "Claude",
     "cursor": "Cursor",
     "copilot": "Copilot",
+    "grok": "Grok Build",
     "unknown": "Unknown"
   },
   "filter": {
@@ -282,6 +283,7 @@
     "keepsCodex": "The conversation stays on {{server}}. codex resume still finds it.",
     "keepsCursor": "It stays in Cursor Agent's chat history on {{server}}.",
     "keepsCopilot": "It stays in GitHub Copilot's chat history on {{server}}.",
+    "keepsGrok": "It stays in Grok Build's chat history on {{server}}.",
     "noUndo": "You can't undo this from the app.",
     "confirm": "Delete"
   },

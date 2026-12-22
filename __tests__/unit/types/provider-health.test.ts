@@ -2,6 +2,7 @@ import {
   parseProvidersResponse,
   findProviderHealth,
   GENERIC_TERMINAL_CAPABILITIES,
+  isProviderStartUnavailable,
 } from '@/types/provider-health'
 
 describe('parseProvidersResponse', () => {
@@ -102,6 +103,29 @@ describe('parseProvidersResponse', () => {
     expect(findProviderHealth(parsed?.providers, 'copilot')?.capabilities.systemPrompt).toBe('unsupported')
   })
 
+  it('retains Grok Build capability and health data', () => {
+    const parsed = parseProvidersResponse({
+      providers: [{
+        ...valid.providers[0],
+        name: 'grok-build',
+        capabilities: {
+          freshSessionId: 'explicit',
+          resume: 'native',
+          systemPrompt: 'flag',
+          structuredQuestions: false,
+          permissionGates: false,
+          liveControl: true,
+          multiDirectory: true,
+        },
+      }],
+    })
+    const grok = findProviderHealth(parsed?.providers, 'grok-build')
+    expect(grok?.capabilities.systemPrompt).toBe('flag')
+    expect(grok?.capabilities.multiDirectory).toBe(true)
+    expect(grok?.capabilities.structuredQuestions).toBe(false)
+    expect(grok?.capabilities.permissionGates).toBe(false)
+  })
+
   it('rejects unknown provider names' , () => {
     const parsed = parseProvidersResponse({
       providers: [{ ...valid.providers[0], name: 'mystery-cli' }],
@@ -112,5 +136,29 @@ describe('parseProvidersResponse', () => {
   it('exports generic-terminal fallback capabilities', () => {
     expect(GENERIC_TERMINAL_CAPABILITIES.structuredQuestions).toBe(false)
     expect(GENERIC_TERMINAL_CAPABILITIES.resume).toBe('unsupported')
+  })
+})
+
+describe('isProviderStartUnavailable', () => {
+  const listed = (available: boolean) => ({
+    name: 'grok-build' as const,
+    available,
+    version: null,
+    verifiedAgainst: { captured: [] },
+    capabilities: GENERIC_TERMINAL_CAPABILITIES,
+    warnings: [],
+  })
+
+  it('fails closed for Grok Build and Copilot when health is missing', () => {
+    expect(isProviderStartUnavailable('grok-build', undefined)).toBe(true)
+    expect(isProviderStartUnavailable('copilot', undefined)).toBe(true)
+    expect(isProviderStartUnavailable('cursor', undefined)).toBe(false)
+    expect(isProviderStartUnavailable('claude-code', undefined)).toBe(false)
+  })
+
+  it('follows available for every listed provider', () => {
+    expect(isProviderStartUnavailable('grok-build', listed(true))).toBe(false)
+    expect(isProviderStartUnavailable('grok-build', listed(false))).toBe(true)
+    expect(isProviderStartUnavailable('cursor', { ...listed(false), name: 'cursor' })).toBe(true)
   })
 })

@@ -828,6 +828,22 @@ async function handleRequest(req, res) {
           },
           warnings: [],
         },
+        {
+          name: 'grok-build',
+          available: true,
+          version: '2.0.25-mock',
+          verifiedAgainst: { captured: [] },
+          capabilities: {
+            freshSessionId: 'explicit',
+            resume: 'native',
+            systemPrompt: 'flag',
+            structuredQuestions: false,
+            permissionGates: false,
+            liveControl: true,
+            multiDirectory: true,
+          },
+          warnings: [],
+        },
       ],
     })
   }

@@ -105,13 +105,13 @@ describe('SessionScreen — default view mode per provider', () => {
 
   const chipLabel = () => screen.getByTestId('session-view-mode-chip').props.accessibilityLabel
 
-  it.each(['claude', 'cursor'])('opens a %s session in Chat', async (provider) => {
+  it.each(['claude', 'cursor', 'grok-build'])('opens a %s session in Chat', async (provider) => {
     mockProvider = provider
     await render(<SessionDetailScreen />, { wrapper: createWrapper() })
     expect(chipLabel()).toBe('Chat')
   })
 
-  it.each(['claude', 'cursor'])('lets a %s session switch to Terminal via the global setting', async (provider) => {
+  it.each(['claude', 'cursor', 'grok-build'])('lets a %s session switch to Terminal via the global setting', async (provider) => {
     mockProvider = provider
     await render(<SessionDetailScreen />, { wrapper: createWrapper() })
     await fireEvent.press(screen.getByTestId('session-view-mode-chip'))

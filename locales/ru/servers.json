@@ -266,6 +266,7 @@
       "providerCodex": "Codex CLI",
       "providerCursor": "Cursor CLI",
       "providerCopilot": "CLI GitHub Copilot",
+      "providerGrok": "Grok Build CLI",
       "cache": "Кэш бесед",
       "pty": "Подсистема PTY",
       "filesystem": "Папка истории провайдера"

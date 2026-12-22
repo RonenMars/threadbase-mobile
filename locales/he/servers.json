@@ -260,6 +260,7 @@
       "providerCodex": "Codex CLI",
       "providerCursor": "Cursor CLI",
       "providerCopilot": "כלי שורת הפקודה של GitHub Copilot",
+      "providerGrok": "Grok Build CLI",
       "cache": "מטמון שיחות",
       "pty": "מערכת PTY",
       "filesystem": "תיקיית היסטוריית ספק"

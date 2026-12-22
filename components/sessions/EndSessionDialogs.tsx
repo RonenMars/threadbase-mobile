@@ -31,6 +31,8 @@ function getKeepsLine(provider: string | null | undefined, server: string, t: TF
       return t('deleteDialog.keepsCopilot', { server })
     case 'cursor':
       return t('deleteDialog.keepsCursor', { server })
+    case 'grok':
+      return t('deleteDialog.keepsGrok', { server })
   }
 }
 
