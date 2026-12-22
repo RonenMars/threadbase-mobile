@@ -243,6 +243,7 @@ describe('conversation live view — freshness triggers (P2.1)', () => {
     mockTriggerDelta.mockClear()
     mockConversationRef.current = makeConversation([histMsg(0, 'h0', 'hello historical')])
     ;(useLocalSearchParams as jest.Mock).mockReturnValue({ id: 'conv-1', server: 'srv1' })
+    ;(useIsFocused as jest.Mock).mockReturnValue(true)
     appStateListeners = []
     Object.defineProperty(AppState, 'currentState', { value: 'active', configurable: true, writable: true })
     jest.spyOn(AppState, 'addEventListener').mockImplementation((_type, cb) => {
@@ -368,6 +369,87 @@ describe('conversation live view — freshness triggers (P2.1)', () => {
       await root.rerender(<ConversationDetailScreen />)
       expect(mockUseConversationOpts.current?.drainEnabled).toBe(false)
       expect(mockSubagentSectionProps.current?.active).toBe(false)
+    } finally {
+      focused.mockReturnValue(true)
+    }
+  })
+
+  it('does not drain a conversation_updated push while the screen is blurred', async () => {
+    const focused = useIsFocused as jest.Mock
+    try {
+      focused.mockReturnValue(true)
+      const root = await render(<ConversationDetailScreen />, { wrapper: createWrapper() })
+      await act(async () => {})
+      mockTriggerDelta.mockClear()
+
+      focused.mockReturnValue(false)
+      await root.rerender(<ConversationDetailScreen />)
+      await act(async () => {
+        emit('conversation_updated', {
+          type: 'conversation_updated',
+          conversationId: 'conv-1',
+          messageCount: 5,
+          lastActivity: '2026-07-19T12:01:00Z',
+          ownership: 'external',
+        })
+      })
+      expect(mockTriggerDelta).not.toHaveBeenCalled()
+      expect(root.getByTestId('live-pause-toggle')).toBeTruthy()
+    } finally {
+      focused.mockReturnValue(true)
+    }
+  })
+
+  it('keeps the transcript across blur and drains again once focused', async () => {
+    const focused = useIsFocused as jest.Mock
+    try {
+      focused.mockReturnValue(true)
+      const root = await render(<ConversationDetailScreen />, { wrapper: createWrapper() })
+      await settle()
+      await act(async () => {
+        emit('conversation_events', {
+          type: 'conversation_events',
+          sessionId: 'conv-1',
+          lines: [claudeUserLine('L0', 'live streamed line')],
+        })
+      })
+      await settle()
+      expect(root.getByText('hello historical')).toBeTruthy()
+      expect(root.getByText('live streamed line')).toBeTruthy()
+
+      focused.mockReturnValue(false)
+      await root.rerender(<ConversationDetailScreen />)
+      await settle()
+      expect(root.getByText('hello historical')).toBeTruthy()
+      expect(root.getByText('live streamed line')).toBeTruthy()
+
+      mockTriggerDelta.mockClear()
+      await act(async () => {
+        emit('conversation_updated', {
+          type: 'conversation_updated',
+          conversationId: 'conv-1',
+          messageCount: 6,
+          lastActivity: '2026-07-19T12:03:00Z',
+          ownership: 'external',
+        })
+      })
+      expect(mockTriggerDelta).not.toHaveBeenCalled()
+
+      focused.mockReturnValue(true)
+      await root.rerender(<ConversationDetailScreen />)
+      mockTriggerDelta.mockClear()
+      await act(async () => {
+        emit('conversation_updated', {
+          type: 'conversation_updated',
+          conversationId: 'conv-1',
+          messageCount: 7,
+          lastActivity: '2026-07-19T12:04:00Z',
+          ownership: 'external',
+        })
+      })
+      expect(mockTriggerDelta).toHaveBeenCalledTimes(1)
+      expect(root.getByText('hello historical')).toBeTruthy()
+      expect(root.getByText('live streamed line')).toBeTruthy()
     } finally {
       focused.mockReturnValue(true)
     }

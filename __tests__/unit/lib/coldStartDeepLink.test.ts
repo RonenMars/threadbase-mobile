@@ -1,4 +1,5 @@
 import {
+  conversationPathFromUrl,
   resolveColdStartRoute,
   resolveTapRoute,
   sessionRouteFromNotificationData,
@@ -44,6 +45,44 @@ describe('sessionRouteFromUrl', () => {
 
   it('ignores a server param that is present but empty', () => {
     expect(sessionRouteFromUrl('threadbase://session/abc?server=')?.path).toBe('/session/abc')
+  })
+
+  it('parses the three-slash form iOS and Maestro deliver', () => {
+    expect(sessionRouteFromUrl('threadbase:///session/abc?server=srv-1')).toEqual({
+      sessionId: 'abc',
+      serverId: 'srv-1',
+      path: '/session/abc?server=srv-1',
+    })
+  })
+
+  it('parses a path Expo already stripped to /session/<id>', () => {
+    expect(sessionRouteFromUrl('/session/abc?server=srv-1')).toEqual({
+      sessionId: 'abc',
+      serverId: 'srv-1',
+      path: '/session/abc?server=srv-1',
+    })
+  })
+})
+
+describe('conversationPathFromUrl', () => {
+  it('parses the two-slash conversation URL', () => {
+    expect(conversationPathFromUrl('threadbase://conversation/c1?server=s1')).toBe(
+      '/conversation/c1?server=s1',
+    )
+  })
+
+  it('parses the three-slash form iOS and Maestro deliver', () => {
+    expect(conversationPathFromUrl('threadbase:///conversation/c1?server=s1')).toBe(
+      '/conversation/c1?server=s1',
+    )
+  })
+
+  it('parses a path Expo already stripped to /conversation/<id>', () => {
+    expect(conversationPathFromUrl('/conversation/c1')).toBe('/conversation/c1')
+  })
+
+  it('ignores a session URL', () => {
+    expect(conversationPathFromUrl('threadbase:///session/abc')).toBeNull()
   })
 })
 

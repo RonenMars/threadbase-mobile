@@ -4,7 +4,7 @@ import Reanimated from 'react-native-reanimated'
 import { FlashList } from '@shopify/flash-list'
 import type { RerunChoice, RunEnding } from '@threadbase-sh/agent-types'
 import { useQueryClient } from '@tanstack/react-query'
-import { useRouter } from 'expo-router'
+import { useFocusEffect, useRouter } from 'expo-router'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
 import { PaperPlaneRight } from 'phosphor-react-native'
@@ -252,10 +252,12 @@ export function MultiAgentConversationView({ serverId, sessionId }: Props) {
 
   // There is no PTY, so useTerminalStream never subscribes; without this, a late
   // join never gets the open sign-off gate replayed and the card stays hidden.
-  useEffect(() => {
-    wsManager.acquireSession(serverId, sessionId)
-    return () => wsManager.releaseSession(serverId, sessionId)
-  }, [serverId, sessionId])
+  useFocusEffect(
+    useCallback(() => {
+      wsManager.acquireSession(serverId, sessionId)
+      return () => wsManager.releaseSession(serverId, sessionId)
+    }, [serverId, sessionId]),
+  )
 
 
   const messageRows = useMemo<MessageRow[]>(() => {
