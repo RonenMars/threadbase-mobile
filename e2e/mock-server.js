@@ -5,7 +5,7 @@ const http = require('http')
 const fs = require('fs')
 const path = require('path')
 const { WebSocketServer } = require('ws')
-const { attemptOutput, eventsFor, foldRun, frameFor, stopEvents } = require('./recorded-run')
+const { attemptOutput, eventsFor, foldRun, frameFor, questionFrame, stopEvents } = require('./recorded-run')
 
 // Comma-separated list of ports; first is primary, additional ports serve the
 // same fixtures so e2e flows can pair multiple servers.
@@ -195,8 +195,8 @@ const DEFAULT_GATE_OPTIONS = [
 
 // ── multi-agent runs ─────────────────────────────────────────────────────────
 // POST /api/sessions/start with a flow makes the one session here, and each
-// prompt in it plays the recorded build-feature run up to its decision. Any
-// answer plays the rest, because the recording holds the approved path only.
+// message plays the recorded build-feature run, pausing at the spec decision
+// and the database question. The recording holds only the approved path.
 // The session stays out of GET /api/sessions, so the flows that run after this
 // one still see the hub they expect.
 const RUN_SESSION_ID = 'sess-build-feature'
@@ -261,7 +261,10 @@ function saveRunMessage(turnId, role, text) {
 }
 
 function sendRunEvent(event) {
+  const previous = runSession.sent.at(-1)
   runSession.sent.push(event)
+  if (event.type === 'gate_open' && event.payload.intent === 'question') broadcast(questionFrame(event))
+  if (event.type === 'gate_closed' && previous?.payload?.intent === 'question') broadcast(questionFrame(previous, 'resolved'))
   broadcast(frameFor(event))
   if (event.type === 'gate_open') updateRunSession({ status: 'waiting_input' })
   if (event.type === 'gate_closed') updateRunSession({ status: 'running' })
@@ -399,7 +402,10 @@ async function handleRequest(req, res) {
       json(res, 200, { run: runSession.sent.length > 0 ? foldRun(runSession.sent) : null })
       // A read brings back the card that is still open, for an app that missed it.
       const last = runSession.sent.at(-1)
-      if (last?.type === 'gate_open') broadcast(frameFor(last))
+      if (last?.type === 'gate_open') {
+        if (last.payload.intent === 'question') broadcast(questionFrame(last))
+        broadcast(frameFor(last))
+      }
       return
     }
     const attempt = runPath?.match(/^\/run\/attempts\/([^/]+)\/(\d+)$/)
@@ -407,6 +413,21 @@ async function handleRequest(req, res) {
       const output = attemptOutput(runSession.sent, attempt[1], Number(attempt[2]))
       if (output === undefined) return json(res, 404, { error: 'No such attempt', code: 'ATTEMPT_NOT_FOUND' })
       return json(res, 200, { turnId: runSession.sent[0].turnId, step: attempt[1], attempt: Number(attempt[2]), output })
+    }
+    if (method === 'POST' && runPath === '/prompt/answer') {
+      const last = runSession.sent.at(-1)
+      if (last?.type !== 'gate_open' || last.payload.intent !== 'question') return json(res, 409, { code: 'prompt_closed' })
+      const { prompt } = questionFrame(last)
+      const body = await readJsonBody(req)
+      const response = body.responses?.[0]
+      const question = prompt.questions[0]
+      if (body.promptId !== prompt.promptId || body.revision !== prompt.revision ||
+          response?.questionId !== question.questionId ||
+          !(response.text?.trim() || question.options.some(o => o.optionId === response.optionIds?.[0]))) {
+        return json(res, 400, { code: 'invalid_answer' })
+      }
+      playRun()
+      return json(res, 200, { ok: true })
     }
     if (method === 'POST' && runPath === '/cancel') {
       stopRun()

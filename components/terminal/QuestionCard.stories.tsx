@@ -129,3 +129,19 @@ export const TerminalRows: Story = {
 export const DecisionWithNote: Story = {
   args: { block: decision },
 }
+
+export const AgentQuestion: Story = {
+  args: {
+    block: {
+      source: 'prompt',
+      questions: [{
+        question: 'Which database?',
+        multiSelect: false,
+        options: [{ label: 'SQLite' }, { label: 'Postgres' }],
+        allowOther: true,
+      }],
+    },
+    onSubmitOther: () => {},
+    onStopRun: () => {},
+  },
+}

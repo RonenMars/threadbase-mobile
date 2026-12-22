@@ -34,7 +34,7 @@ function stopEvents(events) {
   const { card } = foldRun(events)
   return [
     ...(card
-      ? [{ ...last, type: 'gate_closed', payload: { gateId: card.gateId, optionIndex: card.options.indexOf('Stop'), timedOut: false } }]
+      ? [{ ...last, type: 'gate_closed', payload: { gateId: card.gateId, optionIndex: card.options.findIndex(label => label === 'Stop' || label === 'Stop the run'), timedOut: false } }]
       : []),
     { ...last, type: 'agent_output', stage: 'done', step: undefined, payload: { content: '' }, ending: 'stopped' },
   ]
@@ -58,10 +58,10 @@ function foldRun(events) {
       outputs.set(attemptKey(step), payload.content)
       Object.assign(attemptOf(step), { status: 'done' }, step.kind === 'check' && { approved: !REJECTED.has(attemptKey(step)) })
     } else if (type === 'gate_open') {
-      run.card = { step: step.id, attempt: step.attempt, gateId: payload.gateId, question: payload.prompt, options: payload.options }
+      run.card = { ...(payload.intent && { intent: payload.intent }), step: step.id, attempt: step.attempt, gateId: payload.gateId, question: payload.prompt, options: payload.options }
     } else if (type === 'gate_closed') {
       delete run.card
-      attemptOf(step).status = 'done'
+      if (step.kind === 'decision') attemptOf(step).status = 'done'
     }
     if (ending) {
       run.ending = ending
@@ -74,6 +74,25 @@ function foldRun(events) {
 /** One attempt's output, or undefined while it has none. */
 function attemptOutput(events, step, attempt) {
   return events.find((e) => e.type === 'agent_output' && e.step?.id === step && e.step.attempt === attempt)?.payload.content
+}
+
+/** A question also arrives through the prompt registry. Stop is a run action. */
+function questionFrame(event, state = 'open') {
+  const { sessionId, payload, seq } = event
+  const options = payload.options.slice(0, -1).map((label, i) => ({ optionId: `option-${i}`, label }))
+  return {
+    type: 'prompt_event', sessionId, sequence: seq,
+    prompt: {
+      schemaVersion: 1, sessionId, promptId: `prompt-${payload.gateId}`, revision: 1,
+      state, intent: 'question', title: 'Question', message: payload.prompt,
+      questions: [{
+        questionId: 'database', text: payload.prompt, header: 'Question',
+        inputMode: options.length ? 'single' : 'text', options, allowOther: true, secret: 'unknown',
+      }],
+      answerRequirement: 'unknown', expiresAt: null,
+      provenance: { source: 'provider', confidence: 'authoritative' },
+    },
+  }
 }
 
 /** The frame the streamer sends to the app for one event. */
@@ -89,7 +108,11 @@ function frameFor({ type, sessionId, turnId, stage, reworkAttempt, payload, flow
         type: 'permission',
         sessionId,
         prompt: payload.prompt,
-        options: payload.options.map((label, i) => ({ index: i + 1, label, ...(payload.noteOptions?.includes(i) && { acceptsNote: true }) })),
+        options: payload.options.map((label, i) => ({
+          index: i + 1,
+          label: payload.intent === 'question' && i === payload.options.length - 1 ? 'Stop' : label,
+          ...(payload.noteOptions?.includes(i) && { acceptsNote: true }),
+        })),
         gateId: payload.gateId,
         contentKey: payload.gateId,
         ...relay,
@@ -101,4 +124,4 @@ function frameFor({ type, sessionId, turnId, stage, reworkAttempt, payload, flow
   }
 }
 
-module.exports = { attemptOutput, eventsFor, foldRun, frameFor, stopEvents }
+module.exports = { attemptOutput, eventsFor, foldRun, frameFor, questionFrame, stopEvents }

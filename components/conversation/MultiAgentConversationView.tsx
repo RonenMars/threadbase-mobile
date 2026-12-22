@@ -272,9 +272,9 @@ export function MultiAgentConversationView({ serverId, sessionId }: Props) {
     return [...history.map((m): MessageRow => ({ kind: 'message', id: m.id, message: m, turnId: turnIdOf(m) })), ...pending]
   }, [data?.messages, live])
 
-  const { respondToQuestion, answerPermission, answerPrompt } = useSessionActions(serverId, sessionId)
-  const { activeQuestion, answerBusy, handleAnswerPermission, handleAnswerQuestion, answerErrorMessage } =
-    useQuestionAnswer({ serverId, sessionId, respondToQuestion, answerPermission, answerPrompt, ignorePromptContract: true })
+  const { respondToQuestion, answerPermission, answerPrompt, cancelRun } = useSessionActions(serverId, sessionId)
+  const { activeQuestion, answerBusy, handleAnswerPermission, handleAnswerQuestion, handleAnswerPrompt, handleAnswerPromptRow, answerErrorMessage } =
+    useQuestionAnswer({ serverId, sessionId, respondToQuestion, answerPermission, answerPrompt, multiAgent: true })
 
   const answeredTurns = useMemo(
     () => new Set(messageRows.flatMap((r) => (r.message.role !== 'user' && r.turnId ? [r.turnId] : []))),
@@ -459,6 +459,10 @@ export function MultiAgentConversationView({ serverId, sessionId }: Props) {
   const selectOption = useCallback(
     (questionIndex: number, optionIndex: number, note?: string) => {
       if (!activeQuestion) return
+      if (activeQuestion.source === 'prompt') {
+        void handleAnswerPrompt(optionIndex)
+        return
+      }
       if (activeQuestion.source === 'permission') {
         void handleAnswerPermission(optionIndex, note)
         return
@@ -467,7 +471,7 @@ export function MultiAgentConversationView({ serverId, sessionId }: Props) {
       const q = activeQuestion.questions[questionIndex]
       void handleAnswerQuestion(activeQuestion.toolUseId, { [q.question]: q.options[optionIndex].label })
     },
-    [activeQuestion, handleAnswerPermission, handleAnswerQuestion],
+    [activeQuestion, handleAnswerPermission, handleAnswerPrompt, handleAnswerQuestion],
   )
 
   const runTurnId = run?.turnId
@@ -540,7 +544,14 @@ export function MultiAgentConversationView({ serverId, sessionId }: Props) {
       : stageLabel(open, t)
   const footer = activeQuestion ? (
     // A run can ask the same question twice; the key drops the note typed for the last one.
-    <QuestionCard key={activeQuestion.permissionGateId} block={activeQuestion} onSelect={selectOption} busy={answerBusy} />
+    <QuestionCard
+      key={activeQuestion.promptId ?? activeQuestion.permissionGateId}
+      block={activeQuestion}
+      onSelect={selectOption}
+      busy={answerBusy || cancelRun.isPending}
+      onSubmitOther={activeQuestion.source === 'prompt' ? (_, text) => { void handleAnswerPromptRow({ text }) } : undefined}
+      onStopRun={activeQuestion.source === 'prompt' ? () => cancelRun.mutate() : undefined}
+    />
   ) : turnOpen ? (
     <View style={styles.working} testID="multi-agent-working">
       <ActivityIndicator size="small" color={theme.text.secondary} />
@@ -552,7 +563,9 @@ export function MultiAgentConversationView({ serverId, sessionId }: Props) {
 
   // A restarted streamer forgets the session's flow; the saved conversation still names it.
   const hadSteps = Boolean(session?.flow ?? data?.flow)
-  const errorText = sendError ? sendErrorText(sendError, t) : (answerErrorMessage ?? null)
+  const errorText = activeQuestion?.source === 'prompt' && cancelRun.isError
+    ? t('multiAgent.stopFailed')
+    : sendError ? sendErrorText(sendError, t) : (answerErrorMessage ?? null)
 
   return (
     <Reanimated.View style={[styles.container, keyboardInset]} testID="multi-agent-conversation">

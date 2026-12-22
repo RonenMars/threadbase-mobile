@@ -31,7 +31,7 @@ interface Params {
   /** Codex directory-trust "No, quit" kills the PTY — leave the empty idle screen. */
   onSessionQuit?: () => void
   /** See useActiveQuestion. */
-  ignorePromptContract?: boolean
+  multiAgent?: boolean
 }
 
 /**
@@ -44,7 +44,7 @@ interface Params {
  * #807). One copy also means the end-to-end seam test covers both views by
  * construction rather than by 120 lines of duplicated mock scaffolding.
  */
-export function useQuestionAnswer({ serverId, sessionId, respondToQuestion, answerPermission, answerPrompt, onSessionQuit, ignorePromptContract }: Params) {
+export function useQuestionAnswer({ serverId, sessionId, respondToQuestion, answerPermission, answerPrompt, onSessionQuit, multiAgent }: Params) {
   const { t } = useTranslation('terminal')
   const {
     question: activeQuestion,
@@ -54,7 +54,7 @@ export function useQuestionAnswer({ serverId, sessionId, respondToQuestion, answ
     markPending,
     phase: answerPhase,
     questionKey,
-  } = useActiveQuestion(serverId, sessionId, ignorePromptContract)
+  } = useActiveQuestion(serverId, sessionId, multiAgent)
 
   // The gate's identity is captured here, at tap time, and handed back to
   // markPending so the confirmation binds to the gate it was given for. The

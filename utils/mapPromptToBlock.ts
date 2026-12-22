@@ -24,9 +24,11 @@ function isAnswerableForm(prompt: Prompt): boolean {
   )
 }
 
-export function mapPromptToBlock(prompt: Prompt, multiQuestion = false): QuestionBlock {
+export function mapPromptToBlock(prompt: Prompt, multiQuestion = false, multiAgent = false): QuestionBlock {
   const form = multiQuestion && isAnswerableForm(prompt)
-  const unsupportedShape = form ? undefined : unsupportedPromptShape(prompt)
+  const textAnswer = multiAgent && prompt.intent === 'question' && prompt.questions.length === 1 &&
+    prompt.questions[0].inputMode === 'text' && prompt.questions[0].allowOther
+  const unsupportedShape = form || textAnswer ? undefined : unsupportedPromptShape(prompt)
   return {
     source: 'prompt',
     promptId: prompt.promptId,
