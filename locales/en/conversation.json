@@ -185,6 +185,7 @@
     },
     "waitingForWorker": "Waiting for the worker…",
     "outOfDate": "Can't reach the worker. These steps may be out of date.",
+    "stopQuestionRun": "Stop the run",
     "stopRun": "Stop run",
     "stopFailed": "Couldn't stop the run. Check your connection and try again.",
     "stopUnsupported": "This worker can't stop a run. End the session instead.",

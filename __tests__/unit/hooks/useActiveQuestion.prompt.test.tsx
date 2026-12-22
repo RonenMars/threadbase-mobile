@@ -45,6 +45,23 @@ const legacyQuestion: QuestionWsMessage = {
 }
 
 describe('useActiveQuestionReducer — provider-neutral prompts', () => {
+  it('prefers an agent question over its legacy copy and keeps later decisions with notes', async () => {
+    const { result } = await renderHook(() => useActiveQuestionReducer('s1', true))
+    const question: Prompt = {
+      ...PROMPT, intent: 'question', promptId: 'agent-q',
+      questions: [{ ...PROMPT.questions[0], allowOther: true }],
+    }
+    await act(() => result.current.onMessage(snapshot([question])))
+    await act(() => result.current.onMessage(legacyGate))
+    expect(result.current.question).toMatchObject({ source: 'prompt', promptId: 'agent-q' })
+    await act(() => result.current.onMessage(event({ ...question, state: 'resolved' })))
+    expect(result.current.question).toBeNull()
+    await act(() => result.current.onMessage(event(PROMPT)))
+    await act(() => result.current.onMessage(legacyGate))
+    await act(() => result.current.onMessage(snapshot([{ ...question, state: 'resolved' }, PROMPT])))
+    expect(result.current.question?.source).toBe('permission')
+  })
+
   it('opens the card from a prompt_event and keys it on the promptId', async () => {
     const { result } = await renderHook(() => useActiveQuestionReducer('s1'))
     await act(() => result.current.onMessage(event(PROMPT)))

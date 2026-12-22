@@ -1,4 +1,3 @@
-import 'react-native-get-random-values'
 import '../global.css'
 import React, { useEffect, useState } from 'react'
 import AsyncStorage from '@react-native-async-storage/async-storage'

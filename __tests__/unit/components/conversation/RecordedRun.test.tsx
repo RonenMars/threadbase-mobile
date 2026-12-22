@@ -1,6 +1,6 @@
 import React from 'react'
 import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react-native'
-import { attemptOutput, eventsFor, foldRun, frameFor, stopEvents } from '@/e2e/recorded-run'
+import { attemptOutput, eventsFor, foldRun, frameFor, questionFrame, stopEvents } from '@/e2e/recorded-run'
 import { createWrapper } from '@/test-utils'
 import '@/test-utils/i18n-setup'
 import type { LiveRunState } from '@/types/api'
@@ -15,6 +15,7 @@ const EVENTS = eventsFor({ sessionId: SESSION, turnId: TURN })
 
 const mockHandlers: Record<string, ((msg: Frame) => void)[]> = {}
 const mockPost = jest.fn()
+const mockCancelRun = jest.fn()
 let mockRun: LiveRunState | null = null
 
 async function mockGet(path: string) {
@@ -58,6 +59,7 @@ jest.mock('@/services/ws-client', () => ({
 jest.mock('@/services/api-client', () => ({
   ...jest.requireActual('@/services/api-client'),
   getRunState: async () => mockRun,
+  cancelRun: (server: string, session: string) => mockCancelRun(server, session),
   createApiForServer: () => ({
     get: (path: string) => mockGet(path),
     getWithMeta: async (path: string) => ({ status: 200, body: await mockGet(path), etag: null }),
@@ -96,6 +98,11 @@ async function play(events: typeof EVENTS, from: number, to = events.length) {
     mockRun = foldRun(events.slice(0, i + 1))
     const frame = frameFor(events[i])
     await act(async () => {
+      const opened = events[i].type === 'gate_closed' ? events[i - 1] : events[i]
+      if (opened?.payload?.intent === 'question') {
+        const question = questionFrame(opened, events[i].type === 'gate_closed' ? 'resolved' : 'open')
+        for (const handler of mockHandlers.prompt_event ?? []) handler(question)
+      }
       for (const handler of [...(mockHandlers[frame.type] ?? [])]) handler(frame)
       await new Promise((resolve) => setTimeout(resolve, 0))
     })
@@ -105,12 +112,14 @@ async function play(events: typeof EVENTS, from: number, to = events.length) {
 const cardIds = (view: View) =>
   view.queryAllByTestId(/^attempt-card-/).map((card) => String(card.props.testID).replace('attempt-card-', ''))
 
+const QUESTION = EVENTS.findIndex(e => e.payload?.intent === 'question')
 const GATE_OPEN = EVENTS.findIndex((event) => event.type === 'gate_open')
 
 describe('the recorded build-feature run', () => {
   beforeEach(() => {
     for (const type of Object.keys(mockHandlers)) delete mockHandlers[type]
     mockPost.mockReset().mockResolvedValue({ ok: true })
+    mockCancelRun.mockReset().mockResolvedValue(undefined)
     mockRun = null
     __resetTriggerGuardForTests()
     __resetFailureReasonsForTests()
@@ -132,10 +141,20 @@ describe('the recorded build-feature run', () => {
     })
     expect(mockPost).toHaveBeenCalledWith(
       '/api/sessions/sess-build-feature/permission/answer',
-      expect.objectContaining({ optionIndex: 0, gateId: 'turn-build-feature-7d3acb3c-611f-453e-8610-99479074b1d8' }),
+      expect.objectContaining({ optionIndex: 0, gateId: EVENTS[GATE_OPEN].payload?.gateId }),
     )
 
-    await play(EVENTS, GATE_OPEN + 1)
+    await play(EVENTS, GATE_OPEN + 1, QUESTION + 1)
+    expect(view.getByText('Which database?')).toBeTruthy()
+    expect(view.queryByText('Chat about this')).toBeNull()
+    expect(view.getByText('Stop the run')).toBeTruthy()
+    await fireEvent.press(view.getByText('SQLite'))
+    await waitFor(() => expect(mockPost).toHaveBeenCalledWith(
+      '/api/sessions/sess-build-feature/prompt/answer',
+      expect.objectContaining({ responses: [{ questionId: 'database', optionIds: ['option-0'] }] }),
+    ))
+    await play(EVENTS, QUESTION + 1)
+    expect(view.queryByText('Which database?')).toBeNull()
     expect(view.queryByText(/^Is this spec right\?/)).toBeNull()
     expect(view.getByTestId('run-step-approve-spec').props.accessibilityLabel).toBe('approve-spec, Done')
     // Without a layout the list keeps to its first ten rows.
@@ -164,6 +183,33 @@ describe('the recorded build-feature run', () => {
     expect(view.getByText('check notes 4')).toBeTruthy()
     expect(view.getByText('weaver output 4')).toBeTruthy()
     expect(view.queryByTestId('multi-agent-working')).toBeNull()
+  })
+
+  it('submits free text with the question id even when there are no suggestions', async () => {
+    const view = await renderView()
+    const event = EVENTS[QUESTION]
+    await play([{ ...event, payload: { ...event.payload, options: ['Stop the run'] } }], 0)
+    expect(view.queryByText('Chat about this')).toBeNull()
+    expect(view.getByText('Stop the run')).toBeTruthy()
+    await fireEvent.press(view.getByText('Type something.'))
+    await fireEvent.changeText(view.getByTestId('question-other-input'), 'Postgres')
+    await fireEvent.press(view.getAllByLabelText('Send')[0])
+    await waitFor(() => expect(mockPost).toHaveBeenCalledWith(
+      '/api/sessions/sess-build-feature/prompt/answer',
+      expect.objectContaining({
+        promptId: questionFrame(event).prompt.promptId,
+        revision: 1, responses: [{ questionId: 'database', text: 'Postgres' }],
+      }),
+    ))
+  })
+
+  it('stops the run without answering the question', async () => {
+    const view = await renderView()
+    await play(EVENTS, QUESTION, QUESTION + 1)
+    expect(view.getByText('Type something.')).toBeTruthy()
+    await fireEvent.press(view.getByText('Stop the run'))
+    await waitFor(() => expect(mockCancelRun).toHaveBeenCalledWith('srv1', SESSION))
+    expect(mockPost).not.toHaveBeenCalled()
   })
 
   it('ends as stopped when the run is stopped at its decision', async () => {

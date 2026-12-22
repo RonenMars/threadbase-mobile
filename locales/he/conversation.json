@@ -188,6 +188,7 @@
     },
     "waitingForWorker": "ממתין ל-worker…",
     "outOfDate": "אין קשר עם ה-worker. ייתכן שהשלבים האלה לא מעודכנים.",
+    "stopQuestionRun": "עצור את ההרצה",
     "stopRun": "עצור את ההרצה",
     "stopFailed": "לא ניתן לעצור את ההרצה. בדוק את החיבור ונסה שוב.",
     "stopUnsupported": "ה-worker הזה לא יכול לעצור הרצה. סיים את הסשן במקום זאת.",

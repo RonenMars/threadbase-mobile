@@ -10,6 +10,7 @@ The plan is [feat-multi-flow-runs](https://github.com/RonenMars/threadbase/blob/
 - Step strip and one card per attempt. A check that sent the work back is marked as such, and a card opens that attempt's full output, read-only.
 - The run is read from the streamer on open and after a reconnect, and that answer wins over the live frames. Frames only move it forward in between.
 - Decision card with an optional note, on the options that take one.
+- Agent questions offer suggested answers, free text and Stop the run. Chat about this stays specific to terminal sessions.
 - Stop, a line saying how the run ended, and run again: from the start, or from the step where it ended.
 - Older streamer (no `flows`): Browse and the conversation work as before.
 
@@ -18,7 +19,7 @@ The plan is [feat-multi-flow-runs](https://github.com/RonenMars/threadbase/blob/
 The worker's recorded `build-feature` run, shipped in `@threadbase-sh/agent-types`, drives both checks through `e2e/recorded-run.js`:
 
 - `RecordedRun.test.tsx` replays it into the conversation view and reads back every attempt, the answered decision and the ending.
-- `e2e/multi_agent_flow_run.yaml` starts it on the mock server, answers the decision, then stops a second run.
+- `e2e/multi_agent_flow_run.yaml` starts it on the mock server, answers the spec decision and the database question, then stops a second run.
 
 ## Designed, not built
 

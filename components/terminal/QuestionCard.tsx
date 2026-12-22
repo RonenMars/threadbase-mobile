@@ -32,6 +32,8 @@ interface Props {
   onSubmitMulti?: (questionIndex: number, optionIndexes: number[]) => void
   /** Dismiss this prompt without answering (sends Esc, same as the stop-response action). */
   onCancel?: () => void
+  /** Stop a multi-agent run without ending the session. */
+  onStopRun?: () => void
   /** An answer is in flight. Locks the rows so a double-tap cannot send twice. */
   busy?: boolean
   /**
@@ -43,9 +45,7 @@ interface Props {
   /** Full-screen presentation: borderless, with larger question and option text. */
   large?: boolean
   /**
-   * "Type something." answer. With onChatAbout, the host's sign that the server
-   * answers both terminal rows; the card then draws them on a single-select,
-   * single-question structured card.
+   * "Type something." answer. Terminal questions also offer chat. Agent questions offer Stop.
    */
   onSubmitOther?: (questionIndex: number, text: string) => void
   /** "Chat about this": sent at once, like any other option. */
@@ -55,8 +55,8 @@ interface Props {
   formVerdict?: FormVerdict | null
 }
 
-export const QuestionCard = memo(function QuestionCard({ block, onSelect, onSubmitMulti, onCancel, busy = false, ghost = false, large = false, onSubmitOther, onChatAbout, onSubmitForm, formVerdict }: Props) {
-  const { t } = useTranslation('common')
+export const QuestionCard = memo(function QuestionCard({ block, onSelect, onSubmitMulti, onCancel, onStopRun, busy = false, ghost = false, large = false, onSubmitOther, onChatAbout, onSubmitForm, formVerdict }: Props) {
+  const { t } = useTranslation(['common', 'conversation'])
   const { styles, theme } = useThemedStyles(makeStyles)
   const q = block.questions[0]
   // Structured questions arrive unselected; PTY scrape and permission gates carry the cursor row.
@@ -100,7 +100,7 @@ export const QuestionCard = memo(function QuestionCard({ block, onSelect, onSubm
     .filter(({ option }) => block.source !== 'structured' || !isTerminalRow(option))
   const offerTerminalRows = (block.source === 'structured' || (block.source === 'prompt' && q.allowOther === true)) &&
     !q.multiSelect && block.questions.length === 1 &&
-    !block.unsupportedShape && onSubmitOther !== undefined && onChatAbout !== undefined
+    !block.unsupportedShape && onSubmitOther !== undefined && (onChatAbout !== undefined || onStopRun !== undefined)
 
   const pressStartY = useRef<number | null>(null)
 
@@ -340,7 +340,7 @@ export const QuestionCard = memo(function QuestionCard({ block, onSelect, onSubm
           {terminalChoice === 'other'
             ? textArea('question-other-input', t('question.otherPlaceholder'), canSendOther, handleSendOther, () => setTerminalChoice(null))
             : null}
-          {radioRow('chat', t('question.chatAboutThis'), terminalChoice === 'chat', handleChatAbout)}
+          {onChatAbout ? radioRow('chat', t('question.chatAboutThis'), terminalChoice === 'chat', handleChatAbout) : null}
         </>
       ) : null}
       {multiForm ? (
@@ -359,6 +359,17 @@ export const QuestionCard = memo(function QuestionCard({ block, onSelect, onSubm
         <Text style={styles.unsupported} testID="question-card-unsupported">{t('question.unsupportedShape')}</Text>
       ) : null}
       {ghost ? <Text style={styles.ghostNote}>{t('question.answerSent')}</Text> : null}
+      {onStopRun && !ghost ? (
+        <TouchableOpacity
+          style={styles.cancelButton}
+          onPress={onStopRun}
+          disabled={locked}
+          accessibilityRole="button"
+          accessibilityLabel={t('conversation:multiAgent.stopQuestionRun')}
+        >
+          <Text style={styles.cancelText}>{t('conversation:multiAgent.stopQuestionRun')}</Text>
+        </TouchableOpacity>
+      ) : null}
       {onCancel && !ghost ? (
         <TouchableOpacity
           style={styles.cancelButton}

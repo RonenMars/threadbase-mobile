@@ -132,3 +132,5 @@ appId: com.ronenmars.threadbase
 - assertVisible:
     id: "chat-message-input"
     text: "Tell me more about the eviction policy"
+# Clear this draft before another flow opens the same session.
+- eraseText

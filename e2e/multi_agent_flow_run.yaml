@@ -1,7 +1,7 @@
 # Maestro E2E — a multi-agent flow run
 # With the multiAgentSessions setting on, New session asks for a flow. The mock
 # server plays the worker's recorded build-feature run (e2e/recorded-run.js): it
-# stops at the decision on the spec, and an approval plays the rest to the end.
+# pauses for spec approval and then for the developer’s database question.
 # One attempt's output is opened and closed again. A second run in the same
 # session is stopped at its decision instead, and then run again.
 #
@@ -62,6 +62,19 @@ appId: com.ronenmars.threadbase
 - takeScreenshot: e2e/_artifacts/screenshots/multi-agent-flow-02-decision
 - tapOn:
     text: "Approve"
+- extendedWaitUntil:
+    visible:
+      text: "Which database\\?"
+    timeout: 15000
+# With the keyboard open, iOS reports the rows as visible even below the list.
+- swipe:
+    start: 50%, 48%
+    end: 50%, 27%
+    duration: 220
+- assertVisible: "Type something."
+- assertVisible: "Stop the run"
+- assertNotVisible: "Chat about this"
+- tapOn: "SQLite"
 - extendedWaitUntil:
     visible:
       text: "Run finished"

@@ -81,7 +81,7 @@ type CardState =
   | { prompt: QuestionBlock; key: string; phase: 'active' }
   | { prompt: QuestionBlock; key: string; phase: 'pending'; pendingSince: number }
 
-export function useActiveQuestionReducer(sessionId: string, ignorePromptContract = false, multiQuestion = false) {
+export function useActiveQuestionReducer(sessionId: string, multiAgent = false, multiQuestion = false) {
   const [card, setCard] = useState<CardState | null>(null)
   // Mirrors `card` so the transitions below can read what is on screen *now*
   // rather than what was on screen when their caller's closure was built. An
@@ -245,8 +245,8 @@ export function useActiveQuestionReducer(sessionId: string, ignorePromptContract
       commit(null)
       return
     }
-    accept(focused.promptId, mapPromptToBlock(focused, multiQuestion))
-  }, [accept, commit, multiQuestion])
+    accept(focused.promptId, mapPromptToBlock(focused, multiQuestion, multiAgent))
+  }, [accept, commit, multiQuestion, multiAgent])
 
   // A permission gate has the PTY focus whenever it coexists with a question.
   // Within either type, the latest normalized event wins.
@@ -272,13 +272,18 @@ export function useActiveQuestionReducer(sessionId: string, ignorePromptContract
     }
     if (msg.sessionId !== sessionId) return
     if (msg.type === 'prompt_snapshot' || msg.type === 'prompt_event') {
-      if (ignorePromptContract) return
-      promptContractSeen.current = true
+      if (!multiAgent) promptContractSeen.current = true
       const prompts = msg.type === 'prompt_snapshot' ? msg.prompts : [msg.prompt]
-      for (const prompt of prompts) applyPrompt(prompt)
+      for (const prompt of prompts) {
+        // Snapshots also retain closed questions. An old closure must not clear a newer decision.
+        if (multiAgent && (prompt.intent !== 'question' ||
+          (!isActionablePrompt(prompt) && !openPrompts.current.has(prompt.promptId)))) continue
+        applyPrompt(prompt)
+      }
       return
     }
     if (promptContractSeen.current) return
+    if (multiAgent && msg.type === 'permission' && openPrompts.current.size > 0) return
     if (msg.type === 'question') {
       if (dismissedKey.current === msg.toolUseId) return
       accept(msg.toolUseId, mapAskQuestionToBlock(msg.toolUseId, msg.questions))
@@ -293,7 +298,7 @@ export function useActiveQuestionReducer(sessionId: string, ignorePromptContract
       dismissedKey.current = null
       if (cardRef.current?.prompt.source === 'permission') commit(null)
     }
-  }, [accept, applyPrompt, commit, reset, sessionId, ignorePromptContract])
+  }, [accept, applyPrompt, commit, reset, sessionId, multiAgent])
 
   // `expectedKey` binds a clear that waited on a server reply to the card it was
   // issued for, the same way markPending binds an answer: without it, a reply
@@ -324,14 +329,13 @@ export function useActiveQuestionReducer(sessionId: string, ignorePromptContract
 // Public hook: subscribe to the session WS and feed messages into the reducer.
 // Mirrors the subscription pattern in hooks/useConversationStream.ts (same socket source).
 /**
- * `ignorePromptContract`: for sessions whose gates the streamer never puts in its
- * prompt registry (multi-agent sign-off). Their prompt_snapshot is always empty,
- * and honouring it would mute the legacy permission frame that is the gate.
+ * Multi-agent decisions keep their permission frames and retry notes.
+ * Only agent questions need the prompt contract, which also supports typed answers.
  */
-export function useActiveQuestion(serverId: string, sessionId: string, ignorePromptContract = false) {
+export function useActiveQuestion(serverId: string, sessionId: string, multiAgent = false) {
   const multiQuestion = useServersStore((s) => s.servers[serverId]?.serverInfo?.promptContract?.multiQuestion === true)
   const { question, questionKey, phase, onMessage, clear, reset, resetAndUnsuppress, markPending, expireIfStale } =
-    useActiveQuestionReducer(sessionId, ignorePromptContract, multiQuestion)
+    useActiveQuestionReducer(sessionId, multiAgent, multiQuestion)
   const isFocused = useIsFocused()
   const blurredRef = useRef(false)
 

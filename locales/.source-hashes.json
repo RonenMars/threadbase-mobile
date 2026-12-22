@@ -323,6 +323,7 @@
   "conversation.json:multiAgent.attemptState.failed": "09fef5d8d9a3",
   "conversation.json:multiAgent.waitingForWorker": "917032d6e1e6",
   "conversation.json:multiAgent.outOfDate": "2892c2a3db15",
+  "conversation.json:multiAgent.stopQuestionRun": "83d35853937f",
   "conversation.json:multiAgent.stopRun": "3fa97baa2768",
   "conversation.json:multiAgent.stopFailed": "df7f481fabab",
   "conversation.json:multiAgent.stopUnsupported": "e4510ebdec30",
