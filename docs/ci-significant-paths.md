@@ -102,6 +102,10 @@ Native / deploy pipeline:
 - `Gemfile` — Ruby deps for Fastlane + CocoaPods
 - `patches/` — patch-package fixes applied to node_modules on install (e.g. iOS build fixes for vendored native/Swift sources); a patch can go stale or start/stop applying without any package.json change
 
+Desktop:
+
+- `src-tauri/` — the Tauri 2 desktop shell (`tauri.conf.json`, `Cargo.toml`, `Cargo.lock`, icons, Rust entry point) that packages the Expo Web export; see [`desktop-tauri.md`](./desktop-tauri.md). Its `target/` and `gen/` outputs are gitignored
+
 ## Does NOT affect (excluded from the trigger list)
 
 - Docs / notes: `docs/`, `README.md`, `DESIGN.md`, `CLAUDE.md`, `AGENTS.md`,

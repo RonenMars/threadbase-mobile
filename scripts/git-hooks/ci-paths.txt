@@ -57,3 +57,6 @@ fastlane/
 eas.json
 Gemfile
 patches/
+
+# desktop (Tauri shell around the Expo Web export)
+src-tauri/
