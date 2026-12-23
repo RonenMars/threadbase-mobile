@@ -1,4 +1,4 @@
-import React, { useCallback, useState, useEffect, useMemo, useRef } from 'react'
+import React, { useCallback, useDeferredValue, useState, useEffect, useMemo, useRef } from 'react'
 import {
   View,
   Text,
@@ -531,6 +531,10 @@ export default function SessionDetailScreen() {
   const fallbackServerId = useServersStore((s) => s.activeServerIds[0] ?? '')
   const serverId = server || fallbackServerId
   const { sessionView, setSessionView } = useSettingsStore()
+  // Swapping surfaces mounts a full transcript or terminal. Rendering the swap from
+  // the deferred value lets the view chip's click paint first (INP); a zustand write
+  // ignores startTransition, so the store update alone would render synchronously.
+  const deferredSessionView = useDeferredValue(sessionView)
   const [forceRawTerminal, setForceRawTerminal] = useState(false)
 
   useEffect(() => {
@@ -1380,21 +1384,22 @@ export default function SessionDetailScreen() {
   // for REST so history resolves; fall back to conversationId for Claude / pre-bind.
   const historyConversationId = session.boundConversationId ?? session.conversationId
   const hasConversationId = !!historyConversationId
-  const renderMode = preferRawTerminal({
-    sessionView: forceRawTerminal ? 'terminal' : sessionView,
-    hasConversationId,
-    // Message count is owned by LiveConversationView; session-level routing
-    // only gates on preference, conversation id, and parse confidence.
-    conversationMessageCount: forceRawTerminal ? 0 : 1,
-    ptyVisibleLineCount: streamPreviewLines.length,
-    parseConfidence,
-  })
-  const showTerminalSurface =
-    sessionView === 'terminal' ||
+  const isTerminalSurface = (view: typeof sessionView) =>
+    view === 'terminal' ||
     !hasConversationId ||
     forceRawTerminal ||
     parseConfidence === 'low' ||
-    renderMode.mode === 'terminal'
+    preferRawTerminal({
+      sessionView: forceRawTerminal ? 'terminal' : view,
+      hasConversationId,
+      // Message count is owned by LiveConversationView; session-level routing
+      // only gates on preference, conversation id, and parse confidence.
+      conversationMessageCount: forceRawTerminal ? 0 : 1,
+      ptyVisibleLineCount: streamPreviewLines.length,
+      parseConfidence,
+    }).mode === 'terminal'
+  const showTerminalSurface = isTerminalSurface(sessionView)
+  const renderTerminalSurface = isTerminalSurface(deferredSessionView)
   const viewModeLabel = showTerminalSurface
     ? t('session.viewModeTerminal')
     : t('session.viewModeChat')
@@ -1513,7 +1518,7 @@ export default function SessionDetailScreen() {
               <ExternalSessionNotifyToggle serverId={serverId} conversationId={id} />
             ) : null}
             <View style={showReconnectLoader ? [styles.flex, styles.staleContent] : styles.flex}>
-            {showTerminalSurface ? (
+            {renderTerminalSurface ? (
               <TerminalView
                 serverId={serverId}
                 sessionId={id}
