@@ -75,6 +75,7 @@ import { SubagentSection } from '@/components/conversation/SubagentSection'
 import { TerminalView } from '@/components/terminal/TerminalView'
 import { ProgressBar } from '@/components/ui/ProgressBar'
 import { clientLog } from '@/lib/clientLog'
+import { backSwipeTrace } from '@/lib/sendTrace'
 import { buildSharedInfoFields, sessionInfoSubject } from '@/lib/infoFields'
 import { sessionAdditionalPaths } from '@/lib/additionalPaths'
 import { useSessionLeaveGuard } from '@/hooks/useSessionLeaveGuard'
@@ -732,7 +733,9 @@ export default function SessionDetailScreen() {
     })
   useEffect(() => {
     navigation.setOptions({ gestureEnabled: !swipeBackBlocked })
+    backSwipeTrace('gesture.setOptions', { gestureEnabled: !swipeBackBlocked })
   }, [navigation, swipeBackBlocked])
+  useEffect(() => navigation.addListener('blur', () => backSwipeTrace('nav.blur', {})), [navigation])
   const setSkipLeaveNotice = useSettingsStore((s) => s.setSkipLeaveNotice)
   // Stable, because the notice's countdown effect restarts whenever it changes.
   const leaveFromNotice = useCallback(

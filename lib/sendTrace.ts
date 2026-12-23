@@ -7,7 +7,7 @@
 // reaches JS) and UI-thread work after the commit. The nested requestAnimationFrame
 // after the first commit is only a proxy for "painted".
 
-import { logSendTapTrace, startSendTapSpan } from '@/services/sentry'
+import { logBackSwipeTrace, logSendTapTrace, startSendTapSpan } from '@/services/sentry'
 
 const ENABLED = process.env.EXPO_PUBLIC_BUILD_CHANNEL === 'QA'
 
@@ -203,4 +203,11 @@ function finish(reason: 'window' | 'superseded') {
       `  JS-thread stalls (${w.stalls.length}):\n${stallLines.join('\n')}\n`,
   )
   logSendTapTrace(fields)
+}
+
+/** QA-only: why the iOS edge-swipe back does or does not fire. Console line plus a Sentry log. */
+export function backSwipeTrace(event: string, fields: Record<string, string | number | boolean>) {
+  if (!ENABLED) return
+  console.log(`[back-trace] +${Math.round(now())}ms ${event} ${JSON.stringify(fields)}`)
+  logBackSwipeTrace(event, fields)
 }

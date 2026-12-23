@@ -723,6 +723,15 @@ export function logSendTapTrace(fields: Record<string, number>): void {
   }
 }
 
+export function logBackSwipeTrace(event: string, fields: Record<string, string | number | boolean>): void {
+  if (!isHistoryPayloadTracingEnabled()) return
+  try {
+    Sentry.logger.info('back.swipe_trace', { event, ...fields })
+  } catch {
+    // Diagnostics must never interrupt navigation.
+  }
+}
+
 export function isApiPayloadDiagnosticsEnabled(): boolean {
   return sdkReady && diagnosticsEnabled
 }

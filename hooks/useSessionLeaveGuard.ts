@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Platform } from 'react-native'
 import { usePreventRemove } from 'expo-router/react-navigation'
 import { clientLog } from '@/lib/clientLog'
+import { backSwipeTrace } from '@/lib/sendTrace'
 import {
   applySessionLeaveAction,
   coerceSessionLeaveAction,
@@ -257,8 +258,18 @@ export function useSessionLeaveGuard(opts: {
       (!isPending &&
         Boolean(sessionId) &&
         decideSessionLeave({ session, setting: leaveSetting, promptsAtEntry, skipNotice }).kind !== 'none'))
+  useEffect(() => {
+    backSwipeTrace('guard.blocked', {
+      blocked: shouldPreventRemove,
+      status: session?.status ?? 'none',
+      ptyAttached: session?.ptyAttached === true,
+      setting: leaveSetting,
+      phase: leavePhase,
+    })
+  }, [shouldPreventRemove, session?.status, session?.ptyAttached, leaveSetting, leavePhase])
   usePreventRemove(shouldPreventRemove, ({ data }) => {
     if (!sessionId) return
+    backSwipeTrace('preventRemove.hit', { action: data.action.type, status: sessionRef.current?.status ?? 'none' })
 
     clientLog.info('liveNav', 'preventRemove', {
       sessionId,
