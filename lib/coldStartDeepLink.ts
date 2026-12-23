@@ -73,10 +73,26 @@ export function sessionRouteFromUrl(url: string | null | undefined): SessionRout
  * request is made — and the session screen then reads that as "Session not
  * found". Without the server param the screen uses the default server instead.
  */
+export interface NotificationData {
+  sessionId?: string
+  serverId?: string
+  kind?: string
+  requestId?: string
+}
+
+type TapRoute = SessionRoute | { requestId: string; sessionId?: never; path: Href; serverId?: string }
+
 export function sessionRouteFromNotificationData(
-  data: { sessionId?: string; serverId?: string },
+  data: NotificationData,
   isKnownServer?: (serverId: string) => boolean,
-): SessionRoute | null {
+): TapRoute | null {
+  if (data.kind === 'run_request') {
+    const { requestId, serverId } = data
+    if (typeof requestId !== 'string' || !/^[\w-]+$/.test(requestId)) return null
+    if (serverId && (typeof serverId !== 'string' || (isKnownServer && !isKnownServer(serverId)))) return null
+    const suffix = serverId ? `&server=${encodeURIComponent(serverId)}` : ''
+    return { requestId, serverId, path: `/run-request?id=${requestId}${suffix}` }
+  }
   if (!data.sessionId) return null
   const serverId = data.serverId && isKnownServer && !isKnownServer(data.serverId) ? undefined : data.serverId
   return route(data.sessionId, serverId)
@@ -85,7 +101,7 @@ export function sessionRouteFromNotificationData(
 /** What the OS hands back when the app is launched by a tap. */
 export interface ColdStartLaunch {
   url: string | null
-  notificationData: { sessionId?: string; serverId?: string } | null
+  notificationData: NotificationData | null
 }
 
 /**
@@ -96,7 +112,7 @@ export interface ColdStartLaunch {
 export function resolveColdStartRoute(
   launch: ColdStartLaunch,
   isKnownServer?: (serverId: string) => boolean,
-): SessionRoute | null {
+): TapRoute | null {
   return (
     sessionRouteFromUrl(launch.url) ??
     (launch.notificationData
@@ -116,11 +132,12 @@ export const TAP_STATUS_TIMEOUT_MS = 3000
  * keeps the session route; the session screen applies the same rule
  * (`historyConversationIdFor`) when its own fetch lands.
  */
-export async function resolveTapRoute(
-  target: SessionRoute,
+export async function resolveTapRoute<T extends TapRoute>(
+  target: T,
   fetchSession: (sessionId: string, serverId: string) => Promise<Parameters<typeof historyConversationIdFor>[0]>,
   timeoutMs = TAP_STATUS_TIMEOUT_MS,
-): Promise<SessionRoute> {
+): Promise<T> {
+  if ('requestId' in target) return target
   const { serverId } = target
   if (!serverId) return target
   let timer: ReturnType<typeof setTimeout> | undefined

@@ -25,6 +25,7 @@ import { SessionNamesSyncer } from '@/hooks/useSessionName'
 import { useShallow } from 'zustand/react/shallow'
 import { ProjectHubList } from '@/components/sessions/hub/ProjectHubList'
 import { TreeSessionsList } from '@/components/sessions/tree/TreeSessionsList'
+import { StartApprovals } from '@/components/sessions/now/StartApprovalCard'
 import { NowList } from '@/components/sessions/now/NowList'
 import { ChromeBackdrop } from '@/components/sessions/shared/ChromeBackdrop'
 import { SearchInput } from '@/components/shared/SearchInput'
@@ -597,6 +598,7 @@ export function ProjectsHub() {
   const listHeader = (
     <>
       <QuickAccessStrip />
+      <StartApprovals />
 
       {/* Shown while server is scanning/indexing conversations on first boot */}
       <ServerIndexingBanner />
