@@ -106,6 +106,7 @@ export type WSMessage =
     }
   | { type: 'host_pressure_cleared'; updatedAt: string }
   // The server's shared saved-items list changed. Additive.
+  | { type: 'run_request_changed'; requestId: string }
   | { type: 'saved_items_changed'; revision: number }
   | { type: 'conversation_event'; sessionId: string; line: string }
   // Multi-agent turn output. Only `stage: 'done'` is the answer the user sees;

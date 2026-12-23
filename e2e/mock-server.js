@@ -300,6 +300,8 @@ function stopRun() {
   stopEvents(runSession.sent).forEach(sendRunEvent)
 }
 
+let pendingStart = null
+
 async function handleRequest(req, res) {
   const method = req.method
   const host = req.headers.host ?? 'localhost'
@@ -359,6 +361,33 @@ async function handleRequest(req, res) {
   // "invalid credentials" path (any other non-empty token is accepted).
   if (bearerToken === '' || bearerToken === 'wrong-token-000') {
     return json(res, 401, { error: 'Unauthorized' })
+  }
+
+  if (method === 'POST' && p === '/__test__/run-request') {
+    const { clear } = await readJsonBody(req)
+    pendingStart = clear ? null : {
+      requestId: 'review-demo',
+      status: 'awaiting_approval',
+      projectPath: '/workspace/demo',
+      message: 'Review the release notes',
+      expiresAt: Date.now() + 1800000,
+      flow: { name: 'review' },
+      definition: {
+        name: 'review',
+        steps: [{ id: 'read', kind: 'agent', role: 'reviewer', instructions: 'Check the version number.' }],
+      },
+    }
+    broadcast({ type: 'run_request_changed', requestId: 'review-demo' })
+    return json(res, 200, { ok: true })
+  }
+
+  if (method === 'GET' && p === '/api/run-requests') {
+    return json(res, 200, { requests: pendingStart ? [pendingStart] : [] })
+  }
+
+  // The Maestro setup signs in with a shared key.
+  if (method === 'POST' && p === '/api/run-requests/review-demo/answer') {
+    return json(res, 403, { code: 'PAIRED_DEVICE_REQUIRED' })
   }
 
   if (method === 'GET' && p === '/api/flows') {
