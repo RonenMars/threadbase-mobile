@@ -692,6 +692,37 @@ export function logHistoryPayload(fields: Record<string, number>): void {
   }
 }
 
+/** Send-tap timing for QA builds: one log line, one span, one metric per tracked phase. */
+export function startSendTapSpan(): (attributes: Record<string, number>) => void {
+  if (!isHistoryPayloadTracingEnabled()) return () => {}
+  try {
+    const span = Sentry.startInactiveSpan({ name: 'send.tap', op: 'ui.action.send', forceTransaction: true })
+    return (attributes) => {
+      try {
+        span.setAttributes(attributes)
+        span.end()
+      } catch {
+        // Diagnostics must never interrupt sending.
+      }
+    }
+  } catch {
+    return () => {}
+  }
+}
+
+export function logSendTapTrace(fields: Record<string, number>): void {
+  if (!isHistoryPayloadTracingEnabled()) return
+  try {
+    const numeric = Object.fromEntries(Object.entries(fields).filter(([, value]) => Number.isFinite(value)))
+    Sentry.logger.info('send.tap_trace', numeric)
+    for (const [name, value] of Object.entries(numeric)) {
+      if (name.endsWith('_ms')) Sentry.metrics.distribution(`send.${name}`, value, { unit: 'millisecond' })
+    }
+  } catch {
+    // Diagnostics must never interrupt sending.
+  }
+}
+
 export function isApiPayloadDiagnosticsEnabled(): boolean {
   return sdkReady && diagnosticsEnabled
 }

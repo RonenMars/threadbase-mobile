@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import {
   Alert,
   StyleSheet,
@@ -50,6 +50,14 @@ import { preferRawTerminal } from '@/lib/renderConfidence'
 import { deriveSessionPresentation, isWorkingTurn } from '@/lib/sessionPresentation'
 import { RenderErrorBoundary } from '@/components/RenderErrorBoundary'
 import { SESSION_HISTORY_MAX_BYTES } from '@/constants/sessionHistory'
+import {
+  SEND_TRACE_LIVE_VIEW,
+  sendTapCommit,
+  sendTapMark,
+  sendTapMemo,
+  sendTapNow,
+  sendTapRender,
+} from '@/lib/sendTrace'
 import { useInitialScrollToEnd } from '@/hooks/useInitialScrollToEnd'
 import { CHAT_ANCHOR, MESSAGE_LIST_PROPS, useVirtualizedMessageList } from '@/hooks/useVirtualizedMessageList'
 import { generateUUID } from '@/services/device-id'
@@ -145,6 +153,10 @@ export function LiveConversationView({
   const qc = useQueryClient()
   const router = useRouter()
   const isFocused = useIsFocused()
+  sendTapRender(SEND_TRACE_LIVE_VIEW)
+  useLayoutEffect(() => {
+    sendTapCommit(SEND_TRACE_LIVE_VIEW)
+  })
   const leaveToHome = useCallback(() => router.replace('/'), [router])
   const [showJumpToLatest, setShowJumpToLatest] = useState(false)
   // A turn finished while the reader was scrolled away from the tail.
@@ -196,6 +208,7 @@ export function LiveConversationView({
   // change, so a fresh array from e.g. the jump-to-latest FAB toggling
   // snapped a reader who had scrolled up a few lines back to the tail.
   const { allMessages, queuedIds, thinkingMessageLines } = useMemo(() => {
+    const memoStart = sendTapNow()
     const historicalMessages: Message[] = data?.messages ?? []
     // Historical carries a server message_index; live WS messages do not (yet —
     // real indexes arrive with the WS-resume follow-up). Order historical by
@@ -242,7 +255,7 @@ export function LiveConversationView({
     // Order: historical → optimistic user bubble → live WS messages → queued sends.
     // Dedup by uuid, messageIndex, then id (shared with the read-only conversation view).
     // newLive above is recomputed inside the helper — kept local here only for the echo matching.
-    return {
+    const result = {
       allMessages: [
         ...foldAnsweredQuestions(resolveToolNames(mergeLiveMessages(orderedHistorical, liveMessages, inline))),
         ...queued,
@@ -250,6 +263,17 @@ export function LiveConversationView({
       queuedIds: new Set(queued.map((m) => m.id)),
       thinkingMessageLines: liveAssistantLines,
     }
+    sendTapMemo(
+      {
+        ms: sendTapNow() - memoStart,
+        historical: historicalMessages.length,
+        live: liveMessages.length,
+        pending: stillPending.length,
+        out: result.allMessages.length,
+      },
+      { history: data?.messages, liveMessages, pendingSends, queuedSendIds, turnInFlight },
+    )
+    return result
   }, [data?.messages, liveMessages, pendingSends, queuedSendIds, turnInFlight])
 
   // Keep session status fresh: subscribe to WS session_update so the cache
@@ -261,6 +285,7 @@ export function LiveConversationView({
     if (!client) return
     return client.on('session_update', (msg) => {
       if (msg.type !== 'session_update' || msg.session?.id !== sessionId) return
+      sendTapMark('ws.session_update', msg.session.status)
       // Merge, never replace: effort/permissionMode/model are REST-only and absent from
       // every frame. Merging also makes a field latch when a frame omits it, so a field
       // that must clear needs an explicit null from the server (threadbase-streamer#538).
@@ -430,15 +455,18 @@ export function LiveConversationView({
   // attachment @refs. Composer text/attachments stay until this resolves —
   // a failed send must not wipe what the user typed.
   const send = async (payload: string, optimisticText: string) => {
+    sendTapMark('send.enter')
     if (!isConnected()) {
       Alert.alert(t('connection.notConnectedTitle'), t('connection.notConnectedMessage'))
       throw new Error('not-connected')
     }
     markSessionUsed(sessionId)
+    sendTapMark('send.markSessionUsed')
     // Sending is a return to the conversation: re-arm the pin so the tail is
     // chased through the optimistic row's and the thinking bubble's layout.
     repin()
     jumpToLatest()
+    sendTapMark('send.repinAndJump')
     let optimisticId: string | undefined
     let clientMessageId: string | undefined
     if (optimisticText) {
@@ -450,10 +478,14 @@ export function LiveConversationView({
       sawRunning.current = false
       setAwaitingTurn(true)
     }
+    sendTapMark('send.optimisticSet')
     try {
+      sendTapMark('post.start')
       await sendInput.mutateAsync(clientMessageId ? { input: payload, clientMessageId } : payload)
+      sendTapMark('post.done')
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success)
     } catch (err) {
+      sendTapMark('post.failed')
       if (optimisticId) {
         setPendingSends((prev) => prev.filter((m) => m.id !== optimisticId))
       }

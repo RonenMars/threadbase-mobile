@@ -5,6 +5,7 @@ import type { QuestionAnswers, Session } from '@/types/api'
 import type { ResumeConversationResponse } from '@/types/projectChat'
 import { normalizeResumeResponse } from '@/utils/normalizeResumeResponse'
 import { NoteUnsupportedError } from '@/utils/permissionAnswerKeys'
+import { sendTapMark } from '@/lib/sendTrace'
 
 /** Normalised result of a successful resume, ready for cache-seed + navigation. */
 export interface ResumeResult {
@@ -42,6 +43,7 @@ export function useSessionActions(serverId: string, sessionId: string) {
     onSuccess: () => {
       // Session status is updated via WS session_update in _layout.tsx — no invalidate needed.
       // Catch up on any terminal_output the WS missed while connecting/reconnecting.
+      sendTapMark('post.onSuccess.invalidate')
       qc.invalidateQueries({ queryKey: ['terminal-output', serverId, sessionId] })
     },
   })

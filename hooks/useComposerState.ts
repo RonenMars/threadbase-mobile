@@ -23,6 +23,7 @@ import { AuthError, NetworkError, NotFoundError } from '@/services/api-client'
 import type { SlashCommand } from '@/constants/slashCommands'
 import { escapeMentionPath } from '@/lib/mentionToken'
 import { quoteAsMarkdown } from '@/lib/messageText'
+import { sendTapMark } from '@/lib/sendTrace'
 
 export interface UseComposerStateOptions {
   serverId: string
@@ -136,12 +137,16 @@ export function useComposerState({ serverId, sessionId, onSend }: UseComposerSta
   }
 
   const sendAndReset = async (payload: string, optimisticText: string): Promise<boolean> => {
-    if (sendingRef.current) return false
+    if (sendingRef.current) {
+      sendTapMark('composer.refused.alreadySending')
+      return false
+    }
     // react-query pauses a mutation while onlineManager reads offline, and a paused
     // mutateAsync never settles: the composer keeps its text, sendingRef stays set, and the
     // send replays later on reconnect. NetInfo and the WebSocket can disagree after a
     // foreground, so refuse here instead of awaiting a send that cannot start.
     if (!onlineManager.isOnline()) {
+      sendTapMark('composer.refused.offline')
       Alert.alert(
         tConversation('connection.notConnectedTitle'),
         tConversation('connection.notConnectedMessage'),
@@ -152,11 +157,15 @@ export function useComposerState({ serverId, sessionId, onSend }: UseComposerSta
     // Every send path lands here. The transcript is already in the payload, so any
     // later recognition result would only refill the composer being cleared.
     if (voice.listening) voice.cancel()
+    sendTapMark('composer.sendAndReset')
     try {
       await onSend(payload, optimisticText)
+      sendTapMark('composer.onSend.resolved')
       resetComposer()
+      sendTapMark('composer.reset')
       return true
     } catch {
+      sendTapMark('composer.send.failed')
       return false
     } finally {
       sendingRef.current = false

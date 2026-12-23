@@ -29,6 +29,7 @@ import { narrowConversationLiveness } from '@/lib/externalSession'
 import { cliPromptText } from '@/lib/cliPromptText'
 import { isCodexInjectedContext } from '@/lib/codexInjectedContext'
 import { isTaskNotification } from '@/lib/taskNotificationContext'
+import { sendTapMark } from '@/lib/sendTrace'
 import { inheritedHistorySeam, type RawInheritedHistory } from '@/utils/inheritedHistory'
 
 // The Go server returns snake_case SessionMeta objects in a plain array.
@@ -723,6 +724,7 @@ export function useConversation(
       const now = Date.now()
       if (!canTrigger(queryKeyHash, now)) return
       stampTrigger(queryKeyHash, now) // stamp once per drain, at the start
+      sendTapMark('drain.runDelta')
 
       // Drain: sequential after_index hops until has_more_newer is false or an
       // empty page returns. First hop uses the { resume } param from

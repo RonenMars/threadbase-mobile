@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react'
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   View,
@@ -41,6 +41,7 @@ import type { SkillEntry } from '@/lib/slashToken'
 import { useTheme } from '@/contexts/ThemeContext'
 import { font, spacing, type Theme } from '@/constants/theme'
 import { layoutDirectionStyle, ltrContentStyle, textDirectionStyle, useAppDirection, useDirectionStyle } from '@/lib/rtl'
+import { SEND_TRACE_COMPOSER, sendTapCommit, sendTapMark, sendTapRender, sendTapStart } from '@/lib/sendTrace'
 
 export interface ChatComposerProps {
   value: string
@@ -239,6 +240,11 @@ export function ChatComposer({
     if (!expanded && Platform.OS === 'android') minimizeIfPending()
   }, [expanded, minimizeIfPending])
 
+  sendTapRender(SEND_TRACE_COMPOSER)
+  useLayoutEffect(() => {
+    sendTapCommit(SEND_TRACE_COMPOSER)
+  })
+
   const hasContent = value.trim().length > 0 || attachments.length > 0
 
   // Both send buttons funnel through here — the inline one and the one in the
@@ -247,7 +253,10 @@ export function ChatComposer({
   // user keeps composing (keyboard decision D1, docs/audits/composer-keyboard/).
   const handleSend = () => {
     if (disabled || sendDisabled || !hasContent) return
+    sendTapStart(value.length, attachments.length)
+    sendTapMark('composer.enter')
     onSend()
+    sendTapMark('composer.onSend.returned')
   }
 
   // Web: Enter sends and Shift+Enter keeps the textarea's newline, as in any desktop chat.
