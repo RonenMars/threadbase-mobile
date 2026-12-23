@@ -62,7 +62,7 @@ import { useEndSession } from '@/hooks/useEndSession'
 import { hostPressureServerName } from '@/utils/hostPressureCopy'
 import { useLoadingStateStore } from '@/stores/loading-state'
 import { useNavLockStore } from '@/stores/navLock'
-import { useLiveInstanceCount } from '@/lib/openTrace'
+import { useLiveInstanceCount, startOpenTrace, finishOpenTrace } from '@/lib/openTrace'
 import { rememberFocusedPath } from '@/lib/openLiveSurface'
 import { useSessionNamesStore } from '@/stores/sessionNames'
 import { useRenameSession } from '@/hooks/useSessionName'
@@ -75,7 +75,7 @@ import { SubagentSection } from '@/components/conversation/SubagentSection'
 import { TerminalView } from '@/components/terminal/TerminalView'
 import { ProgressBar } from '@/components/ui/ProgressBar'
 import { clientLog } from '@/lib/clientLog'
-import { backSwipeTrace } from '@/lib/sendTrace'
+import { backSwipeTrace, startStallWatch } from '@/lib/sendTrace'
 import { buildSharedInfoFields, sessionInfoSubject } from '@/lib/infoFields'
 import { sessionAdditionalPaths } from '@/lib/additionalPaths'
 import { useSessionLeaveGuard } from '@/hooks/useSessionLeaveGuard'
@@ -736,6 +736,16 @@ export default function SessionDetailScreen() {
     backSwipeTrace('gesture.setOptions', { gestureEnabled: !swipeBackBlocked })
   }, [navigation, swipeBackBlocked])
   useEffect(() => navigation.addListener('blur', () => backSwipeTrace('nav.blur', {})), [navigation])
+  useEffect(() => startStallWatch('session'), [])
+  // Render-phase start, so the history query's first marks are not dropped; see app/conversation/[id].tsx.
+  const tracedIdRef = useRef<string | null>(null)
+  /* eslint-disable react-hooks/refs -- render-phase probe start */
+  if (id && tracedIdRef.current !== id) {
+    tracedIdRef.current = id
+    startOpenTrace(id)
+  }
+  /* eslint-enable react-hooks/refs */
+  useEffect(() => () => finishOpenTrace('unmount'), [id])
   const setSkipLeaveNotice = useSettingsStore((s) => s.setSkipLeaveNotice)
   // Stable, because the notice's countdown effect restarts whenever it changes.
   const leaveFromNotice = useCallback(

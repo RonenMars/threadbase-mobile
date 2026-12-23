@@ -58,6 +58,7 @@ import {
   sendTapNow,
   sendTapRender,
 } from '@/lib/sendTrace'
+import { mark as traceMark, finishOpenTrace } from '@/lib/openTrace'
 import { useInitialScrollToEnd } from '@/hooks/useInitialScrollToEnd'
 import { CHAT_ANCHOR, MESSAGE_LIST_PROPS, useVirtualizedMessageList } from '@/hooks/useVirtualizedMessageList'
 import { generateUUID } from '@/services/device-id'
@@ -188,6 +189,14 @@ export function LiveConversationView({
     maxBytes: SESSION_HISTORY_MAX_BYTES,
     drainEnabled: isFocused,
   })
+  const historyRows = data?.messages.length ?? 0
+  const historyDrawnRef = useRef(false)
+  useEffect(() => {
+    if (historyRows === 0 || historyDrawnRef.current) return
+    historyDrawnRef.current = true
+    traceMark('listDrawn', `${historyRows} history rows committed`)
+    finishOpenTrace('listDrawn')
+  }, [historyRows])
   const inheritedHistory = data?.inheritedHistory
   // Matched against the rendered rows, so the seam appears as soon as the page
   // carrying the boundary message loads.

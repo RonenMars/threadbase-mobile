@@ -211,3 +211,16 @@ export function backSwipeTrace(event: string, fields: Record<string, string | nu
   console.log(`[back-trace] +${Math.round(now())}ms ${event} ${JSON.stringify(fields)}`)
   logBackSwipeTrace(event, fields)
 }
+
+/** QA-only: logs every JS-thread block of STALL_MS or more while a screen is mounted. Returns the stop function. */
+export function startStallWatch(screen: string): () => void {
+  if (!ENABLED) return () => {}
+  let last = now()
+  const id = setInterval(() => {
+    const t = now()
+    const blocked = t - last - TICK_MS
+    last = t
+    if (blocked >= STALL_MS) backSwipeTrace('stall', { screen, ms: Math.round(blocked) })
+  }, TICK_MS)
+  return () => clearInterval(id)
+}
