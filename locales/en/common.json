@@ -1,4 +1,15 @@
 {
+  "approval": {
+    "title": "Review run request",
+    "decision": "Decision",
+    "expires": "Expires at {{time}}",
+    "pair": "Pair this device to approve or refuse runs.",
+    "approve": "Approve",
+    "refuse": "Refuse",
+    "error": "Could not update the request. Try again.",
+    "failed": "The run could not start.",
+    "closed": "This request is no longer pending."
+  },
   "button": {
     "cancel": "Cancel",
     "confirm": "Confirm",

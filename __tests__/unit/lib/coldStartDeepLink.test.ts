@@ -87,6 +87,18 @@ describe('conversationPathFromUrl', () => {
 })
 
 describe('sessionRouteFromNotificationData', () => {
+  it('opens the matching approval without a session lookup on warm and cold taps', async () => {
+    const data = { kind: 'run_request', requestId: 'req-A', serverId: 'srv-1' }
+    const warm = sessionRouteFromNotificationData(data)
+    expect(warm?.path).toBe('/run-request?id=req-A&server=srv-1')
+    expect(resolveColdStartRoute({ url: null, notificationData: data })).toEqual(warm)
+    const lookup = jest.fn()
+    if (warm) expect(await resolveTapRoute(warm, lookup)).toEqual(warm)
+    expect(lookup).not.toHaveBeenCalled()
+    expect(sessionRouteFromNotificationData(data, () => false)).toBeNull()
+    expect(sessionRouteFromNotificationData({ ...data, requestId: '../' })).toBeNull()
+  })
+
   it('builds the same route from payload fields', () => {
     expect(sessionRouteFromNotificationData({ sessionId: 'abc', serverId: 'srv-1' })).toEqual({
       sessionId: 'abc',
