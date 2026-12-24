@@ -14,7 +14,8 @@ import {
   clearDeviceStaticKey,
   pairMessage1Payload,
 } from '@/services/e2ee/pair-handshake'
-import { canHoldDeviceStaticKey } from '@/services/e2ee/device-key'
+import { canHoldDeviceStaticKey, loadDeviceStaticKey } from '@/services/e2ee/device-key'
+import { TICKETED_SOCKET_REQUIRES_SUBPROTOCOL } from '@/services/e2ee/ticketed-socket'
 import { invalidateRestContext } from '@/services/e2ee/rest-session'
 import { HEADER_RELAY_ERROR } from '@/services/e2ee/context'
 import { FIRST_ADDRESS_TIMEOUT_MS, isRelayRoute } from '@/services/server-addresses'
@@ -309,6 +310,12 @@ export async function exchangeToken({
     )
   }
 
+  // Track whether this pairing attempt minted a fresh key so a later refusal
+  // clears only a key this attempt created and never erases a retained identity.
+  const hadExistingDeviceKey = serverPublicKey
+    ? (await loadDeviceStaticKey(serverId)) !== null
+    : false
+
   // Before the timeout starts, because it writes this device's static key to
   // the Keychain and that write is not part of the request's budget.
   let started: Awaited<ReturnType<typeof beginPairHandshake>>
@@ -486,7 +493,7 @@ export async function exchangeToken({
   // unauthenticated value win.
   if (started.ok) {
     const reply = await readPairHandshakeReply(started.handshake, body?.e2ee)
-    if (!HAS_SECURE_KEYCHAIN) {
+    if (TICKETED_SOCKET_REQUIRES_SUBPROTOCOL) {
       await assertWebServerAcceptsSealedSocket({
         id: serverId,
         url: trimmedUrl,
@@ -494,6 +501,7 @@ export async function exchangeToken({
         deviceToken: reply.deviceToken,
         serverPublicKey,
         requireEncryption: true,
+        createdDeviceKey: !hadExistingDeviceKey,
       })
     }
     return {
@@ -590,6 +598,7 @@ async function assertWebServerAcceptsSealedSocket(target: {
   deviceToken: string
   serverPublicKey: string | undefined
   requireEncryption: true
+  createdDeviceKey: boolean
 }): Promise<void> {
   let info: ServerInfo | null = null
   // A key this browser lost between pairing and `/open` is a local failure, not
@@ -615,11 +624,13 @@ async function assertWebServerAcceptsSealedSocket(target: {
   if (serverAcceptsBrowserSealedSocket(info)) return
 
   invalidateRestContext(target.id)
-  try {
-    await clearDeviceStaticKey(target.id)
-  } catch {
-    // The refusal below stands regardless. A key left behind is reused, not
-    // duplicated, by the next pairing with this server.
+  if (target.createdDeviceKey) {
+    try {
+      await clearDeviceStaticKey(target.id)
+    } catch {
+      // The refusal below stands regardless. A key left behind is reused, not
+      // duplicated, by the next pairing with this server.
+    }
   }
   if (lostDeviceKey) {
     throw new PairExchangeError('e2ee-web-unsupported', 'This browser could not keep its encryption key')

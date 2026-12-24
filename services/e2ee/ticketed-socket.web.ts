@@ -10,6 +10,12 @@
 export const E2EE_WS_PROTOCOL = 'threadbase-e2ee-v1'
 const TICKET_PROTOCOL_PREFIX = 'tb-ticket.'
 
+/**
+ * Browser/WebView sockets cannot set `X-TB-Ticket` on upgrade, so pairing must
+ * verify `e2ee.wsTicketSubprotocol === true` on sealed `GET /api/info`.
+ */
+export const TICKETED_SOCKET_REQUIRES_SUBPROTOCOL = true
+
 export function openTicketedSocket(url: string, ticket: string): WebSocket {
   const socket = new WebSocket(url, [E2EE_WS_PROTOCOL, `${TICKET_PROTOCOL_PREFIX}${ticket}`])
   // A browser's default is `'blob'`, and a sealed socket accepts only bytes it
