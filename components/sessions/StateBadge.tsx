@@ -7,15 +7,16 @@ import { LiveDot } from './LiveDot'
 import { colorForToken } from './SessionStatusBadge'
 import { tierColorToken, type SessionTier } from '@/lib/sessionPresentation'
 
-/** The five words a list row or detail badge may render. */
-export function getSessionTierLabel(tier: SessionTier, t: TFunction<'sessions'>): string {
+/** Resumable is the resting state and is never named in the UI. */
+export type LabeledTier = Exclude<SessionTier, 'resumable'>
+
+/** The four words a list row, detail badge or filter chip may render. */
+export function getSessionTierLabel(tier: LabeledTier, t: TFunction<'sessions'>): string {
   switch (tier) {
     case 'needsYou':
       return t('status.needsYou')
     case 'working':
       return t('status.working')
-    case 'resumable':
-      return t('status.resumable')
     case 'cantResume':
       return t('status.cantResume')
     case 'external':
@@ -29,7 +30,7 @@ export function isLiveTier(tier: SessionTier): boolean {
 }
 
 interface Props {
-  tier: SessionTier
+  tier: LabeledTier
   /** Trailing detail in the same colour, e.g. "waiting 2m". */
   qualifier?: string
 }

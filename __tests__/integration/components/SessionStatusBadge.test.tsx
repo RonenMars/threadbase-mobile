@@ -13,13 +13,17 @@ const managed = (status: SessionStatus): SessionPresentationInput => ({
 const STATUSES: [SessionStatus, string][] = [
   ['running', 'Working'],
   ['waiting_input', 'Needs you'],
-  ['idle', 'Resumable'],
 ]
 
 describe('SessionStatusBadge', () => {
   test.each(STATUSES)('renders the five-tier label for status "%s"', async (status, label) => {
     const { getByText } = await render(<SessionStatusBadge session={managed(status)} />)
     expect(getByText(label)).toBeTruthy()
+  })
+
+  it('renders nothing for an idle session', async () => {
+    const { toJSON } = await render(<SessionStatusBadge session={managed('idle')} />)
+    expect(toJSON()).toBeNull()
   })
 
   it('renders without crashing for every status', async () => {
@@ -72,8 +76,8 @@ describe('SessionStatusBadge', () => {
     expect(getByText('Working')).toBeTruthy()
   })
 
-  it('labels a recovered session as Resumable', async () => {
-    const { getByTestId, getByText } = await render(
+  it('renders no badge for a recovered session', async () => {
+    const { toJSON } = await render(
       <SessionStatusBadge
         session={{
           status: 'idle',
@@ -83,7 +87,6 @@ describe('SessionStatusBadge', () => {
         }}
       />,
     )
-    expect(getByTestId('session-status-historical')).toBeTruthy()
-    expect(getByText('Resumable')).toBeTruthy()
+    expect(toJSON()).toBeNull()
   })
 })

@@ -98,7 +98,8 @@ export function useSessionRowActions(session: MultiSession, title: string) {
 
   const agent = getProviderLabel(session.provider, t)
   const server = session.serverLabel ?? ''
-  const meta = [agent, getSessionTierLabel(presentation.tier, t), server].filter(Boolean).join(' · ')
+  const stateWord = presentation.tier === 'resumable' ? undefined : getSessionTierLabel(presentation.tier, t)
+  const meta = [agent, stateWord, server].filter(Boolean).join(' · ')
 
   const items: SessionActionItem[] = [
     { key: 'open', label: t('endSession.open'), icon: ArrowSquareOut, onPress: open, testID: 'session-action-open' },
