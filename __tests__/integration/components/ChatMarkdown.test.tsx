@@ -1,6 +1,6 @@
 import React from 'react'
-import { StyleSheet, type TextStyle } from 'react-native'
-import { render } from '@testing-library/react-native'
+import { Linking, StyleSheet, type TextStyle } from 'react-native'
+import { fireEvent, render } from '@testing-library/react-native'
 import { ChatMarkdown } from '@/components/conversation/ChatMarkdown'
 import { parseMarkdown } from '@/lib/markdown'
 import '@/test-utils/i18n-setup'
@@ -134,6 +134,18 @@ describe('ChatMarkdown – inline spans inside a user bubble', () => {
   it('keeps the accent colour for inline code in an assistant bubble', async () => {
     const { getByText } = await renderMd('run `npm ci` first')
     expect(colorOf(getByText('npm ci'))).not.toBe(colorOf(getByText(/run/)))
+  })
+})
+
+describe('ChatMarkdown – link inside bold text', () => {
+  it('stays tappable and keeps the bold weight', async () => {
+    const openURL = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined)
+    const { getByText } = await renderMd('**PR: [#187](https://example.com/pull/187).**')
+    const link = getByText('#187')
+    expect((StyleSheet.flatten(link.props.style as TextStyle) ?? {}).fontWeight).toBe('700')
+    await fireEvent.press(link)
+    expect(openURL).toHaveBeenCalledWith('https://example.com/pull/187')
+    openURL.mockRestore()
   })
 })
 
