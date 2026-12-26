@@ -1,7 +1,6 @@
 import React, { useCallback, useMemo, useState } from 'react'
-import { AccessibilityInfo, StyleSheet } from 'react-native'
-import Animated, { useAnimatedStyle } from 'react-native-reanimated'
-import { useReanimatedKeyboardAnimation } from 'react-native-keyboard-controller'
+import { AccessibilityInfo, StyleSheet, View } from 'react-native'
+import { useKeyboardState } from 'react-native-keyboard-controller'
 import { useGlobalSearchParams, useRouter, useSegments } from 'expo-router'
 import { useTranslation } from 'react-i18next'
 import { useReduceMotion } from '@/hooks/useAccessibilitySettings'
@@ -45,11 +44,7 @@ export function ChatShelf() {
   const { entries, needsYouCount, cache } = useSavedShelf()
   const [panelOpen, setPanelOpen] = useState(false)
 
-  const { progress } = useReanimatedKeyboardAnimation()
-  const keyboardStyle = useAnimatedStyle(() => ({
-    opacity: 1 - progress.value,
-    pointerEvents: progress.value > 0 ? 'none' : 'box-none',
-  }))
+  const keyboardVisible = useKeyboardState((s) => s.isVisible)
 
   const serverLabels = useMemo(() => {
     const ids = Object.keys(servers)
@@ -110,18 +105,21 @@ export function ChatShelf() {
 
   return (
     <>
-      <Animated.View style={[StyleSheet.absoluteFill, keyboardStyle]} pointerEvents="box-none">
-        <ShelfBubble
-          position={shelfPosition}
-          isRTL={isRTL}
-          reduceMotion={reduceMotion}
-          needsYouCount={needsYouCount}
-          onOpen={openPanel}
-          onToggleSave={toggleSave}
-          onHide={hideShelf}
-          onSnap={setShelfPosition}
-        />
-      </Animated.View>
+      <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
+        {/* Unmounted, not just faded: an invisible bubble's gestures still cancel presses under it. */}
+        {keyboardVisible ? null : (
+          <ShelfBubble
+            position={shelfPosition}
+            isRTL={isRTL}
+            reduceMotion={reduceMotion}
+            needsYouCount={needsYouCount}
+            onOpen={openPanel}
+            onToggleSave={toggleSave}
+            onHide={hideShelf}
+            onSnap={setShelfPosition}
+          />
+        )}
+      </View>
       <ShelfPanel
         visible={panelOpen}
         entries={entries}
