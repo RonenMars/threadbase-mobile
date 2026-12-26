@@ -81,6 +81,39 @@ describe('ServerEditModal – add mode error handling', () => {
   })
 })
 
+describe('ServerEditModal – window ownership while the add is in flight', () => {
+  // Confirming used to clear the gate at once, which re-presented the form's
+  // modal while the gate's was still dismissing. iOS drops one of the two and
+  // leaves an invisible modal that swallows every tap once the add succeeds.
+  it('keeps the confirm gate up and the form hidden until the add settles', async () => {
+    mockFetch.mockReturnValue(new Promise(() => {}))
+
+    const screen = await render(<ServerEditModal visible serverId={null} onClose={jest.fn()} />)
+    await fillAndSave(screen, '192.168.1.1:7070', 'some-key')
+    await act(async () => {})
+
+    expect(screen.queryByTestId('server-edit-url-input')).toBeNull()
+    expect(screen.getByTestId('pair-confirm-add-btn')).toBeTruthy()
+  })
+})
+
+describe('ServerEditModal – a failed add returns to the form', () => {
+  // The gate is clearing here, so the form must not re-present in the same
+  // render: iOS drops one of two overlapping presentations.
+  it('keeps the form hidden as the gate clears, then shows it with the error', async () => {
+    mockFetch.mockResolvedValueOnce({ ok: false, status: 401, json: jest.fn().mockResolvedValue({}) })
+
+    const screen = await render(<ServerEditModal visible serverId={null} onClose={jest.fn()} />)
+    await fillAndSave(screen, '192.168.1.1:7070', 'wrong-key')
+
+    await waitFor(() => expect(screen.queryByTestId('pair-confirm-add-btn')).toBeNull())
+    expect(screen.queryByTestId('server-edit-url-input')).toBeNull()
+
+    expect(await screen.findByText(en.error.authKeyRejectedOnConnect)).toBeTruthy()
+    expect(screen.getByTestId('server-edit-url-input')).toBeTruthy()
+  })
+})
+
 describe('ServerEditModal – API key visibility toggle', () => {
   it('toggles the API key field between hidden and shown', async () => {
     const screen = await render(<ServerEditModal visible serverId={null} onClose={jest.fn()} />)
