@@ -1,0 +1,26 @@
+appId: com.ronenmars.threadbase
+---
+- runFlow: setup.yaml
+- runScript:
+    file: scripts/run-request.js
+    env:
+      CLEAR: "false"
+- extendedWaitUntil:
+    visible:
+      id: "start-approval-review-demo"
+    timeout: 10000
+- assertVisible: "Check the version number."
+- assertVisible:
+    id: "run-approve-review-demo"
+    enabled: false
+- assertVisible:
+    id: "run-refuse-review-demo"
+    enabled: false
+- runScript:
+    file: scripts/run-request.js
+    env:
+      CLEAR: "true"
+- extendedWaitUntil:
+    notVisible:
+      id: "start-approval-review-demo"
+    timeout: 10000

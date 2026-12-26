@@ -1,5 +1,7 @@
 import {
   createApiForServer,
+  answerRunRequest,
+  listRunRequests,
   handoffSession,
   resolveCacheAlert,
   stopSession,
@@ -19,7 +21,10 @@ import { useServerFetchStatusStore } from '@/stores/serverFetchStatus'
 jest.mock('@/stores/servers', () => ({
   useServersStore: {
     getState: jest.fn(() => ({
-      getServer: (id: string) => id === 'srv_test' ? {
+      getServer: (id: string) => id === 'paired' ? {
+        id, url: 'http://test.local', apiKey: 'shared', deviceToken: 'test-device',
+        isConnected: true, serverInfo: { devicesDurable: true },
+      } : id === 'srv_test' ? {
         id: 'srv_test',
         url: 'http://test.local',
         apiKey: 'test-api-key',
@@ -56,6 +61,34 @@ function mockErrorResponse(status: number) {
 beforeEach(() => {
   mockFetch.mockReset()
   useServerFetchStatusStore.getState().reset()
+})
+
+it('keeps valid requests and rejects a definition with an unreadable role', async () => {
+  const request = {
+    requestId: 'demo', status: 'awaiting_approval', projectPath: '/project',
+    message: 'Review', expiresAt: Date.now() + 10000, flow: { name: 'review' },
+    definition: { steps: [{ id: 'choice', kind: 'decision' }] },
+  }
+  mockFetch.mockResolvedValueOnce(mockOkResponse({ requests: [
+    request,
+    { ...request, requestId: 'bad', definition: { steps: [{ id: 'choice', kind: 'decision', role: {} }] } },
+  ] }))
+  await expect(listRunRequests('paired')).resolves.toEqual([request])
+})
+
+it('sends the device credential when answering a request', async () => {
+  mockFetch.mockResolvedValueOnce(mockOkResponse({ status: 'refused' }))
+  await answerRunRequest('paired', 'request', 'refuse')
+  expect(mockFetch).toHaveBeenCalledWith('http://test.local/api/run-requests/request/answer', expect.objectContaining({
+    method: 'POST',
+    headers: expect.objectContaining({ Authorization: 'Bearer test-device' }),
+    body: JSON.stringify({ answer: 'refuse' }),
+  }))
+})
+
+it('does not send a run answer with a shared key', async () => {
+  await expect(answerRunRequest('srv_test', 'request', 'approve')).rejects.toThrow('paired device')
+  expect(mockFetch).not.toHaveBeenCalled()
 })
 
 describe('Error classes', () => {

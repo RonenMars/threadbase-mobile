@@ -19,7 +19,8 @@ import type {
   ServerWarmupState,
 } from '@/types/api'
 import type { FlowDefinition } from '@threadbase-sh/agent-types'
-import { authedFetch, AuthError, EnvelopeError, serverUrl } from './authed-fetch'
+import { pendingRequests, type StartAnswer, type StartRequest } from './run-requests'
+import { authedFetch, selectCredential, AuthError, EnvelopeError, serverUrl } from './authed-fetch'
 
 export { AuthError }
 
@@ -363,6 +364,9 @@ async function sendRequest<T>(
   if (!server) throw new NetworkError(`Unknown server: ${serverId}`)
 
   const url = serverUrl(server, path)
+  if (options.deviceOnly && selectCredential(server).kind !== 'device') {
+    throw new Error('A paired device is required')
+  }
   const isStartSession =
     path === '/api/sessions/start' ||
     path.startsWith('/api/sessions/start?') ||
@@ -618,6 +622,23 @@ export async function handoffSession(
   )
 }
 
+export async function listRunRequests(serverId: string): Promise<StartRequest[]> {
+  try {
+    return pendingRequests(await createApiForServer(serverId).get<{ requests: StartRequest[] }>('/api/run-requests'))
+  } catch (error) {
+    if (error instanceof NotFoundError) return []
+    throw error
+  }
+}
+
+export function answerRunRequest(serverId: string, requestId: string, answer: 'approve' | 'refuse') {
+  return createApiForServer(serverId).post<StartAnswer>(
+    `/api/run-requests/${encodeURIComponent(requestId)}/answer`,
+    { answer },
+    { retry: false, deviceOnly: true },
+  )
+}
+
 // GET /api/flows. Any failure throws: the picker says the list could not be read
 // and offers the default flow, so a 404 is not a separate case.
 export async function getFlows(serverId: string): Promise<FlowDefinition[]> {
@@ -747,6 +768,7 @@ async function requestWithMeta<T>(
 }
 
 export interface RequestOptions {
+  deviceOnly?: boolean
   signal?: AbortSignal
   /** Extra request headers, e.g. `If-None-Match` for conditional GETs. */
   headers?: Record<string, string>
