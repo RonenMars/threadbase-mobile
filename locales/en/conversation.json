@@ -78,7 +78,9 @@
     "tokens_other": "{{count}} tokens",
     "errorBadge": "Error",
     "toolFallback": "Tool",
-    "queued": "Queued"
+    "queued": "Queued",
+    "notDelivered": "Your message was not delivered",
+    "resend": "Resend"
   },
   "thinking": {
     "label": "Reasoning",

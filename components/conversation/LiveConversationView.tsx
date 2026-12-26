@@ -1,6 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   Alert,
+  Modal,
+  Pressable,
   StyleSheet,
   Text,
   TouchableOpacity,
@@ -44,8 +46,10 @@ import { wsManager } from '@/services/ws-client'
 import { markSessionUsed } from '@/lib/sessionUsage'
 import type { Message, Session } from '@/types/api'
 import { useTheme } from '@/contexts/ThemeContext'
-import { spacing, type Theme } from '@/constants/theme'
-import type { ProviderName } from '@/constants/providers'
+import { webSheetWidth } from '@/lib/webModal'
+import { font, radius, spacing, type Theme } from '@/constants/theme'
+import { COPILOT_PROVIDER, type ProviderName } from '@/constants/providers'
+import { pendingSendsKey, usePendingSendsStore, type PendingSend } from '@/stores/pendingSends'
 import { preferRawTerminal } from '@/lib/renderConfidence'
 import { deriveSessionPresentation, isWorkingTurn } from '@/lib/sessionPresentation'
 import { RenderErrorBoundary } from '@/components/RenderErrorBoundary'
@@ -53,7 +57,7 @@ import { SESSION_HISTORY_MAX_BYTES } from '@/constants/sessionHistory'
 import { useInitialScrollToEnd } from '@/hooks/useInitialScrollToEnd'
 import { CHAT_ANCHOR, MESSAGE_LIST_PROPS, useVirtualizedMessageList } from '@/hooks/useVirtualizedMessageList'
 import { generateUUID } from '@/services/device-id'
-import { CaretDown, Question } from 'phosphor-react-native'
+import { ArrowClockwise, CaretDown, Question, WarningCircle, X } from 'phosphor-react-native'
 
 interface Props {
   serverId: string
@@ -110,12 +114,22 @@ function assistantTextLines(m: Message): string[] {
 // conversation rather than reading back through it.
 const FOLLOW_TAIL_THRESHOLD_PX = 100
 
+// A sent prompt with no transcript echo by now gets "Not confirmed". The
+// streamer's own Enter resend fires at 1.5 s, so this sits well past it.
+const UNCONFIRMED_AFTER_MS = 10_000
+const NO_PENDING: PendingSend[] = []
+
+// Ids outlive the process (pending sends persist), so a bare counter would
+// collide with a bubble restored from the last run.
 let optimisticSeq = 0
-function makeOptimisticMessage(text: string): Message {
+function newOptimisticId(): string {
   optimisticSeq += 1
+  return `optimistic-${Date.now()}-${optimisticSeq}`
+}
+function optimisticMessage({ id, text, clientMessageId }: PendingSend): Message {
   return {
-    id: `optimistic-${optimisticSeq}`,
-    clientMessageId: generateUUID(),
+    id,
+    clientMessageId,
     uuid: null,
     role: 'user',
     content: [{ type: 'text', text }],
@@ -157,7 +171,14 @@ export function LiveConversationView({
   // Optimistic user turns: shown immediately on send so the bubble doesn't
   // wait for the JSONL to round-trip back over the WS. Cleared per id once the
   // matching echo arrives in the historical/live stream (matched on text).
-  const [pendingSends, setPendingSends] = useState<Message[]>([])
+  // Persisted: a reload must not hide a message the agent may never have got.
+  const pendingKey = pendingSendsKey(serverId, sessionId)
+  const pending = usePendingSendsStore((s) => s.byKey[pendingKey]) ?? NO_PENDING
+  const addPending = usePendingSendsStore((s) => s.add)
+  const updatePending = usePendingSendsStore((s) => s.update)
+  const removePending = usePendingSendsStore((s) => s.remove)
+  const markSent = usePendingSendsStore((s) => s.markSent)
+  const pendingSends = useMemo(() => pending.map(optimisticMessage), [pending])
   // Sends made while a turn was already in flight. Decided at send time: a first
   // message also sees the status flip to running right after it, and must not
   // jump below the reply it started.
@@ -191,11 +212,16 @@ export function LiveConversationView({
   const { data: session } = useSessionDetail(serverId, sessionId)
   const turnInFlight = isWorkingTurn(session)
 
+  const unconfirmedIds = useMemo(
+    () => new Set(pending.filter((p) => p.unconfirmed).map((p) => p.id)),
+    [pending],
+  )
+
   // Memoized so `data` keeps its identity across unrelated re-renders.
   // FlashList runs its autoscroll-to-bottom check on every `data` identity
   // change, so a fresh array from e.g. the jump-to-latest FAB toggling
   // snapped a reader who had scrolled up a few lines back to the tail.
-  const { allMessages, queuedIds, thinkingMessageLines } = useMemo(() => {
+  const { allMessages, queuedIds, thinkingMessageLines, echoedIds } = useMemo(() => {
     const historicalMessages: Message[] = data?.messages ?? []
     // Historical carries a server message_index; live WS messages do not (yet —
     // real indexes arrive with the WS-resume follow-up). Order historical by
@@ -236,7 +262,9 @@ export function LiveConversationView({
 
     // A send made mid-turn waits behind the reply in progress, so it goes after
     // the live messages; once the turn ends it falls back to the inline slot.
-    const queued = turnInFlight ? stillPending.filter((m) => queuedSendIds.includes(m.id)) : []
+    const queued = turnInFlight
+      ? stillPending.filter((m) => queuedSendIds.includes(m.id) && !unconfirmedIds.has(m.id))
+      : []
     const inline = stillPending.filter((m) => !queued.includes(m))
 
     // Order: historical → optimistic user bubble → live WS messages → queued sends.
@@ -249,9 +277,38 @@ export function LiveConversationView({
       ],
       queuedIds: new Set(queued.map((m) => m.id)),
       thinkingMessageLines: liveAssistantLines,
+      echoedIds: pendingSends.filter((m) => !stillPending.includes(m)).map((m) => m.id),
     }
-  }, [data?.messages, liveMessages, pendingSends, queuedSendIds, turnInFlight])
+  }, [data?.messages, liveMessages, pendingSends, queuedSendIds, turnInFlight, unconfirmedIds])
 
+  useEffect(() => {
+    if (echoedIds.length) removePending(pendingKey, echoedIds)
+  }, [echoedIds, pendingKey, removePending])
+
+  // Copilot never echoes, so all its sends would be flagged. A working agent holds
+  // the message in its own queue, so the window starts only once the turn is over.
+  const confirmsByEcho = provider !== COPILOT_PROVIDER
+  useEffect(() => {
+    if (!confirmsByEcho || turnInFlight) return
+    const timers = pending
+      .filter((p) => p.sentAt !== undefined && !p.unconfirmed)
+      .map((p) => setTimeout(() => updatePending(pendingKey, p.id, { unconfirmed: true }), UNCONFIRMED_AFTER_MS))
+    return () => timers.forEach(clearTimeout)
+  }, [confirmsByEcho, turnInFlight, pending, pendingKey, updatePending])
+
+  // The streamer's verdict on the latest send carrying that prompt count. The
+  // session record holds it, so it also survives a reload or a missed frame.
+  const notSubmitted = session?.inputNotSubmitted
+  const notSubmittedAt = typeof notSubmitted?.promptCount === 'number' ? notSubmitted.at : undefined
+  const notSentIndex = (() => {
+    if (notSubmittedAt === undefined) return -1
+    let i = pending.length - 1
+    while (i >= 0 && pending[i].promptCount !== notSubmitted?.promptCount) i--
+    return i >= 0 && pending[i].retriedFor !== notSubmittedAt ? i : -1
+  })()
+  const notSentId = notSentIndex >= 0 ? pending[notSentIndex].id : undefined
+  // Enter would submit whatever sits in the box now, which is the newer send.
+  const retryBlocked = notSentIndex >= 0 && notSentIndex < pending.length - 1
   // Keep session status fresh: subscribe to WS session_update so the cache
   // updates immediately when the agent finishes (status: running → idle).
   // Without this, useSessionDetail has no refetchInterval and the thinking
@@ -425,6 +482,12 @@ export function LiveConversationView({
 
   const isConnected = () => wsManager.getClient(serverId)?.status() === 'connected'
 
+  const jumpToLatest = useCallback(() => {
+    listRef.current?.scrollToEnd({ animated: true })
+    setShowJumpToLatest(false)
+    setNewResponseBelow(false)
+  }, [])
+
   // Append the user's own message optimistically and fire the send. The
   // optimistic bubble shows what the user typed; the payload may also carry
   // attachment @refs. Composer text/attachments stay until this resolves —
@@ -439,24 +502,27 @@ export function LiveConversationView({
     // chased through the optimistic row's and the thinking bubble's layout.
     repin()
     jumpToLatest()
-    let optimisticId: string | undefined
-    let clientMessageId: string | undefined
-    if (optimisticText) {
-      const msg = makeOptimisticMessage(optimisticText)
-      optimisticId = msg.id
-      clientMessageId = msg.clientMessageId
-      setPendingSends((prev) => [...prev, msg])
-      if (turnInFlight) setQueuedSendIds((prev) => [...prev, msg.id])
+    const clientMessageId = optimisticText ? generateUUID() : undefined
+    const optimisticId = clientMessageId ? newOptimisticId() : undefined
+    if (optimisticId) {
+      addPending(pendingKey, {
+        id: optimisticId,
+        text: optimisticText,
+        payload: payload === optimisticText ? undefined : payload,
+        clientMessageId,
+      })
+      if (turnInFlight) setQueuedSendIds((prev) => [...prev, optimisticId])
       sawRunning.current = false
       setAwaitingTurn(true)
     }
     try {
-      await sendInput.mutateAsync(clientMessageId ? { input: payload, clientMessageId } : payload)
+      const reply = await sendInput.mutateAsync(clientMessageId ? { input: payload, clientMessageId } : payload)
+      if (optimisticId) {
+        markSent(pendingKey, optimisticId, typeof reply?.promptCount === 'number' ? reply.promptCount : undefined)
+      }
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success)
     } catch (err) {
-      if (optimisticId) {
-        setPendingSends((prev) => prev.filter((m) => m.id !== optimisticId))
-      }
+      if (optimisticId) removePending(pendingKey, [optimisticId])
       // A prompt is open and the server refused the text. The card is the
       // list footer, so jump back to it; the server's message shows inline via
       // sendError. No alert: a modal would take the focus this is trying to
@@ -469,6 +535,41 @@ export function LiveConversationView({
       throw err
     }
   }
+
+  // Enter only: the text is already in the agent's box, so resending it would
+  // type it twice. The bubble stays pending until its echo lands.
+  const sendKeysAsync = sendKeys.mutateAsync
+  const retryNotSent = useCallback(async () => {
+    if (!notSentId || retryBlocked || notSubmittedAt === undefined) return
+    updatePending(pendingKey, notSentId, { retriedFor: notSubmittedAt, sentAt: Date.now(), unconfirmed: false })
+    try {
+      await sendKeysAsync('\r')
+    } catch (err) {
+      updatePending(pendingKey, notSentId, { retriedFor: undefined })
+      Alert.alert(tTerminal('dialog.sendFailedTitle'), err instanceof Error ? err.message : String(err))
+    }
+  }, [notSentId, retryBlocked, notSubmittedAt, pendingKey, updatePending, sendKeysAsync, tTerminal])
+
+  // A ref keeps `resendLost` stable, so renderItem does not change on every render.
+  const sendRef = useRef(send)
+  useEffect(() => {
+    sendRef.current = send
+  })
+  // The transcript never got it, so the whole message is posted again.
+  const resendLost = useCallback(
+    async (id: string) => {
+      const lost = usePendingSendsStore.getState().byKey[pendingKey]?.find((p) => p.id === id)
+      if (!lost) return
+      removePending(pendingKey, [id])
+      try {
+        await sendRef.current(lost.payload ?? lost.text, lost.text)
+      } catch {
+        // send() has already told the user why.
+        addPending(pendingKey, lost)
+      }
+    },
+    [pendingKey, removePending, addPending],
+  )
 
   const {
     inputText,
@@ -538,12 +639,6 @@ export function LiveConversationView({
     answerNeedsTerminal && onPreferRawTerminal
       ? { label: tTerminal('answer.openTerminal'), onPress: onPreferRawTerminal }
       : null
-
-  const jumpToLatest = useCallback(() => {
-    listRef.current?.scrollToEnd({ animated: true })
-    setShowJumpToLatest(false)
-    setNewResponseBelow(false)
-  }, [])
 
   // One definition of "following the latest" for the screen: it drives the
   // jump-to-latest FAB and the keyboard's follow decision below.
@@ -632,20 +727,37 @@ export function LiveConversationView({
   // without the closure depending on the array itself.
   const lastMessageId = lastMessage?.id
   const renderItem = useCallback(
-    ({ item }: { item: Message }) => (
-      <>
-        {forkSeam && item.messageIndex === forkSeam.beforeMessageIndex ? (
-          <InheritedHistoryDivider seam={forkSeam} />
-        ) : null}
+    ({ item }: { item: Message }) => {
+      const row = (
         <RenderErrorBoundary
           tag="message_item"
           rawFallback={userMessageText(item) || item.role}
         >
           <MessageItem message={item} isLast={item.id === lastMessageId} queued={queuedIds.has(item.id)} />
         </RenderErrorBoundary>
-      </>
-    ),
-    [forkSeam, lastMessageId, queuedIds],
+      )
+      const notSent = item.id === notSentId
+      return (
+        <>
+          {forkSeam && item.messageIndex === forkSeam.beforeMessageIndex ? (
+            <InheritedHistoryDivider seam={forkSeam} />
+          ) : null}
+          {notSent || unconfirmedIds.has(item.id) ? (
+            // Keyed: the list recycles rows, and an open sheet must not move with one.
+            <NotDelivered
+              key={item.id}
+              disabled={notSent && retryBlocked}
+              onResend={() => void (notSent ? retryNotSent() : resendLost(item.id))}
+            >
+              {row}
+            </NotDelivered>
+          ) : (
+            row
+          )}
+        </>
+      )
+    },
+    [forkSeam, lastMessageId, queuedIds, notSentId, retryNotSent, retryBlocked, resendLost, unconfirmedIds],
   )
 
   return (
@@ -828,6 +940,63 @@ function LivePtyPlaceholder({ lines, theme }: { lines: string[]; theme: Theme })
   )
 }
 
+/** A send the agent does not have: a mark beside the bubble that offers Resend. */
+function NotDelivered({
+  children,
+  onResend,
+  disabled,
+}: {
+  children: React.ReactNode
+  onResend: () => void
+  disabled: boolean
+}) {
+  const theme = useTheme()
+  const { t } = useTranslation(['conversation', 'common'])
+  const styles = makeStyles(theme)
+  const [open, setOpen] = useState(false)
+  const close = () => setOpen(false)
+  return (
+    <View style={styles.undeliveredRow}>
+      <View style={styles.undeliveredMessage}>{children}</View>
+      <TouchableOpacity
+        testID="pending-send-not-delivered"
+        style={[styles.notDeliveredMark, disabled && styles.markDisabled]}
+        onPress={() => setOpen(true)}
+        disabled={disabled}
+        hitSlop={12}
+        accessibilityRole="button"
+        accessibilityLabel={t('message.notDelivered')}
+        accessibilityState={{ disabled }}
+      >
+        <WarningCircle size={22} color={theme.text.danger} weight="fill" />
+      </TouchableOpacity>
+      <Modal visible={open} transparent animationType="slide" onRequestClose={close}>
+        <Pressable style={styles.sheetBackdrop} onPress={close} />
+        <View style={styles.sheet}>
+          <View style={styles.sheetHeader}>
+            <Text style={styles.sheetTitle}>{t('message.notDelivered')}</Text>
+            <Pressable onPress={close} hitSlop={12} accessibilityRole="button" accessibilityLabel={t('common:button.cancel')}>
+              <X size={18} color={theme.text.secondary} weight="bold" />
+            </Pressable>
+          </View>
+          <Pressable
+            testID="pending-send-resend"
+            style={styles.sheetRow}
+            accessibilityRole="button"
+            onPress={() => {
+              close()
+              onResend()
+            }}
+          >
+            <Text style={styles.sheetRowText}>{t('message.resend')}</Text>
+            <ArrowClockwise size={18} color={theme.text.primary} weight="bold" />
+          </Pressable>
+        </View>
+      </Modal>
+    </View>
+  )
+}
+
 function makeStyles(theme: Theme) {
   return StyleSheet.create({
     container: { flex: 1, backgroundColor: theme.bg.primary },
@@ -840,6 +1009,31 @@ function makeStyles(theme: Theme) {
       lineHeight: 16,
     },
     transcript: { flex: 1 },
+    undeliveredRow: { flexDirection: 'row', alignItems: 'center' },
+    undeliveredMessage: { flex: 1 },
+    notDeliveredMark: { marginEnd: spacing.sm },
+    markDisabled: { opacity: 0.4 },
+    sheetBackdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.55)' },
+    sheet: {
+      ...webSheetWidth,
+      backgroundColor: theme.bg.secondary,
+      borderTopLeftRadius: radius.lg,
+      borderTopRightRadius: radius.lg,
+      padding: spacing.md,
+      paddingBottom: spacing.xl,
+      gap: spacing.md,
+    },
+    sheetHeader: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+    sheetTitle: { flex: 1, color: theme.text.primary, fontSize: font.base, fontWeight: '600' },
+    sheetRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      padding: spacing.md,
+      borderRadius: radius.md,
+      backgroundColor: theme.bg.primary,
+    },
+    sheetRowText: { color: theme.text.primary, fontSize: font.base },
     jumpToLatest: {
       position: 'absolute',
       end: spacing.md,

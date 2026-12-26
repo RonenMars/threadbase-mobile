@@ -177,4 +177,38 @@ describe('useConversationStream – compaction summary', () => {
 
     expect(result.current.liveMessages.map((m) => m.is_compact_summary)).toEqual([true, true, undefined])
   })
+
+  // A prompt sent while Claude is mid-turn is written only as a queued_command
+  // attachment, never as a `user` line (the scanner converts it for history).
+  const queuedLine = (commandMode: string, kind: string) =>
+    JSON.stringify({
+      type: 'attachment',
+      uuid: 'q-1',
+      timestamp: '2026-12-14T00:00:00.000Z',
+      attachment: { type: 'queued_command', commandMode, origin: { kind }, prompt: 'and also this' },
+    })
+  const emitLine = (line: string) =>
+    act(() => __wsTest.emit('conversation_event', { type: 'conversation_event', sessionId: 'sess-1', line }))
+
+  it('renders a queued prompt attachment as a user message', async () => {
+    const { result } = await setup()
+    await emitLine(queuedLine('prompt', 'human'))
+
+    expect(result.current.liveMessages).toHaveLength(1)
+    expect(result.current.liveMessages[0]).toMatchObject({
+      uuid: 'q-1',
+      role: 'user',
+      content: [{ type: 'text', text: 'and also this' }],
+    })
+  })
+
+  it.each([
+    ['task-notification', 'human'],
+    ['prompt', 'peer'],
+  ])('ignores a queued_command with commandMode %s from %s', async (commandMode, kind) => {
+    const { result } = await setup()
+    await emitLine(queuedLine(commandMode, kind))
+
+    expect(result.current.liveMessages).toHaveLength(0)
+  })
 })

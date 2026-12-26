@@ -86,7 +86,9 @@
     "tokens_other": "{{count}} توكن",
     "errorBadge": "خطأ",
     "toolFallback": "أداة",
-    "queued": "في قائمة الانتظار"
+    "queued": "في قائمة الانتظار",
+    "notDelivered": "لم يتم تسليم رسالتك",
+    "resend": "إعادة الإرسال"
   },
   "thinking": {
     "label": "الاستدلال",
