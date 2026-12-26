@@ -18,6 +18,7 @@ import { TerminalOutput } from '@/components/terminal/TerminalOutput'
 import { ChatComposer, type ChatComposerProps } from '@/components/conversation/ChatComposer'
 import { mapPermissionToBlock } from '@/utils/mapPermissionToBlock'
 import { renderWithI18n } from '@/test-utils/render'
+import { pressComposerMenuItem } from '@/test-utils/composer-menu'
 import type { PermissionOption } from '@/types/api'
 import type { QuestionPhase } from '@/hooks/useActiveQuestion'
 
@@ -132,7 +133,7 @@ describe('composer gating while a gate is active', () => {
     const props = composerProps({ sendDisabled: true })
     await renderWithI18n(<ChatComposer {...props} />)
 
-    await fireEvent.press(screen.getByTestId('expand-input-button'))
+    await pressComposerMenuItem('expand-input-button')
     const expandedSend = screen.getAllByLabelText('Send Input').at(-1)!
     await fireEvent.press(expandedSend)
 
@@ -159,7 +160,7 @@ describe('composer gating while a gate is active', () => {
     const props = composerProps({ sendDisabled: true })
     await renderWithI18n(<ChatComposer {...props} />)
 
-    await fireEvent.press(screen.getByTestId('chat-attach-button'))
+    await pressComposerMenuItem('chat-attach-button')
     expect(props.onAttach).toHaveBeenCalled()
   })
 
