@@ -102,6 +102,7 @@ test.describe('with a seeded server', () => {
     await page.getByTestId('session-row-session-def456').click({ timeout: 20_000 })
 
     const chooser = page.waitForEvent('filechooser')
+    await page.getByTestId('chat-more-button').click()
     await page.getByTestId('chat-attach-button').click()
     const uploaded = page.waitForRequest(/\/files$/)
     await (await chooser).setFiles({ name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('hi') })
