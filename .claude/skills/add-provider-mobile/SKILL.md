@@ -15,7 +15,7 @@ Scanner, streamer, and mobile each declare `ProviderName`. They are not linked. 
 
 | Half | Repo | Skill |
 |---|---|---|
-| Live PTY | [`threadbase-streamer`](https://github.com/RonenMars/threadbase-streamer) | [`.claude/skills/add-provider/SKILL.md`](https://github.com/RonenMars/threadbase-streamer/blob/HEAD/.claude/skills/add-provider/SKILL.md) |
+| Live PTY | [`threadbase-streamer`](https://github.com/RonenMars/threadbase-streamer) | [`.claude/skills/add-provider-streamer/SKILL.md`](https://github.com/RonenMars/threadbase-streamer/blob/HEAD/.claude/skills/add-provider-streamer/SKILL.md) |
 | Phone chips | `threadbase-mobile` (this repo) | `.claude/skills/add-provider-mobile/` |
 | History index | [`threadbase-scanner`](https://github.com/RonenMars/threadbase-scanner) | [`.claude/skills/add-provider/SKILL.md`](https://github.com/RonenMars/threadbase-scanner/blob/HEAD/.claude/skills/add-provider/SKILL.md) |
 
@@ -100,6 +100,6 @@ npx jest --ci --runInBand --testPathPattern 'browse-provider-flow|BrowseRecents|
 
 ## Out of scope here
 
-Live PTY — [streamer skill](https://github.com/RonenMars/threadbase-streamer/blob/HEAD/.claude/skills/add-provider/SKILL.md). History — [scanner skill](https://github.com/RonenMars/threadbase-scanner/blob/HEAD/.claude/skills/add-provider/SKILL.md). Installing the host CLI.
+Live PTY — [streamer skill](https://github.com/RonenMars/threadbase-streamer/blob/HEAD/.claude/skills/add-provider-streamer/SKILL.md). History — [scanner skill](https://github.com/RonenMars/threadbase-scanner/blob/HEAD/.claude/skills/add-provider/SKILL.md). Installing the host CLI.
 
 Worked example: `cursor` chips in PR #1055 (shipped as `cursor-cli`; wire name is now `cursor`). History indexing is scanner + streamer (`cursorRoots`); this repo does not parse transcripts. List items carry `isImportedFromClaude` / `isImportedFromCodex` / `isImportedFromCursor`; `ConversationFilter` can send `include` and those flags on list/count.
