@@ -1,6 +1,6 @@
 import { act } from 'react'
 import renderer from 'react-test-renderer'
-import { MessagePreview, pickMatch } from '@/components/sessions/shared/MessagePreview'
+import { MessagePreview, openSearchTerm, pickMatch } from '@/components/sessions/shared/MessagePreview'
 
 type Json = null | string | { children?: Json[] | null }
 
@@ -197,6 +197,16 @@ describe('MessagePreview', () => {
       expect(parts).toEqual(['socket', 'socket'])
     })
 
+    it('emphasises the corrected word the streamer found, not the typo that was typed', () => {
+      const parts = highlighted(
+        <MessagePreview
+          highlight="recnonect"
+          matches={[{ field: 'content', snippet: 'the reconnect timeout was not cleared', highlights: [{ start: 4, end: 13 }] }]}
+        />,
+      )
+      expect(parts).toEqual(['reconnect'])
+    })
+
     it('renders a metadata hit plain when highlights are absent', () => {
       const el = (
         <MessagePreview matches={[{ field: 'gitBranch', snippet: 'feat/reconnect-timeout' }]} />
@@ -354,5 +364,87 @@ describe('pickMatch', () => {
 
   it('still returns a metadata hit when that is all there is', () => {
     expect(pickMatch([{ field: 'gitBranch', snippet: 'feat/x' }])?.field).toBe('gitBranch')
+  })
+})
+
+describe('openSearchTerm', () => {
+  const hit = (snippet: string, start: number, end: number) => [
+    { field: 'content', snippet, highlights: [{ start, end }] },
+  ]
+
+  it('opens with the found word when the typed word is a typo', () => {
+    expect(openSearchTerm('recnonect', hit('the reconnect timeout was not cleared', 4, 13))).toBe('reconnect')
+  })
+
+  it('keeps the typed text when the snippet contains it', () => {
+    expect(openSearchTerm('reconnect', hit('the reconnect timeout', 4, 13))).toBe('reconnect')
+  })
+
+  it('keeps the typed text when only the letter case differs', () => {
+    expect(openSearchTerm('RECONNECT', hit('the Reconnect timeout', 4, 13))).toBe('RECONNECT')
+  })
+
+  it('keeps a partial word as typed', () => {
+    expect(openSearchTerm('reconn', hit('the reconnect timeout', 4, 13))).toBe('reconn')
+  })
+
+  it('keeps several typed words as typed', () => {
+    expect(openSearchTerm('recnonect timeout', hit('the reconnect timeout', 4, 13))).toBe('recnonect timeout')
+  })
+
+  it('trims the typed text before comparing', () => {
+    expect(openSearchTerm('  recnonect  ', hit('the reconnect timeout', 4, 13))).toBe('reconnect')
+  })
+
+  it('takes the first highlighted range in the snippet, not in the list', () => {
+    const matches = [{
+      field: 'content',
+      snippet: 'the reconnect then the reconnect again',
+      highlights: [{ start: 22, end: 31 }, { start: 4, end: 13 }],
+    }]
+    expect(openSearchTerm('recnonect', matches)).toBe('reconnect')
+  })
+
+  it('uses each row\'s own word', () => {
+    expect(openSearchTerm('recnonect', hit('a reconnect here', 2, 11))).toBe('reconnect')
+    expect(openSearchTerm('recnonect', hit('a reconnects here', 2, 12))).toBe('reconnects')
+  })
+
+  it('keeps the typed text when the row has no matches (older streamer)', () => {
+    expect(openSearchTerm('recnonect', undefined)).toBe('recnonect')
+    expect(openSearchTerm('recnonect', [])).toBe('recnonect')
+  })
+
+  it('keeps the typed text when the content match has no ranges', () => {
+    expect(openSearchTerm('recnonect', [{ field: 'content', snippet: 'the reconnect timeout' }])).toBe('recnonect')
+    expect(openSearchTerm('recnonect', [{ field: 'content', snippet: 'the reconnect timeout', highlights: [] }])).toBe('recnonect')
+  })
+
+  it.each([
+    ['out of bounds', 40, 50],
+    ['inverted', 13, 4],
+    ['empty', 4, 4],
+    ['negative', -2, 5],
+    ['fractional', 4.5, 13],
+  ])('keeps the typed text for an invalid range (%s)', (_name, start, end) => {
+    expect(openSearchTerm('recnonect', hit('the reconnect timeout', start, end))).toBe('recnonect')
+  })
+
+  it('keeps the typed text when only a metadata field matched', () => {
+    const matches = [{ field: 'projectName', snippet: 'reconnect-app', highlights: [{ start: 0, end: 9 }] }]
+    expect(openSearchTerm('recnonect', matches)).toBe('recnonect')
+  })
+
+  it('reads the content match even when a metadata match is listed first', () => {
+    const matches = [
+      { field: 'projectName', snippet: 'other-app', highlights: [{ start: 0, end: 5 }] },
+      ...hit('the reconnect timeout', 4, 13),
+    ]
+    expect(openSearchTerm('recnonect', matches)).toBe('reconnect')
+  })
+
+  it('returns nothing for an empty query', () => {
+    expect(openSearchTerm(undefined, hit('the reconnect', 4, 13))).toBeUndefined()
+    expect(openSearchTerm('   ', hit('the reconnect', 4, 13))).toBe('   ')
   })
 })

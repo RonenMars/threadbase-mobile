@@ -29,6 +29,7 @@ import { QuickAccessActionSheet } from '@/components/quick-access/QuickAccessAct
 import { useQuickAccessStore, buildFavoriteId } from '@/stores/quickAccess'
 import { useViewPrefsStore } from '@/stores/viewPrefs'
 import { conversationHref } from '@/lib/conversationHref'
+import { openSearchTerm } from '@/components/sessions/shared/MessagePreview'
 import { conversationTier, isExternalSession } from '@/lib/externalSession'
 import { deriveSessionPresentation, sessionMessageCount } from '@/lib/sessionPresentation'
 import {
@@ -115,7 +116,7 @@ export const ProjectHubList = React.memo(function ProjectHubList({
   const handleConversationPress = useCallback(
     (item: MultiConversation) => {
       useNavLockStore.getState().lock()
-      router.push(conversationHref(item.id, item.serverId, debouncedQuery))
+      router.push(conversationHref(item.id, item.serverId, openSearchTerm(debouncedQuery, item.matches)))
     },
     [router, debouncedQuery],
   )
@@ -462,7 +463,7 @@ export const ProjectHubList = React.memo(function ProjectHubList({
             onOpenSession={() => {
               setActiveConvItem(null)
               useNavLockStore.getState().lock()
-              router.push(conversationHref(activeConvItem.id, activeConvItem.serverId, debouncedQuery))
+              router.push(conversationHref(activeConvItem.id, activeConvItem.serverId, openSearchTerm(debouncedQuery, activeConvItem.matches)))
             }}
             onTogglePin={() => {
               if (isFav) {

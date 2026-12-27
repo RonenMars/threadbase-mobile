@@ -10,6 +10,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router'
 import ConversationDetailScreen from '@/app/conversation/[id]'
 import { useServersStore } from '@/stores/servers'
 import { createWrapper } from '@/test-utils'
+import { openSearchTerm } from '@/components/sessions/shared/MessagePreview'
 import { NotFoundError } from '@/services/api-client'
 
 function makeDetail(fromIndex: number, count: number, total: number, extra: Record<string, unknown> = {}) {
@@ -470,5 +471,31 @@ describe('conversation detail — search-anchored navigation', () => {
     })
     expect(getByTestId('conversation-search-input')).toBeTruthy()
     expect(getByTestId('conversation-search-input').props.value).toBe('needle')
+  })
+
+  it('opens a typo-corrected result at the found word, in the box and in the resolver', async () => {
+    const search = openSearchTerm('recnonect', [
+      { field: 'content', snippet: 'the reconnect timeout was not cleared', highlights: [{ start: 4, end: 13 }] },
+    ])
+    ;(useLocalSearchParams as jest.Mock).mockReturnValue({ id: 'conv-anchor', server: 'srv1', search })
+    mockSearchTargetResponder = () => ({
+      query: 'reconnect',
+      message_index: 150,
+      uuid: 'uuid-150',
+      snippet: 'the reconnect timeout',
+      match_indexes: [150],
+      total_matches: 1,
+    })
+    mockAnchoredResponder = () =>
+      makeDetail(90, 120, 300, { anchor_index: 150, has_more_newer: true, next_after_index: 210 })
+
+    const { getByTestId } = await render(<ConversationDetailScreen />, { wrapper: createWrapper() })
+    await flushQueries()
+
+    await waitFor(() => {
+      expect(mockQueryCalls.some((c) => c.path.includes('/search-target') && (c.body as { q?: string })?.q === 'reconnect')).toBe(true)
+      expect(mockRequestedPaths.some((p) => p.includes('anchor_index=150'))).toBe(true)
+    })
+    expect(getByTestId('conversation-search-input').props.value).toBe('reconnect')
   })
 })
