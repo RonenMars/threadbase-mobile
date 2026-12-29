@@ -8,6 +8,7 @@ const options = [
   { value: 'codex', label: 'Codex', color: '#10a37f', unavailable: false },
   { value: 'cursor', label: 'Cursor', color: '#8b8b8b', unavailable: false },
   { value: 'copilot', label: 'Copilot', color: '#6e5adc', unavailable: true },
+  { value: 'muse', label: 'Muse Code', color: '#d6409f', unavailable: false },
 ]
 
 function Demo({ width }: { width: number }) {

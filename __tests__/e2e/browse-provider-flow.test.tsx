@@ -177,6 +177,25 @@ describe('BrowseScreen e2e provider flow', () => {
     expect(mockPush.mock.calls.every(([route]) => !route.includes('provider=copilot'))).toBe(true)
   })
 
+  it('sends muse when the server advertises an installed Muse', async () => {
+    mockHealth = { data: {providers: [health('muse', true)]}, isLoading: false }
+    const {getByTestId, getByText} = await renderScreen()
+    await fireEvent.press(getByTestId('start-provider-muse'))
+    await fireEvent.press(getByText('Start Session Here'))
+    await waitFor(() => expect(mockPush).toHaveBeenCalledTimes(1))
+    expect(mockPush.mock.calls[0][0]).toContain('provider=muse')
+  })
+
+  // An older streamer has never heard of Muse, so silence must read as unsupported.
+  it.each([undefined, false])('disables Muse when availability is %s', async (available) => {
+    mockHealth = { data: {providers: available === undefined ? [] : [health('muse', available)]}, isLoading: false }
+    const {getByTestId, getByText} = await renderScreen()
+    expect(getByTestId('start-provider-muse').props.accessibilityState.disabled).toBe(true)
+    await fireEvent.press(getByTestId('start-provider-muse'))
+    await fireEvent.press(getByText('Start Session Here'))
+    expect(mockPush.mock.calls.every(([route]) => !route.includes('provider=muse'))).toBe(true)
+  })
+
   // `available === false` cannot express "we do not know yet": an undefined
   // health reads as not-unavailable, so the buttons painted enabled and then
   // greyed out once the answer arrived. They sit outside the directory list's

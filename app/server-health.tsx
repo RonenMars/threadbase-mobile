@@ -285,6 +285,8 @@ function CheckCard({
         return t('health.checks.providerCodex')
       case 'provider:copilot':
         return t('health.checks.providerCopilot')
+      case 'provider:muse':
+        return t('health.checks.providerMuse')
       case 'provider:cursor':
       case 'provider:cursor-cli':
         return t('health.checks.providerCursor')

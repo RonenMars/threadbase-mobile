@@ -74,7 +74,7 @@ export type ConversationBusyDetectedBy =
   | 'file_handle'
 
 /** Provider-specific cause of the collision, when the server names one. */
-export type ConversationBusyReasonCode = 'CODEX_SESSION_ACTIVE'
+export type ConversationBusyReasonCode = 'CODEX_SESSION_ACTIVE' | 'MUSE_SESSION_ACTIVE'
 
 /**
  * Soft 409 from `POST /api/sessions/resume`: the conversation looks like it may
@@ -117,7 +117,10 @@ export class ConversationBusyError extends Error {
       : []
     this.lastActivityMs = typeof payload.lastActivityMs === 'number' ? payload.lastActivityMs : null
     this.likelyOwner = payload.likelyOwner === 'external' ? 'external' : 'unknown'
-    this.reasonCode = payload.reasonCode === 'CODEX_SESSION_ACTIVE' ? 'CODEX_SESSION_ACTIVE' : null
+    this.reasonCode =
+      payload.reasonCode === 'CODEX_SESSION_ACTIVE' || payload.reasonCode === 'MUSE_SESSION_ACTIVE'
+        ? payload.reasonCode
+        : null
     this.provider =
       typeof payload.provider === 'string' && isProviderName(payload.provider)
         ? payload.provider

@@ -102,6 +102,16 @@ describe('parseProvidersResponse', () => {
     expect(findProviderHealth(parsed?.providers, 'copilot')?.capabilities.systemPrompt).toBe('unsupported')
   })
 
+  it('retains Muse capability and health data', () => {
+    const parsed = parseProvidersResponse({providers: [{...valid.providers[0], name: 'muse', capabilities: {
+      freshSessionId: 'explicit', resume: 'native', systemPrompt: 'unsupported',
+      structuredQuestions: false, permissionGates: true, liveControl: true, multiDirectory: true,
+    }}]})
+    const muse = findProviderHealth(parsed?.providers, 'muse')
+    expect(muse?.capabilities.permissionGates).toBe(true)
+    expect(muse?.capabilities.multiDirectory).toBe(true)
+  })
+
   it('rejects unknown provider names' , () => {
     const parsed = parseProvidersResponse({
       providers: [{ ...valid.providers[0], name: 'mystery-cli' }],

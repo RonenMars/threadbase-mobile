@@ -34,7 +34,7 @@ import { useConversation } from '@/hooks/useConversations'
 import { useConversationStream } from '@/hooks/useConversationStream'
 import { useMinDisplayTime } from '@/hooks/useMinDisplayTime'
 import { createApiForServer, AuthError, ConversationBusyError, NotFoundError } from '@/services/api-client'
-import { CODEX_CLI_PROVIDER, providerColor } from '@/constants/providers'
+import { CODEX_CLI_PROVIDER, MUSE_PROVIDER, providerColor } from '@/constants/providers'
 import { wsManager } from '@/services/ws-client'
 import { generateUUID } from '@/services/device-id'
 import { mergeLiveMessages, resolveToolNames } from '@/utils/mergeLiveMessages'
@@ -620,17 +620,27 @@ export default function ConversationDetailScreen() {
               // defaults that keep older streamers on the Claude flow).
               const isCodexLock =
                 err.reasonCode === 'CODEX_SESSION_ACTIVE' || err.provider === CODEX_CLI_PROVIDER
-              const title = isCodexLock ? t('resume.codexBusyTitle') : t('resume.collisionTitle')
+              // Muse refuses every override, so the dialog is a statement with
+              // Cancel only; the generic "may still be open" copy would hedge.
+              const isMuseLock =
+                err.reasonCode === 'MUSE_SESSION_ACTIVE' || err.provider === MUSE_PROVIDER
+              const title = isMuseLock
+                ? t('resume.museBusyTitle')
+                : isCodexLock
+                  ? t('resume.codexBusyTitle')
+                  : t('resume.collisionTitle')
               // `canTakeOver` on a Codex lock is the server saying the holder is
               // a standalone `codex` TUI — the one case where naming the owner is
               // accurate rather than a guess.
-              const baseMessage = isCodexLock
-                ? t(
-                    err.canTakeOver
-                      ? 'resume.codexBusyMessageKnownOwner'
-                      : 'resume.codexBusyMessage',
-                  )
-                : t('resume.collisionMessage', { reasons })
+              const baseMessage = isMuseLock
+                ? t('resume.museBusyMessage')
+                : isCodexLock
+                  ? t(
+                      err.canTakeOver
+                        ? 'resume.codexBusyMessageKnownOwner'
+                        : 'resume.codexBusyMessage',
+                    )
+                  : t('resume.collisionMessage', { reasons })
               // Each offered action explains itself, in button order. The old copy
               // appended one fork paragraph beginning "This starts…" — no
               // antecedent, and take-over, the destructive one, went unexplained.

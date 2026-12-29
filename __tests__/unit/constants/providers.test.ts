@@ -4,6 +4,7 @@ import {
   providerColor,
   providerLabelKey,
   PROVIDER_COLOR,
+  PROVIDER_NAMES,
 } from '@/constants/providers'
 
 describe('provider helpers', () => {
@@ -25,6 +26,20 @@ describe('provider helpers', () => {
     expect(providerColor('codex-cli')).toBe(PROVIDER_COLOR.codex)
     expect(providerColor(CURSOR_PROVIDER)).toBe(PROVIDER_COLOR.cursor)
     expect(providerColor(undefined)).toBe(PROVIDER_COLOR.claude)
+  })
+})
+
+describe('Muse identity', () => {
+  it('preserves Muse rather than labelling it Claude', () => {
+    expect(isProviderName('muse')).toBe(true)
+    expect(providerLabelKey('muse')).toBe('muse')
+    expect(PROVIDER_NAMES).toContain('muse')
+  })
+
+  it('gives Muse a colour no other provider uses', () => {
+    const others = [PROVIDER_COLOR.claude, PROVIDER_COLOR.codex, PROVIDER_COLOR.cursor, PROVIDER_COLOR.copilot]
+    expect(providerColor('muse')).toBe(PROVIDER_COLOR.muse)
+    expect(others).not.toContain(PROVIDER_COLOR.muse)
   })
 })
 

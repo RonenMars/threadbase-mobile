@@ -857,6 +857,22 @@ async function handleRequest(req, res) {
           },
           warnings: [],
         },
+        {
+          name: 'muse',
+          available: true,
+          version: null,
+          verifiedAgainst: { captured: [] },
+          capabilities: {
+            freshSessionId: 'explicit',
+            resume: 'native',
+            systemPrompt: 'unsupported',
+            structuredQuestions: false,
+            permissionGates: true,
+            liveControl: true,
+            multiDirectory: true,
+          },
+          warnings: [],
+        },
       ],
     })
   }

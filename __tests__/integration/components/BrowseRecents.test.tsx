@@ -326,6 +326,13 @@ describe('BrowseScreen — recent directories accordion', () => {
     expect(target).toContain('provider=cursor')
   })
 
+  it('lists Muse Code but keeps it disabled until the server reports it', async () => {
+    const { getByTestId, getByText } = await renderScreen()
+
+    expect(getByText('Muse Code')).toBeTruthy()
+    expect(getByTestId('start-provider-muse').props.accessibilityState.disabled).toBe(true)
+  })
+
   it('collapses the recent list when the header is tapped', async () => {
     mockSessions.current = [
       makeSession({

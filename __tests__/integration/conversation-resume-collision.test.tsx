@@ -458,6 +458,39 @@ describe('conversation detail — resume collision', () => {
 
   // The `reason.*` labels still carry the non-Codex path, where the collision is
   // a guess rather than a lock.
+  // Muse refuses every override (its lock is its own), so the dialog has Cancel
+  // alone. The generic "Resume this conversation?" title would offer a choice
+  // that is not there.
+  it('a Muse active-writer 409 offers only Cancel and says so', async () => {
+    mockPost.mockRejectedValue(
+      new ConversationBusyError('This Muse session is open elsewhere', {
+        detectedBy: [],
+        likelyOwner: 'unknown',
+        reasonCode: 'MUSE_SESSION_ACTIVE',
+        provider: 'muse',
+        canForce: false,
+        canTakeOver: false,
+        canFork: false,
+      }),
+    )
+
+    const { root, btn } = await renderAndFindResume()
+    await act(async () => {
+      fireEvent.press(btn)
+    })
+
+    await waitFor(() => root.getByTestId('resume-collision-dialog'))
+    root.getByText('This Muse Code session is open elsewhere')
+    root.getByText(/Muse Code lets only one app write to a conversation at a time/)
+    root.getByTestId('resume-collision-cancel')
+    expect(root.queryByTestId('resume-collision-confirm')).toBeNull()
+    expect(root.queryByTestId('resume-collision-take-over')).toBeNull()
+    expect(root.queryByTestId('resume-collision-fork')).toBeNull()
+    expect(root.queryByText('Resume this conversation?')).toBeNull()
+    expect(root.queryByText(/terminal on your computer/)).toBeNull()
+    expect(mockReplace).not.toHaveBeenCalled()
+  })
+
   it('an unknown future signal still renders readable fallback copy', async () => {
     mockPost.mockRejectedValue(
       new ConversationBusyError('busy', { detectedBy: ['lock_file_v2'], likelyOwner: 'unknown' }),

@@ -45,6 +45,7 @@ import {
   CODEX_CLI_PROVIDER,
   CURSOR_PROVIDER,
   COPILOT_PROVIDER,
+  MUSE_PROVIDER,
   PROVIDER_COLOR,
   PROVIDER_NAMES,
   type ProviderName,
@@ -63,6 +64,12 @@ const PREVIEW_RECENT_DIRS = 3
 type FlowSheet = { view: 'flow' | 'unfinished'; path: string; name: string }
 
 type BrowseRow = { kind: 'dir' | 'file'; name: string }
+
+// Newer providers an older streamer has never heard of: no answer from
+// /api/providers must read as "not installed", not as "fine".
+function requiresAdvertisedInstall(provider: ProviderName): boolean {
+  return provider === COPILOT_PROVIDER || provider === MUSE_PROVIDER
+}
 
 export default function BrowseScreen() {
   const theme = useTheme()
@@ -99,7 +106,7 @@ export default function BrowseScreen() {
   const { data: providerHealth, isLoading: providerHealthLoading } = useProviderHealth(serverId)
   const selectedHealth = findProviderHealth(providerHealth?.providers, selectedProvider)
   const selectedUnavailable = selectedHealth?.available === false ||
-    (selectedProvider === COPILOT_PROVIDER && selectedHealth?.available !== true)
+    (requiresAdvertisedInstall(selectedProvider) && selectedHealth?.available !== true)
   // Absent on servers that predate it, which must read as unsupported.
   const multiDirSupported = selectedHealth?.capabilities.multiDirectory === true
   // Kept across a switch to a provider without the capability, so switching
@@ -119,11 +126,12 @@ export default function BrowseScreen() {
     { value: CODEX_CLI_PROVIDER, label: t('sessions:provider.codex'), color: PROVIDER_COLOR.codex },
     { value: CURSOR_PROVIDER, label: t('sessions:provider.cursor'), color: PROVIDER_COLOR.cursor },
     { value: COPILOT_PROVIDER, label: t('sessions:provider.copilot'), color: PROVIDER_COLOR.copilot },
+    { value: MUSE_PROVIDER, label: t('sessions:provider.muse'), color: PROVIDER_COLOR.muse },
   ].map((option) => ({
     ...option,
     unavailable:
       findProviderHealth(providerHealth?.providers, option.value)?.available === false ||
-      (option.value === COPILOT_PROVIDER &&
+      (requiresAdvertisedInstall(option.value) &&
         findProviderHealth(providerHealth?.providers, option.value)?.available !== true),
   }))
 

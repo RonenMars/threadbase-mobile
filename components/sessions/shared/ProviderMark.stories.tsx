@@ -43,3 +43,5 @@ export const CursorColor: Story = {
 
 export const Copilot: Story = { args: { provider: 'copilot' } }
 export const CopilotColor: Story = { args: { provider: 'copilot', variant: 'color' } }
+export const Muse: Story = { args: { provider: 'muse' } }
+export const MuseColor: Story = { args: { provider: 'muse', variant: 'color' } }

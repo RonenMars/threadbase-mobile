@@ -38,7 +38,7 @@ import { StatusPill } from '@/components/alerts/StatusPill'
 import { useAlertListSync } from '@/hooks/useAlertSync'
 import { useArbitratedAlerts } from '@/hooks/useArbitratedAlerts'
 import { useProviderHealth } from '@/hooks/useProviderHealth'
-import { CLAUDE_CODE_PROVIDER } from '@/constants/providers'
+import { CLAUDE_CODE_PROVIDER, MUSE_PROVIDER } from '@/constants/providers'
 import { findProviderHealth } from '@/types/provider-health'
 import { useOpenStatusSurface } from '@/hooks/useOpenStatusSurface'
 import { globalSurface } from '@/lib/alertArbitration'
@@ -557,6 +557,8 @@ export default function SessionDetailScreen() {
   // A multi-agent session never attaches a PTY, so waiting for one would spin forever.
   const multiAgentSessions = useSettingsStore((s) => s.multiAgentSessions)
   const isMultiAgent = multiAgentSessions && session?.multiAgent === true
+  // Muse has no PTY, so there is nothing to show but chat.
+  const chatOnly = session?.provider === MUSE_PROVIDER
   const isPending =
     (id?.startsWith('pending_') ?? false) ||
     (isStarting && !isMultiAgent && !hasAttached && session?.ptyAttached !== true)
@@ -1347,7 +1349,7 @@ export default function SessionDetailScreen() {
           },
           ...handoffItems,
           ...endSessionItems,
-        ].filter((item) => !(isMultiAgent && (item.key === 'copy' || item.key === 'raw-keys')))}
+        ].filter((item) => !((isMultiAgent || chatOnly) && (item.key === 'copy' || item.key === 'raw-keys')))}
       />
     </View>
   )
@@ -1378,7 +1380,9 @@ export default function SessionDetailScreen() {
   // Codex: conversationId stays as the live-session placeholder (=== session.id);
   // boundConversationId is the rollout UUID the scanner indexes. Prefer bound
   // for REST so history resolves; fall back to conversationId for Claude / pre-bind.
-  const historyConversationId = session.boundConversationId ?? session.conversationId
+  // Its session id is its conversation id, which stands in until the streamer reports one.
+  const historyConversationId =
+    session.boundConversationId ?? session.conversationId ?? (chatOnly ? session.id : undefined)
   const hasConversationId = !!historyConversationId
   const renderMode = preferRawTerminal({
     sessionView: forceRawTerminal ? 'terminal' : sessionView,
@@ -1390,11 +1394,12 @@ export default function SessionDetailScreen() {
     parseConfidence,
   })
   const showTerminalSurface =
-    sessionView === 'terminal' ||
-    !hasConversationId ||
-    forceRawTerminal ||
-    parseConfidence === 'low' ||
-    renderMode.mode === 'terminal'
+    !chatOnly &&
+    (sessionView === 'terminal' ||
+      !hasConversationId ||
+      forceRawTerminal ||
+      parseConfidence === 'low' ||
+      renderMode.mode === 'terminal')
   const viewModeLabel = showTerminalSurface
     ? t('session.viewModeTerminal')
     : t('session.viewModeChat')
@@ -1454,7 +1459,7 @@ export default function SessionDetailScreen() {
                 {capabilityLabel}
               </Text>
             ) : null}
-            {isLive ? (
+            {isLive && !chatOnly ? (
               <TouchableOpacity
                 onPress={() => {
                   const next = showTerminalSurface ? 'chat' : 'terminal'
@@ -1512,6 +1517,11 @@ export default function SessionDetailScreen() {
             {session?.ownership === 'external' && id ? (
               <ExternalSessionNotifyToggle serverId={serverId} conversationId={id} />
             ) : null}
+            {session.failureReason ? (
+              <Text style={styles.liveFailure} testID="session-failure-reason">
+                {session.failureReason}
+              </Text>
+            ) : null}
             <View style={showReconnectLoader ? [styles.flex, styles.staleContent] : styles.flex}>
             {showTerminalSurface ? (
               <TerminalView
@@ -1536,7 +1546,7 @@ export default function SessionDetailScreen() {
                 additionalPaths={sessionAdditionalPaths(session.additionalPaths)}
                 disabled={isWakingUp}
                 composerAccessory={rawKeysAccessory}
-                onPreferRawTerminal={() => setForceRawTerminal(true)}
+                onPreferRawTerminal={chatOnly ? undefined : () => setForceRawTerminal(true)}
               />
             )}
             </View>
@@ -1724,6 +1734,13 @@ function makeStyles(theme: Theme) {
       color: theme.text.primary,
       fontSize: font.base,
       fontWeight: '600',
+    },
+    liveFailure: {
+      color: theme.text.danger,
+      fontSize: font.sm,
+      lineHeight: 20,
+      paddingHorizontal: spacing.md,
+      paddingVertical: spacing.sm,
     },
     placeholderText: {
       color: theme.text.secondary,
