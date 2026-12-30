@@ -21,7 +21,8 @@
     "openSettings": "Открыть настройки",
     "settings": "Настройки",
     "moreOptions": "Ещё",
-    "hardReload": "Полная перезагрузка транскрипта"
+    "hardReload": "Полная перезагрузка транскрипта",
+    "hideKeyboard": "Скрыть клавиатуру"
   },
   "alert": {
     "level": {

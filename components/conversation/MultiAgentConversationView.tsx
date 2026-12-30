@@ -16,6 +16,7 @@ import { runStateKey, useAttemptOutput, useRunState, type RunRead } from '@/hook
 import { useKeyboardInset } from '@/hooks/useKeyboardInset'
 import { CHAT_ANCHOR, VIRTUALIZED_LIST_PROPS, useVirtualizedMessageList } from '@/hooks/useVirtualizedMessageList'
 import { AttemptCard } from '@/components/conversation/AttemptCard'
+import { HideKeyboardButton } from '@/components/conversation/HideKeyboardButton'
 import { RunEndedRow } from '@/components/conversation/RunEndedRow'
 import { RunStepStrip } from '@/components/conversation/RunStepStrip'
 import { MessageItem } from '@/components/conversation/MessageItem'
@@ -600,25 +601,28 @@ export function MultiAgentConversationView({ serverId, sessionId }: Props) {
         </View>
       ) : null}
       <View style={styles.composer}>
-        <TextInput
-          style={styles.input}
-          value={draft}
-          onChangeText={setDraft}
-          placeholder={placeholder}
-          placeholderTextColor={theme.text.secondary}
-          multiline
-          testID="multi-agent-input"
-        />
-        <TouchableOpacity
-          onPress={send}
-          disabled={sendDisabled}
-          accessibilityRole="button"
-          accessibilityLabel={t('multiAgent.send')}
-          style={[styles.sendButton, sendDisabled && styles.sendDisabled]}
-          testID="multi-agent-send"
-        >
-          <PaperPlaneRight size={20} color={theme.text.onAccent} weight="fill" />
-        </TouchableOpacity>
+        <HideKeyboardButton />
+        <View style={styles.composerRow}>
+          <TextInput
+            style={styles.input}
+            value={draft}
+            onChangeText={setDraft}
+            placeholder={placeholder}
+            placeholderTextColor={theme.text.secondary}
+            multiline
+            testID="multi-agent-input"
+          />
+          <TouchableOpacity
+            onPress={send}
+            disabled={sendDisabled}
+            accessibilityRole="button"
+            accessibilityLabel={t('multiAgent.send')}
+            style={[styles.sendButton, sendDisabled && styles.sendDisabled]}
+            testID="multi-agent-send"
+          >
+            <PaperPlaneRight size={20} color={theme.text.onAccent} weight="fill" />
+          </TouchableOpacity>
+        </View>
       </View>
     </Reanimated.View>
   )
@@ -650,13 +654,12 @@ function makeStyles(theme: Theme) {
     errorText: { color: theme.text.danger, fontSize: font.sm },
     errorAction: { color: theme.text.accent, fontSize: font.sm, fontWeight: '600' },
     composer: {
-      flexDirection: 'row',
-      alignItems: 'flex-end',
       gap: spacing.sm,
       padding: spacing.md,
       borderTopWidth: StyleSheet.hairlineWidth,
       borderTopColor: theme.border,
     },
+    composerRow: { flexDirection: 'row', alignItems: 'flex-end', gap: spacing.sm },
     input: {
       flex: 1,
       maxHeight: 120,

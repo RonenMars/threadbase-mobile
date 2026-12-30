@@ -67,6 +67,7 @@
   "common.json:button.settings": "c7f73bb54d92",
   "common.json:button.moreOptions": "86c0a35ec883",
   "common.json:button.hardReload": "7311a6924aa4",
+  "common.json:button.hideKeyboard": "a4f9034380e4",
   "common.json:alert.level.critical": "04b7b26c8ca2",
   "common.json:alert.level.error": "7f2f6a15cf8d",
   "common.json:alert.level.warning": "e9c45563358e",

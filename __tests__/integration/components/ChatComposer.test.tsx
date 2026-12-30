@@ -61,6 +61,22 @@ async function renderComposer(overrides?: Partial<ChatComposerProps>) {
 }
 
 describe('ChatComposer', () => {
+  it('always offers a button that hides the keyboard, inline and in the expanded editor', async () => {
+    const dismiss = jest.spyOn(Keyboard, 'dismiss').mockImplementation(() => {})
+    await renderComposer({ disabled: true })
+    await fireEvent.press(screen.getByTestId('hide-keyboard-button'))
+    expect(dismiss).toHaveBeenCalledTimes(1)
+    await cleanup()
+
+    await renderComposer()
+    await fireEvent.press(screen.getByTestId('expand-input-button'))
+    const buttons = screen.getAllByTestId('hide-keyboard-button')
+    expect(buttons).toHaveLength(2)
+    await fireEvent.press(buttons[1])
+    expect(dismiss).toHaveBeenCalledTimes(2)
+    dismiss.mockRestore()
+  })
+
   it('grows the inline input to its content size, capped at 160', async () => {
     jest.replaceProperty(Platform, 'OS', 'ios')
     await renderWithI18n(<ChatComposer {...makeProps()} value={'pasted\n'.repeat(30)} />)

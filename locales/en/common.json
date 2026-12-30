@@ -21,7 +21,8 @@
     "openSettings": "Open Settings",
     "settings": "Settings",
     "moreOptions": "More options",
-    "hardReload": "Hard reload transcript"
+    "hardReload": "Hard reload transcript",
+    "hideKeyboard": "Hide keyboard"
   },
   "alert": {
     "level": {

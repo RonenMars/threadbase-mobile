@@ -34,6 +34,7 @@ import {
 import { isPreviewableImage, pastedFiles, type ComposerAttachment } from '@/services/uploads'
 import { lendComposerFocus, returnComposerFocus, useComposerFocus } from '@/hooks/useComposerFocus'
 import { AttachmentPreview } from '@/components/conversation/AttachmentPreview'
+import { HideKeyboardButton } from '@/components/conversation/HideKeyboardButton'
 import { FileMentionPanel, SkillMentionPanel } from '@/components/conversation/FileMentionBoard'
 import type { ComposerMention, ComposerSlash } from '@/hooks/useFileMentions'
 import { findPeerMarks } from '@/lib/mentionToken'
@@ -550,6 +551,7 @@ export function ChatComposer({
       {chips}
       {suggestionChip}
       {expanded ? null : mentionBoard}
+      <HideKeyboardButton />
       <View style={styles.inputRow}>
         {attachButton}
         {Platform.OS === 'android' ? (
@@ -663,6 +665,7 @@ export function ChatComposer({
               {quoteChip}
               {chips}
               {mentionBoard}
+              <HideKeyboardButton />
               <View style={styles.flex}>
               <TextInput
                 ref={expandedInputRef}
