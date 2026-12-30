@@ -1,5 +1,6 @@
 import { useServersStore } from '@/stores/servers'
 import { unregisterPushToken } from './push'
+import { wsManager } from './ws-client'
 
 /**
  * Remove a server, first telling its streamer to drop this device's push token.
@@ -21,4 +22,9 @@ export async function removeServerAndUnregisterPush(serverId: string): Promise<v
   // tokens whose device is revoked, so that row is not permanent either.
   await unregisterPushToken(serverId).catch(() => {})
   await useServersStore.getState().removeServer(serverId)
+  // `app/_layout.tsx` returns before `wsManager.retain` when no server is left,
+  // so it never closes the last one. The id comes from the URL: pairing the same
+  // server again would find that socket still `connected`, and the capability
+  // probe that runs on a new connection would not run.
+  wsManager.disconnect(serverId)
 }
