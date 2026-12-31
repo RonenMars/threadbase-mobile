@@ -1,5 +1,5 @@
 import React from 'react'
-import { Keyboard } from 'react-native'
+import { Keyboard, StyleSheet } from 'react-native'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, fireEvent, render, cleanup, waitFor } from '@testing-library/react-native'
 import { createWrapper } from '@/test-utils'
@@ -219,15 +219,21 @@ describe('MultiAgentConversationView', () => {
     jest.useRealTimers()
   })
 
-  it('always offers a button that hides the keyboard, with a turn running too', async () => {
+  it('floats a button that hides the keyboard over the conversation, only while the keyboard is open', async () => {
+    const keyboard = jest.spyOn(jest.requireMock('react-native-keyboard-controller'), 'useKeyboardState')
     const dismiss = jest.spyOn(Keyboard, 'dismiss').mockImplementation(() => {})
+    const closed = await renderView()
+    expect(closed.queryByTestId('hide-keyboard-button')).toBeNull()
+    await closed.unmount()
+
+    keyboard.mockImplementation(((select: (s: { isVisible: boolean }) => unknown) => select({ isVisible: true })) as never)
     const view = await renderView()
-    await fireEvent.press(view.getByTestId('hide-keyboard-button'))
+    const button = view.getByTestId('hide-keyboard-button')
+    expect(StyleSheet.flatten(button.props.style)).toMatchObject({ position: 'absolute' })
+    await fireEvent.press(button)
     expect(dismiss).toHaveBeenCalledTimes(1)
-    await send(view, 'first')
-    await fireEvent.press(view.getByTestId('hide-keyboard-button'))
-    expect(dismiss).toHaveBeenCalledTimes(2)
     dismiss.mockRestore()
+    keyboard.mockRestore()
   })
 
   it('renders the saved conversation for a phone that joins after the turn ended', async () => {

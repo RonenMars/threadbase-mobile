@@ -25,7 +25,9 @@ const mockKeyboardHeight = { value: 0 }
 // test read the gap part-way through the animation. Safe-area bottom is non-zero
 // so the resting pad and the open gap are distinguishable.
 const mockKeyboardProgress = { value: 0 }
+let mockKeyboardVisible = false
 jest.mock('react-native-keyboard-controller', () => ({
+  useKeyboardState: (selector: (s: { isVisible: boolean }) => unknown) => selector({ isVisible: mockKeyboardVisible }),
   useReanimatedKeyboardAnimation: () => ({ height: mockKeyboardHeight, progress: mockKeyboardProgress }),
 }))
 jest.mock('react-native-safe-area-context', () => ({
@@ -61,19 +63,22 @@ async function renderComposer(overrides?: Partial<ChatComposerProps>) {
 }
 
 describe('ChatComposer', () => {
-  it('always offers a button that hides the keyboard, inline and in the expanded editor', async () => {
+  it('has a hide-keyboard button only in the expanded editor, and only while the keyboard is open', async () => {
     const dismiss = jest.spyOn(Keyboard, 'dismiss').mockImplementation(() => {})
-    await renderComposer({ disabled: true })
+    const { props, rerender } = await renderComposer()
+    mockKeyboardVisible = true
+    await rerender(<DirectionRoot><ChatComposer {...props} disabled /></DirectionRoot>)
+    // Inline, the button floats over the conversation, outside the composer.
+    expect(screen.queryByTestId('hide-keyboard-button')).toBeNull()
+    await rerender(<DirectionRoot><ChatComposer {...props} /></DirectionRoot>)
+    await fireEvent.press(screen.getByTestId('expand-input-button'))
     await fireEvent.press(screen.getByTestId('hide-keyboard-button'))
     expect(dismiss).toHaveBeenCalledTimes(1)
-    await cleanup()
+    expect(props.onChangeText).not.toHaveBeenCalled()
 
-    await renderComposer()
-    await fireEvent.press(screen.getByTestId('expand-input-button'))
-    const buttons = screen.getAllByTestId('hide-keyboard-button')
-    expect(buttons).toHaveLength(2)
-    await fireEvent.press(buttons[1])
-    expect(dismiss).toHaveBeenCalledTimes(2)
+    mockKeyboardVisible = false
+    await rerender(<DirectionRoot><ChatComposer {...props} value="x" /></DirectionRoot>)
+    expect(screen.queryByTestId('hide-keyboard-button')).toBeNull()
     dismiss.mockRestore()
   })
 

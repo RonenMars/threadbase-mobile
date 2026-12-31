@@ -551,7 +551,6 @@ export function ChatComposer({
       {chips}
       {suggestionChip}
       {expanded ? null : mentionBoard}
-      <HideKeyboardButton />
       <View style={styles.inputRow}>
         {attachButton}
         {Platform.OS === 'android' ? (
@@ -665,7 +664,6 @@ export function ChatComposer({
               {quoteChip}
               {chips}
               {mentionBoard}
-              <HideKeyboardButton />
               <View style={styles.flex}>
               <TextInput
                 ref={expandedInputRef}
@@ -695,6 +693,7 @@ export function ChatComposer({
               {skillClear('skill-chip-clear-expanded')}
               </View>
               <View style={styles.expandedToolbar}>
+                <HideKeyboardButton style={styles.iconBtn} />
                 <TouchableOpacity
                   testID="minimize-input-button"
                   style={styles.iconBtn}

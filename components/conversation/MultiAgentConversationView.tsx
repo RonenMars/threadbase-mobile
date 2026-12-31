@@ -577,19 +577,22 @@ export function MultiAgentConversationView({ serverId, sessionId }: Props) {
       {run?.stale && hadSteps && !turnOpen ? (
         <Text style={styles.runNote} testID="run-steps-gone">{t('multiAgent.stepsGone')}</Text>
       ) : null}
-      <FlashList
-        {...VIRTUALIZED_LIST_PROPS}
-        testID="multi-agent-conversation-list"
-        data={rows}
-        keyExtractor={(row) => row.id}
-        getItemType={(row) => row.kind}
-        renderItem={renderItem}
-        maintainVisibleContentPosition={CHAT_ANCHOR}
-        keyboardShouldPersistTaps="handled"
-        onStartReached={onStartReached}
-        ListHeaderComponent={<HistoryLoadBoundary hasOlder={Boolean(hasNextPage)} isFetching={isFetchingNextPage} />}
-        ListFooterComponent={footer}
-      />
+      <View style={styles.transcript}>
+        <FlashList
+          {...VIRTUALIZED_LIST_PROPS}
+          testID="multi-agent-conversation-list"
+          data={rows}
+          keyExtractor={(row) => row.id}
+          getItemType={(row) => row.kind}
+          renderItem={renderItem}
+          maintainVisibleContentPosition={CHAT_ANCHOR}
+          keyboardShouldPersistTaps="handled"
+          onStartReached={onStartReached}
+          ListHeaderComponent={<HistoryLoadBoundary hasOlder={Boolean(hasNextPage)} isFetching={isFetchingNextPage} />}
+          ListFooterComponent={footer}
+        />
+        <HideKeyboardButton />
+      </View>
       {errorText ? (
         <View style={styles.errorRow}>
           <Text style={styles.errorText} testID="multi-agent-send-error">{errorText}</Text>
@@ -601,28 +604,25 @@ export function MultiAgentConversationView({ serverId, sessionId }: Props) {
         </View>
       ) : null}
       <View style={styles.composer}>
-        <HideKeyboardButton />
-        <View style={styles.composerRow}>
-          <TextInput
-            style={styles.input}
-            value={draft}
-            onChangeText={setDraft}
-            placeholder={placeholder}
-            placeholderTextColor={theme.text.secondary}
-            multiline
-            testID="multi-agent-input"
-          />
-          <TouchableOpacity
-            onPress={send}
-            disabled={sendDisabled}
-            accessibilityRole="button"
-            accessibilityLabel={t('multiAgent.send')}
-            style={[styles.sendButton, sendDisabled && styles.sendDisabled]}
-            testID="multi-agent-send"
-          >
-            <PaperPlaneRight size={20} color={theme.text.onAccent} weight="fill" />
-          </TouchableOpacity>
-        </View>
+        <TextInput
+          style={styles.input}
+          value={draft}
+          onChangeText={setDraft}
+          placeholder={placeholder}
+          placeholderTextColor={theme.text.secondary}
+          multiline
+          testID="multi-agent-input"
+        />
+        <TouchableOpacity
+          onPress={send}
+          disabled={sendDisabled}
+          accessibilityRole="button"
+          accessibilityLabel={t('multiAgent.send')}
+          style={[styles.sendButton, sendDisabled && styles.sendDisabled]}
+          testID="multi-agent-send"
+        >
+          <PaperPlaneRight size={20} color={theme.text.onAccent} weight="fill" />
+        </TouchableOpacity>
       </View>
     </Reanimated.View>
   )
@@ -631,6 +631,7 @@ export function MultiAgentConversationView({ serverId, sessionId }: Props) {
 function makeStyles(theme: Theme) {
   return StyleSheet.create({
     container: { flex: 1, backgroundColor: theme.bg.primary },
+    transcript: { flex: 1 },
     runNote: { color: theme.text.secondary, fontSize: font.sm, paddingHorizontal: spacing.md, paddingVertical: spacing.sm },
     failure: {
       marginHorizontal: spacing.md,
@@ -654,12 +655,13 @@ function makeStyles(theme: Theme) {
     errorText: { color: theme.text.danger, fontSize: font.sm },
     errorAction: { color: theme.text.accent, fontSize: font.sm, fontWeight: '600' },
     composer: {
+      flexDirection: 'row',
+      alignItems: 'flex-end',
       gap: spacing.sm,
       padding: spacing.md,
       borderTopWidth: StyleSheet.hairlineWidth,
       borderTopColor: theme.border,
     },
-    composerRow: { flexDirection: 'row', alignItems: 'flex-end', gap: spacing.sm },
     input: {
       flex: 1,
       maxHeight: 120,
