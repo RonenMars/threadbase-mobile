@@ -85,6 +85,7 @@ user drags → handleScrollBeginDrag kills every pending auto-scroll
 | Counter numerator and denominator walk the same list (`match_indexes`) | `matchTotalLabel` in `[id].tsx` — shows `N+` when the streamer's uncapped `total_matches` exceeds the capped navigable list |
 | Counting is per-message, not per-occurrence | streamer counts matching messages; test "counts matches per message, not per occurrence" documents it |
 | Needle pipeline is identical on both sides | streamer: `trim` + `toLowerCase().includes` (literal); mobile: `highlight.trim()` + HighlightText defaults (case-insensitive, autoEscape). Change one → change both |
+| A typo the streamer corrected opens with the word the row contains | `openSearchTerm(typed, row.matches)` supplies the `search` param at every list that calls `conversationHref`; a single typed word absent from the row's content snippet is replaced by its first highlighted range, anything else keeps the typed text. Tests: `MessagePreview.test.tsx`, the list tests, "opens a typo-corrected result…" in `conversation-search-anchor.test.tsx` |
 | Stepping inside the loaded window never re-fetches (and never re-gates the skeleton) | `fetchAnchor` keyed to `match_indexes` identity; regression test "does not re-fetch when stepping to a match already in the loaded window" |
 | A resolver 404 degrades to the plain tail view, never blocks navigation | `targetQuery` with `retry: false`; test "falls back to the tail view…" |
 | No search param → resolver never called | test "does not call the resolver when no search param is present" |

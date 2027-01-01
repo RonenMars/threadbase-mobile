@@ -3,7 +3,7 @@ import { useRouter } from 'expo-router'
 import * as Haptics from 'expo-haptics'
 import { ConversationListItem } from '@/components/sessions/shared/ConversationListItem'
 import { SessionDraftMark } from '@/components/sessions/shared/SessionDraftMark'
-import type { MessagePreviewMode } from '@/components/sessions/shared/MessagePreview'
+import { openSearchTerm, type MessagePreviewMode } from '@/components/sessions/shared/MessagePreview'
 import { conversationTier } from '@/lib/externalSession'
 import { conversationHref } from '@/lib/conversationHref'
 import { deriveSessionPresentation } from '@/lib/sessionPresentation'
@@ -84,7 +84,7 @@ function ConversationEarlierRow({ conv, ms, title, highlight, previewMode, domin
   const handlePress = useCallback(() => {
     Haptics.selectionAsync()
     useNavLockStore.getState().lock()
-    router.push(conversationHref(conv.id, conv.serverId, highlight))
+    router.push(conversationHref(conv.id, conv.serverId, openSearchTerm(highlight, conv.matches)))
   }, [conv, highlight, router])
 
   return (

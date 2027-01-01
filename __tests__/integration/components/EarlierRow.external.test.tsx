@@ -1,13 +1,14 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import React from 'react'
-import { render } from '@testing-library/react-native'
+import { fireEvent, render } from '@testing-library/react-native'
 import { ThemeProvider } from '@/contexts/ThemeContext'
 import { EarlierRow } from '@/components/sessions/now/EarlierRow'
 import type { MultiConversation, MultiSession } from '@/types/api'
 import i18n from '@/test-utils/i18n-setup'
 
+const mockPush = jest.fn()
 jest.mock('expo-router', () => ({
-  useRouter: () => ({ push: jest.fn(), replace: jest.fn(), back: jest.fn() }),
+  useRouter: () => ({ push: mockPush, replace: jest.fn(), back: jest.fn() }),
   useLocalSearchParams: () => ({}),
 }))
 
@@ -81,5 +82,38 @@ describe('EarlierRow — conversation', () => {
   it('renders as before without the fields', async () => {
     const { queryByText } = await renderRow(conv())
     expect(queryByText('External')).toBeNull()
+  })
+})
+
+describe('EarlierRow — opening a search result', () => {
+  const searched = (query: string) =>
+    render(
+      <ThemeProvider>
+        <EarlierRow
+          item={{
+            kind: 'conversation',
+            ms: 1,
+            item: conv({
+              matches: [{ field: 'content', snippet: 'the reconnect timeout was not cleared', highlights: [{ start: 4, end: 13 }] }],
+            }),
+          }}
+          title="Earlier chat"
+          highlight={query}
+        />
+      </ThemeProvider>,
+    )
+
+  beforeEach(() => mockPush.mockClear())
+
+  it('opens a corrected result with the word the row contains', async () => {
+    const { getByTestId } = await searched('recnonect')
+    await fireEvent.press(getByTestId('conversation-row-c1'))
+    expect(mockPush).toHaveBeenCalledWith('/conversation/c1?server=srv-1&search=reconnect')
+  })
+
+  it('opens a normal result with the typed text', async () => {
+    const { getByTestId } = await searched('reconnect')
+    await fireEvent.press(getByTestId('conversation-row-c1'))
+    expect(mockPush).toHaveBeenCalledWith('/conversation/c1?server=srv-1&search=reconnect')
   })
 })
