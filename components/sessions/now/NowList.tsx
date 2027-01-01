@@ -154,7 +154,7 @@ function CantResumeConversationRow({
 
 /**
  * The default view: a flat list ordered by state, not by clock.
- * Needs you → Working → Earlier, sectioned by date (last hour, today, yesterday,
+ * Working → Needs you → Earlier, sectioned by date (last hour, today, yesterday,
  * weekdays, last week, this month, last month, then month and year accordions).
  * With more than one server
  * the history is grouped per server instead, since the rows carry their own
@@ -230,13 +230,13 @@ export const NowList = React.memo(function NowList({
     const earlier = withoutWarmingHistory(entries.filter((e) => e.tier !== 'needsYou' && e.tier !== 'working')).sort(byTime)
 
     const out: FlatItem[] = []
-    if (needsYou.length > 0) {
-      out.push({ kind: 'eyebrow', key: 'eyebrow-needsYou', tone: 'needsYou', label: t('live.headerNeedsYou', { count: needsYou.length }) })
-      out.push(...needsYou.map((entry) => ({ kind: 'row' as const, key: entryKey(entry), entry, isFirst: false })))
-    }
     if (working.length > 0) {
       out.push({ kind: 'eyebrow', key: 'eyebrow-working', tone: 'working', label: t('live.headerWorking', { count: working.length }) })
       out.push(...working.map((entry) => ({ kind: 'row' as const, key: entryKey(entry), entry, isFirst: false })))
+    }
+    if (needsYou.length > 0) {
+      out.push({ kind: 'eyebrow', key: 'eyebrow-needsYou', tone: 'needsYou', label: t('live.headerNeedsYou', { count: needsYou.length }) })
+      out.push(...needsYou.map((entry) => ({ kind: 'row' as const, key: entryKey(entry), entry, isFirst: false })))
     }
 
     if (multiServer) {
