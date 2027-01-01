@@ -187,7 +187,7 @@ export function ServerEditModal({ visible, serverId, onClose }: Props) {
       }
       const newId = result as string
       const added = useServersStore.getState().servers[newId]
-      wsManager.connect(newId, trimmedUrl, trimmedKey, {
+      wsManager.connect(newId, trimmedUrl, added ? authToken(added) : trimmedKey, {
         serverPublicKey: added?.serverPublicKey,
         requireEncryption: added?.requireEncryption,
         publicUrl: added?.publicUrl,
