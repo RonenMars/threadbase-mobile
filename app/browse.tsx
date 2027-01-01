@@ -359,6 +359,7 @@ export default function BrowseScreen() {
     setIsStarting(true)
     setFlowSheet(null)
     setShowAllRecents(false)
+    setShowAllPinned(false)
     navigateToStartScreen(folder.path, folder.name, { flow, idempotencyKey })
   }
 
@@ -628,7 +629,9 @@ export default function BrowseScreen() {
         onSelect={handleStartFromRecent}
         onUnpin={unpinOne}
         disabled={isStarting || actionsDisabled || pinBusy}
-      />
+      >
+        {showAllPinned ? renderFlowSheet() : null}
+      </RecentDirsModal>
       <RecentDirsModal
         visible={showAllRecents}
         dirs={recentDirs}
@@ -639,7 +642,7 @@ export default function BrowseScreen() {
       >
         {showAllRecents ? renderFlowSheet() : null}
       </RecentDirsModal>
-      {showAllRecents ? null : renderFlowSheet()}
+      {showAllPinned || showAllRecents ? null : renderFlowSheet()}
 
       {!showNewFolder ? (
         providerHealthLoading ? (
