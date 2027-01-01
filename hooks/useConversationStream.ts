@@ -69,6 +69,25 @@ function parseLineToMessage(line: string, seq?: number | null): Message | null {
       parentUuid?: string | null
       payload?: unknown
       clientMessageId?: string
+      attachment?: {
+        type?: string
+        commandMode?: string
+        origin?: { kind?: string }
+        prompt?: string | object[]
+      }
+    }
+
+    // A prompt sent mid-turn is written only as a queued_command attachment. The
+    // scanner turns it into a user turn for history; do the same for the live line.
+    const queued = entry.attachment
+    if (
+      entry.type === 'attachment' &&
+      queued?.type === 'queued_command' &&
+      queued.commandMode === 'prompt' &&
+      queued.origin?.kind === 'human'
+    ) {
+      entry.type = 'user'
+      entry.message = { role: 'user', content: queued.prompt }
     }
 
     // Codex rollout shape (raw) — normalize before the Claude path rejects it.

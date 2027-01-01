@@ -80,7 +80,9 @@
     "tokens_other": "{{count}} טוקנים",
     "errorBadge": "שגיאה",
     "toolFallback": "כלי",
-    "queued": "בתור"
+    "queued": "בתור",
+    "notDelivered": "ההודעה שלך לא נמסרה",
+    "resend": "שלח שוב"
   },
   "thinking": {
     "label": "חשיבה",

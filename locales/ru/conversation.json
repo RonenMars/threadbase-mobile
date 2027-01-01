@@ -82,7 +82,9 @@
     "tokens_other": "{{count}} токенов",
     "errorBadge": "Ошибка",
     "toolFallback": "Инструмент",
-    "queued": "В очереди"
+    "queued": "В очереди",
+    "notDelivered": "Ваше сообщение не доставлено",
+    "resend": "Отправить повторно"
   },
   "thinking": {
     "label": "Рассуждение",
