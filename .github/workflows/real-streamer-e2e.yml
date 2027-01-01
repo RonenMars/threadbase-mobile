@@ -70,10 +70,10 @@ jobs:
           path: .ci/threadbase-streamer
           ref: ${{ inputs.streamer_sha }}
 
-      - uses: docker/setup-buildx-action@v3
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0
 
       - name: Build deterministic streamer demo image
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
         with:
           context: .ci/threadbase-streamer
           file: .ci/threadbase-streamer/docker/Dockerfile
@@ -138,9 +138,9 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - uses: android-actions/setup-android@v4
+      - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4
 
-      - uses: gradle/actions/setup-gradle@v5
+      - uses: gradle/actions/setup-gradle@0723195856401067f7a2779048b490ace7a47d7c # v5.0.2
         with:
           cache-read-only: false
 
@@ -181,7 +181,7 @@ jobs:
           sudo udevadm trigger --name-match=kvm
 
       - name: Install APK and run real-streamer matrix on Android API 35
-        uses: reactivecircus/android-emulator-runner@v2
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         env:
           E2E_PLATFORM: android
           E2E_ANDROID_API_LEVEL: '35'
