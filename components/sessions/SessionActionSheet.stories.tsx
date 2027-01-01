@@ -48,3 +48,12 @@ export const OlderServer: Story = {
 export const Idle: Story = {
   args: { meta: 'Claude · Idle · MacBook Pro', items: base },
 }
+
+/** Web only: a tap on ⋮ opens the menu at the button instead of the bottom sheet. */
+export const PopoverAtMenuButton: Story = {
+  args: {
+    meta: 'Claude · Needs you · mac',
+    items: [...base, { ...endItems[1], endSection: true }, endItems[2], endItems[3]],
+    anchor: { x: 400, y: 120, width: 24, height: 24 },
+  },
+}

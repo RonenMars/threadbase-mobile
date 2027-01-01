@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { useRef, type ComponentRef, type ReactNode } from 'react'
 import { View, Text, TouchableOpacity, Pressable, StyleSheet } from 'react-native'
 import { DotsThreeVertical } from 'phosphor-react-native'
 import { useTranslation } from 'react-i18next'
@@ -8,6 +8,7 @@ import { showsProviderMark } from '@/lib/providerDominance'
 import { ProviderMark } from '@/components/sessions/shared/ProviderMark'
 import type { ProviderName } from '@/constants/providers'
 import { ServerChip } from '@/components/sessions/shared/ServerChip'
+import type { MenuAnchor } from '@/components/sessions/SessionActionSheet'
 import { SERVER_COLOR_DEFAULT } from '@/components/sessions/shared/serverPalette'
 
 interface Props {
@@ -22,8 +23,8 @@ interface Props {
   dominantProvider?: ProviderName
   onPress: () => void
   onLongPress?: () => void
-  /** Shows the ⋮ button that opens the session's action sheet. */
-  onMenuPress?: () => void
+  /** Shows the ⋮ button that opens the session's action menu, given the button's window box. */
+  onMenuPress?: (anchor: MenuAnchor) => void
   accessibilityLabel: string
   testID?: string
   isFirst?: boolean
@@ -65,6 +66,7 @@ export function LiveCard({
   const theme = useTheme()
   const { t } = useTranslation('sessions')
   const styles = makeStyles(theme)
+  const menuRef = useRef<ComponentRef<typeof Pressable>>(null)
   const borderColor = selected ? theme.text.accent : emphasis === 'solid' ? `${color}80` : `${theme.text.accent}2e`
   const cardTestID = isFirst ? 'first-session-card' : selected ? 'now-row-selected' : undefined
 
@@ -106,7 +108,8 @@ export function LiveCard({
       {onMenuPress ? (
         // Sibling of the card button, not a child: a button inside a button is invalid DOM on web.
         <Pressable
-          onPress={onMenuPress}
+          ref={menuRef}
+          onPress={() => menuRef.current?.measureInWindow((x, y, width, height) => onMenuPress({ x, y, width, height }))}
           hitSlop={10}
           accessibilityRole="button"
           accessibilityLabel={t('endSession.menu')}
