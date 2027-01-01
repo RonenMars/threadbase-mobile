@@ -662,6 +662,25 @@ describe('QuestionCard multi-question form', () => {
     ])
   })
 
+  it('offers close and Cancel on a form, and both dismiss it', async () => {
+    const onCancel = jest.fn()
+    const { getAllByLabelText } = await render(
+      <QuestionCard block={FORM_BLOCK} onSelect={jest.fn()} onSubmitForm={jest.fn()} onCancel={onCancel} />,
+    )
+    const cancels = getAllByLabelText('Cancel')
+    expect(cancels).toHaveLength(2)
+    await fireEvent.press(cancels[0])
+    await fireEvent.press(cancels[1])
+    expect(onCancel).toHaveBeenCalledTimes(2)
+  })
+
+  it('offers no Cancel on a form without a handler or once the answer is taken', async () => {
+    const none = await render(<QuestionCard block={FORM_BLOCK} onSelect={jest.fn()} onSubmitForm={jest.fn()} />)
+    expect(none.queryAllByLabelText('Cancel')).toHaveLength(0)
+    const ghost = await render(<QuestionCard block={FORM_BLOCK} onSelect={jest.fn()} onSubmitForm={jest.fn()} onCancel={jest.fn()} ghost />)
+    expect(ghost.queryAllByLabelText('Cancel')).toHaveLength(0)
+  })
+
   it('locks the carousel once the answer is taken (ghost)', async () => {
     const { getByTestId } = await render(
       <QuestionCard block={FORM_BLOCK} onSelect={jest.fn()} onSubmitForm={jest.fn()} ghost />,

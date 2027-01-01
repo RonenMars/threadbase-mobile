@@ -118,6 +118,43 @@ describe('QuestionFormCarousel — navigation', () => {
   })
 })
 
+describe('QuestionFormCarousel — advancing on answer', () => {
+  it('a single-select answer moves to the next question with no other tap', async () => {
+    const u = await setup()
+    expect(page(u)).toBe(0)
+    await fireEvent.press(u.getByTestId('question-form-option-q1-a'))
+    expect(page(u)).toBe(1)
+  })
+
+  it('a multi-select answer stays put; Next moves on', async () => {
+    const u = await setup()
+    await fireEvent.press(u.getByTestId('question-form-next'))
+    await fireEvent.press(u.getByTestId('question-form-option-q2-x'))
+    await fireEvent.press(u.getByTestId('question-form-option-q2-y'))
+    expect(page(u)).toBe(1)
+    await fireEvent.press(u.getByTestId('question-form-next'))
+    expect(page(u)).toBe(2)
+  })
+
+  it('answering the last question single-select lands on the review page with Submit', async () => {
+    const single: QuestionBlock = {
+      ...BLOCK,
+      questions: [BLOCK.questions[0], { ...BLOCK.questions[1], multiSelect: false }],
+    }
+    const u = await setup({ block: single })
+    await fireEvent.press(u.getByTestId('question-form-option-q1-a'))
+    await fireEvent.press(u.getByTestId('question-form-option-q2-x'))
+    expect(page(u)).toBe(2)
+    expect(u.getByTestId('question-form-submit').props.accessibilityState.disabled).toBe(false)
+  })
+
+  it('does not advance while locked', async () => {
+    const u = await setup({ busy: true })
+    await fireEvent.press(u.getByTestId('question-form-option-q1-a'))
+    expect(page(u)).toBe(0)
+  })
+})
+
 describe('QuestionFormCarousel — review and submit', () => {
   it('disables Submit until every question is answered', async () => {
     const u = await setup()
@@ -187,7 +224,7 @@ describe('QuestionFormCarousel — locked while submitting', () => {
   it('survives a new block object for the same prompt and revision with nothing reset', async () => {
     const u = await setup()
     await answerAll(u)
-    await fireEvent.press(u.getByTestId('question-form-next'))
+    expect(page(u)).toBe(1)
     await u.rerenderWith({ busy: true, block: { ...BLOCK, questions: BLOCK.questions.map((q) => ({ ...q })) } })
     expect(page(u)).toBe(1)
     expect(u.getByTestId('question-form-option-q2-x').props.accessibilityState.checked).toBe(true)
@@ -251,7 +288,7 @@ describe('QuestionFormCarousel — revision changes', () => {
   it('stays where it is when a new revision leaves every answer valid', async () => {
     const u = await setup()
     await answerAll(u)
-    await fireEvent.press(u.getByTestId('question-form-next'))
+    expect(page(u)).toBe(1)
     await u.rerenderWith({ block: revised((qs) => qs) })
     expect(page(u)).toBe(1)
   })
