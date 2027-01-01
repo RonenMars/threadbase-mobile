@@ -77,7 +77,15 @@ describe('applyListFilters', () => {
     // The wire is untrusted: a newer streamer can send a provider name that is not in ProviderName.
     const newer = session({ id: 'n', provider: 'gemini-cli' as ProviderName }, NOW - HOUR)
     expect(applyListFilters([newer], DEFAULT_FILTERS, NOW).map((i) => i.item.id)).toEqual(['n'])
-    expect(countByProvider([newer])).toEqual({ 'claude-code': 1, 'codex-cli': 0, 'cursor': 0, copilot: 0 })
+    expect(countByProvider([newer])).toEqual({ 'claude-code': 1, 'codex-cli': 0, 'cursor': 0, copilot: 0, muse: 0 })
+  })
+
+  it('counts and filters Muse independently of Claude', () => {
+    const muse = session({id: 'mu', provider: 'muse'}, NOW)
+    const all = [...items, muse]
+    expect(countByProvider(all).muse).toBe(1)
+    expect(countByProvider(all)['claude-code']).toBe(2)
+    expect(applyListFilters(all, {...DEFAULT_FILTERS, providers: ['muse']}, NOW).map(i => i.item.id)).toEqual(['mu'])
   })
 
   it('counts and filters Copilot independently of Claude', () => {
@@ -104,7 +112,7 @@ describe('counts and presets', () => {
   })
 
   it('counts rows per agent', () => {
-    expect(countByProvider(items)).toEqual({ 'claude-code': 2, 'codex-cli': 2, 'cursor': 1, copilot: 0 })
+    expect(countByProvider(items)).toEqual({ 'claude-code': 2, 'codex-cli': 2, 'cursor': 1, copilot: 0, muse: 0 })
   })
 
   it('counts badges from the filtered rows and drops a live session duplicate transcript', () => {
@@ -125,7 +133,7 @@ describe('counts and presets', () => {
     )
 
     expect(displayed.map((item) => item.item.id)).toEqual(['live', 'older'])
-    expect(countByProvider(displayed)).toEqual({ 'claude-code': 0, 'codex-cli': 2, cursor: 0, copilot: 0 })
+    expect(countByProvider(displayed)).toEqual({ 'claude-code': 0, 'codex-cli': 2, cursor: 0, copilot: 0, muse: 0 })
     expect(countByTier(displayed)).toEqual({ needsYou: 1, working: 0, resumable: 1, cantResume: 0, external: 0 })
   })
 

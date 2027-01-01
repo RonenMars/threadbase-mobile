@@ -260,6 +260,7 @@
       "providerCodex": "Codex CLI",
       "providerCursor": "Cursor CLI",
       "providerCopilot": "כלי שורת הפקודה של GitHub Copilot",
+      "providerMuse": "כלי שורת הפקודה של Muse Code",
       "cache": "מטמון שיחות",
       "pty": "מערכת PTY",
       "filesystem": "תיקיית היסטוריית ספק"

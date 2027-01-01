@@ -155,3 +155,11 @@ Full policy: <https://threadbase.sh/privacy-policy> · Proposed update: [`docs/p
 ### GitHub Copilot CLI
 
 Select **Copilot** when starting a session on a streamer that advertises the installed `copilot` CLI. Live terminal input/output and native resume are supported; trust and permission prompts are handled in the terminal. Copilot stays unavailable on older streamers. Bulk Copilot history indexing, structured question cards, and model/effort controls are not included in this integration.
+
+### Muse Code
+
+Select **Muse Code** when starting a session on a streamer that advertises the installed `muse` CLI. Sessions always open in chat: Muse has no terminal, so the Chat/Terminal switch and the raw keyboard are not offered.
+Approvals and single-choice questions arrive as permission cards, shown with Muse's own labels, and a card can close without a tap.
+A failed turn, such as not being logged in, leaves the session waiting and shows the reason above the chat until the next turn.
+Resuming a conversation that is open elsewhere is refused by Muse itself, so that dialog offers Cancel only.
+Muse stays unavailable on older streamers. Model and effort controls are not included, and ended Muse sessions do not appear in history until the scanner supports them.

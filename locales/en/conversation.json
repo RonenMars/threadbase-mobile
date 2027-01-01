@@ -51,6 +51,8 @@
     "codexBusyTitle": "This Codex session is open elsewhere",
     "codexBusyMessage": "Codex lets only one app write to a conversation at a time, and something else is holding this one.",
     "codexBusyMessageKnownOwner": "Codex lets only one app write to a conversation at a time, and a Codex session on your computer is holding this one.",
+    "museBusyTitle": "This Muse Code session is open elsewhere",
+    "museBusyMessage": "Muse Code lets only one app write to a conversation at a time, and something else is holding this one.",
     "fork": "Fork into Threadbase",
     "forkExplain": "Fork into Threadbase leaves the other session running and makes a copy here with everything up to now. After this point, messages you send here won't appear there, and vice versa.",
     "forkFailed": "Couldn't fork this conversation. Please try again."

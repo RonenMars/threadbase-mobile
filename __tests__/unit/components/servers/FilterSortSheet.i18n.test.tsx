@@ -1,5 +1,5 @@
 import React from 'react'
-import { cleanup, fireEvent } from '@testing-library/react-native'
+import { cleanup, fireEvent, within } from '@testing-library/react-native'
 import { FilterSortSheet } from '@/components/servers/FilterSortSheet'
 import { DEFAULT_FILTERS, type ListFilters } from '@/lib/sessionFilters'
 import { useServersStore } from '@/stores/servers'
@@ -8,7 +8,7 @@ import i18n from '@/test-utils/i18n-setup'
 
 const noop = () => {}
 const COUNTS = { needsYou: 1, working: 2, resumable: 41, cantResume: 3, external: 2 }
-const PROVIDERS = { 'claude-code': 38, 'codex-cli': 11, 'cursor': 2, copilot: 0 }
+const PROVIDERS = { 'claude-code': 38, 'codex-cli': 11, 'cursor': 2, copilot: 0, muse: 0 }
 
 async function renderSheet(locale: 'en' | 'he', overrides: { filters?: ListFilters; resultCount?: number; onChangeFilters?: (f: ListFilters) => void; boardMode?: boolean; subagentsOnly?: boolean; onChangeSubagentsOnly?: (v: boolean) => void } = {}) {
   await i18n.changeLanguage(locale)
@@ -44,6 +44,11 @@ beforeEach(async () => {
 })
 
 describe('FilterSortSheet localization and direction', () => {
+  it.each(['en', 'he'] as const)('offers a Muse Code agent filter in %s', async (locale) => {
+    const { getByTestId } = await renderSheet(locale)
+    expect(within(getByTestId('agent-toggle-muse')).getByText('Muse Code')).toBeTruthy()
+  })
+
   it('renders the filter options in Hebrew without English fallbacks', async () => {
     const { getByText, queryByText } = await renderSheet('he')
 

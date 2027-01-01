@@ -278,6 +278,7 @@
       "providerCodex": "Codex CLI",
       "providerCursor": "Cursor CLI",
       "providerCopilot": "واجهة سطر أوامر GitHub Copilot",
+      "providerMuse": "واجهة سطر أوامر Muse Code",
       "cache": "ذاكرة المحادثات",
       "pty": "نظام PTY",
       "filesystem": "مجلد سجل المزوّد"

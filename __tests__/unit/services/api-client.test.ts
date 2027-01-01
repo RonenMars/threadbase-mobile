@@ -6,6 +6,7 @@ import {
   resolveCacheAlert,
   stopSession,
   NetworkError,
+  ConversationBusyError,
   AuthError,
   NotFoundError,
   QUESTION_GONE_CODE,
@@ -779,5 +780,15 @@ describe('api.post – reason fallback on the prompt-safety refusals', () => {
     const err = new NetworkError('Server returned 409', reason)
     expect(isPermissionAnswerRejectedError(err)).toBe(rejected)
     expect(isPermissionGateClosedError(err)).toBe(closed)
+  })
+})
+
+describe('ConversationBusyError reason codes', () => {
+  it.each(['CODEX_SESSION_ACTIVE', 'MUSE_SESSION_ACTIVE'])('keeps the known code %s', (code) => {
+    expect(new ConversationBusyError('busy', { reasonCode: code }).reasonCode).toBe(code)
+  })
+
+  it('turns an unknown code into null', () => {
+    expect(new ConversationBusyError('busy', { reasonCode: 'SOMETHING_NEW' }).reasonCode).toBeNull()
   })
 })
