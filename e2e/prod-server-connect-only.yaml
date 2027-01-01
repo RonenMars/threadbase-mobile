@@ -157,9 +157,9 @@ appId: com.ronenmars.threadbase
 - waitForAnimationToEnd:
     timeout: 2000
 
-# Now tap "Start Session Here" button to create the session
+# Start the session in the current folder
 - tapOn:
-    text: "Start Session Here"
+    id: "browse-start-session"
 
 # Wait for session to be created and screen to load
 - waitForAnimationToEnd:
