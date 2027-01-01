@@ -1,0 +1,15 @@
+diff --git a/node_modules/jest-expo/jest-preset.js b/node_modules/jest-expo/jest-preset.js
+--- a/node_modules/jest-expo/jest-preset.js
++++ b/node_modules/jest-expo/jest-preset.js
+@@ -142,7 +142,10 @@
+ } else if (
+   !isEqual(jestPreset.transformIgnorePatterns, [
+     'node_modules/(?!((jest-)?react-native|@react-native(-community)?)/)',
+-  ])
++  ]) &&
++  // RN 0.89's preset matches pnpm / Yarn store layouts instead of the
++  // single-directory pattern above. Overwriting below is still correct.
++  !String(jestPreset.transformIgnorePatterns[0] || '').includes('.store/')
+ ) {
+   console.warn(
+     `react-native/jest-preset contained different transformIgnorePatterns than expected`

@@ -21,7 +21,7 @@ const steps = [
   [process.execPath, [path.join(ROOT, 'scripts/check-locale-freshness.js')]],
   [process.execPath, [path.join(ROOT, 'scripts/check-locale-untranslated.js')]],
   [process.execPath, [path.join(ROOT, 'scripts/check-native-strings.js')]],
-  [process.execPath, [JEST_BIN, '--ci', '--forceExit', '--testPathPattern=__tests__/i18n']],
+  [process.execPath, [JEST_BIN, '--ci', '--forceExit', '--testPathPatterns=__tests__/i18n']],
 ]
 
 for (const [command, args] of steps) {

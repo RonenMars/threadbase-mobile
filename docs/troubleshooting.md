@@ -435,14 +435,14 @@ even though the package is listed in `package.json` and `package-lock.json`.
 
 ### `SessionScreen.*` suites fail in a batch but pass one at a time
 
-**When:** Running the integration suites together — `npx jest`, `npm run test:integration`, or `npx jest --testPathPattern "SessionScreen"` — several `SessionScreen.*` suites fail, but re-running any one of them alone passes. The reported errors are often unrelated to each other and shift between runs.
+**When:** Running the integration suites together — `npx jest`, `npm run test:integration`, or `npx jest --testPathPatterns "SessionScreen"` — several `SessionScreen.*` suites fail, but re-running any one of them alone passes. The reported errors are often unrelated to each other and shift between runs.
 
 **Cause:** Those suites each render the full session screen with fake timers, WebSocket stubs and long backstop timeouts, so they are heavy. Jest's default parallel workers oversubscribe the machine and the slower workers miss timing-dependent assertions. This is environmental, not a defect in the code under test.
 
 **Fix:** Verify them serially:
 
 ```bash
-npx jest --ci --runInBand --testPathPattern "SessionScreen"
+npx jest --ci --runInBand --testPathPatterns "SessionScreen"
 ```
 
 **The trap runs both ways — do not use this to wave failures away.** A batch failure can be a load artifact *or* a real defect, and they look identical in the batch output. Always confirm by re-running the single suite in isolation:
@@ -497,7 +497,7 @@ An elapsed time of minutes against a `TIME` of seconds means the crawl, not a sl
 **Fix:** skip watchman — jest falls back to its own crawler, which is fast enough here:
 
 ```bash
-npx jest --ci --runInBand --watchman=false --testPathPattern "<suite>"
+npx jest --ci --runInBand --watchman=false --testPathPatterns "<suite>"
 ```
 
 The warning also suggests clearing watchman's state for the path (`watchman watch-del <worktree> ; watchman watch-project <worktree>`); that route is untried here, and `--watchman=false` needs no daemon interaction, which makes it the safer default in a throwaway worktree.

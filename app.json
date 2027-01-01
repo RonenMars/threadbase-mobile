@@ -82,6 +82,7 @@
       ],
       "expo-font",
       "expo-localization",
+      "expo-mail-composer",
       [
         "expo-splash-screen",
         {

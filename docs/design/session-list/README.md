@@ -309,7 +309,7 @@ Follow the repo's rule: resolve semantic values through an exhaustive `switch` w
 - **A story is mandatory for every new component** — `scripts/check-story-coverage.js` blocks the commit otherwise. New components here: the state badge, the Needs-you card, the Working card, the grouped-noise row, the project card, the filter chip, the four banners.
 - **Unit tests** for `lib/displayTitle.ts` (one case per reject rule and per fallback) and for the liveness gate in `sessionPresentation`.
 - **Maestro**: `e2e/feat1_tree_drill_new_session.yaml` references the Tree layout and will need updating in PR 9; add any new flow to the `test:e2e:mock` script in `package.json`, which is the authoritative list.
-- `SessionScreen.*` suites are load-sensitive — confirm any failure serially with `npx jest --ci --runInBand --testPathPattern "SessionScreen"` before treating it as real.
+- `SessionScreen.*` suites are load-sensitive — confirm any failure serially with `npx jest --ci --runInBand --testPathPatterns "SessionScreen"` before treating it as real.
 - Worktrees go **outside** the repo root, as siblings.
 
 ---
