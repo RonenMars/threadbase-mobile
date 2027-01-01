@@ -5,10 +5,11 @@
  * full-screen expand modal: text input, send, attach, mic, and expand/minimize.
  */
 import React from 'react'
-import { AppState, Keyboard, Platform, StyleSheet, TextInput, View, type ViewStyle } from 'react-native'
+import { AppState, Dimensions, Keyboard, Platform, StyleSheet, TextInput, View, type ViewStyle } from 'react-native'
 import { fireEvent, screen, cleanup, within } from '@testing-library/react-native'
 import { ChatComposer, type ChatComposerProps } from '@/components/conversation/ChatComposer'
 import { HeaderOverflowMenu } from '@/components/shared/HeaderOverflowMenu'
+import { spacing } from '@/constants/theme'
 import { lendComposerFocus, returnComposerFocus } from '@/hooks/useComposerFocus'
 import { DirectionRoot } from '@/lib/direction-root'
 import { renderWithI18n } from '@/test-utils/render'
@@ -84,6 +85,17 @@ describe('ChatComposer', () => {
     expect(props.onChangeText).not.toHaveBeenCalled()
     visible.mockRestore()
     dismiss.mockRestore()
+  })
+
+  it('opens the more menu clear of the composer, not only of the dots icon', async () => {
+    await renderComposer()
+    const box = StyleSheet.flatten(screen.getByTestId('chat-more-button').props.style)
+    expect(box).toMatchObject({ width: 52, minHeight: 44, borderWidth: 1 })
+    await openComposerMenu()
+    const menu = screen.getByTestId('expand-input-button').parent
+    const menuBottom = Dimensions.get('window').height - StyleSheet.flatten(menu?.props.style).marginBottom
+    // The dots box is measured at 600, and the composer's edge is its 8pt padding above that.
+    expect(menuBottom).toBeLessThan(600 - spacing.sm)
   })
 
   // A Modal takes the iOS keyboard down, which drops the composer away from the menu.

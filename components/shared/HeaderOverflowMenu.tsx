@@ -1,5 +1,5 @@
 import React, { useRef, useState } from 'react'
-import { Modal, View, Text, Pressable, Platform, StyleSheet, useWindowDimensions } from 'react-native'
+import { Modal, View, Text, Pressable, Platform, StyleSheet, useWindowDimensions, type StyleProp, type ViewStyle } from 'react-native'
 import { DotsThreeVertical, type IconProps } from 'phosphor-react-native'
 import { OverKeyboardView } from 'react-native-keyboard-controller'
 import { font, radius, spacing, type Theme } from '@/constants/theme'
@@ -28,6 +28,8 @@ interface Props {
   placement?: 'top' | 'above'
   /** Replaces the dots icon, e.g. with a progress spinner. */
   trigger?: React.ReactNode
+  /** The visible box of the trigger; an `above` menu is placed clear of it. */
+  triggerStyle?: StyleProp<ViewStyle>
   disabled?: boolean
   /** Called on the tap, before the menu shows. */
   onOpen?: () => void
@@ -39,6 +41,7 @@ export function HeaderOverflowMenu({
   testID,
   placement = 'top',
   trigger,
+  triggerStyle,
   disabled,
   onOpen,
 }: Props) {
@@ -83,7 +86,8 @@ export function HeaderOverflowMenu({
             marginTop: 0,
             marginEnd: 0,
             marginStart: spacing.sm,
-            marginBottom: windowHeight - triggerTop + spacing.xs,
+            // Past the bar's own padding and top border, so the menu covers neither.
+            marginBottom: windowHeight - triggerTop + spacing.md,
           },
         ]}
       >
@@ -123,7 +127,7 @@ export function HeaderOverflowMenu({
         hitSlop={8}
         accessibilityLabel={accessibilityLabel}
         testID={testID}
-        style={({ pressed }) => ({ opacity: disabled ? 0.4 : pressed ? 0.5 : 1 })}
+        style={({ pressed }) => [triggerStyle, { opacity: disabled ? 0.4 : pressed ? 0.5 : 1 }]}
       >
         {trigger ?? <DotsThreeVertical size={22} color={theme.text.secondary} />}
       </Pressable>
