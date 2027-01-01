@@ -1,6 +1,7 @@
 import React, { useRef, useState } from 'react'
 import { Modal, View, Text, Pressable, Platform, StyleSheet, useWindowDimensions } from 'react-native'
 import { DotsThreeVertical, type IconProps } from 'phosphor-react-native'
+import { OverKeyboardView } from 'react-native-keyboard-controller'
 import { font, radius, spacing, type Theme } from '@/constants/theme'
 import { useTheme } from '@/contexts/ThemeContext'
 import { textDirectionStyle, useAppDirection, useDirectionStyle } from '@/lib/rtl'
@@ -51,9 +52,9 @@ export function HeaderOverflowMenu({
   const [open, setOpen] = useState(false)
   const [triggerTop, setTriggerTop] = useState(0)
   const triggerRef = useRef<React.ComponentRef<typeof View>>(null)
-  // Presenting another Modal while this one is still sliding out is silently dropped
-  // on iOS, so an item's action waits for onDismiss there.
-  const pendingAction = useRef<(() => void) | null>(null)
+  // An iOS Modal takes the keyboard down, which drops a bottom trigger away from the
+  // menu measured above it, so that menu is drawn over the keyboard instead.
+  const overKeyboard = placement === 'above' && Platform.OS === 'ios'
 
   const openMenu = () => {
     onOpen?.()
@@ -68,6 +69,51 @@ export function HeaderOverflowMenu({
     setOpen(true)
   }
 
+  const menu = (
+    <Pressable
+      testID={testID ? `${testID}-backdrop` : undefined}
+      accessibilityViewIsModal
+      style={[styles.backdrop, frameInset, directionStyle, placement === 'above' && styles.backdropAbove]}
+      onPress={() => setOpen(false)}
+    >
+      <View
+        style={[
+          styles.menu,
+          placement === 'above' && {
+            marginTop: 0,
+            marginEnd: 0,
+            marginStart: spacing.sm,
+            marginBottom: windowHeight - triggerTop + spacing.xs,
+          },
+        ]}
+      >
+        {items.map((item, index) => (
+          <React.Fragment key={item.key}>
+            {item.dividerBefore || (item.sectionLabel && index > 0) ? <View style={styles.divider} /> : null}
+            {item.sectionLabel ? <Text style={[styles.section, copyStyle]}>{item.sectionLabel}</Text> : null}
+            <Pressable
+              testID={item.testID}
+              disabled={item.disabled}
+              onPress={() => {
+                setOpen(false)
+                item.onPress()
+              }}
+              style={({ pressed }) => [
+                styles.item,
+                { opacity: item.disabled ? 0.4 : pressed ? 0.6 : 1 },
+              ]}
+            >
+              <item.icon size={20} color={item.destructive ? theme.status.failed : theme.text.secondary} />
+              <Text style={[styles.itemText, item.destructive && { color: theme.status.failed }, copyStyle]}>
+                {item.label}
+              </Text>
+            </Pressable>
+          </React.Fragment>
+        ))}
+      </View>
+    </Pressable>
+  )
+
   return (
     <>
       <Pressable
@@ -81,60 +127,19 @@ export function HeaderOverflowMenu({
       >
         {trigger ?? <DotsThreeVertical size={22} color={theme.text.secondary} />}
       </Pressable>
-      <Modal
-        testID={testID ? `${testID}-modal` : undefined}
-        visible={open}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setOpen(false)}
-        onDismiss={() => {
-          const action = pendingAction.current
-          pendingAction.current = null
-          action?.()
-        }}
-      >
-        <Pressable
-          style={[styles.backdrop, frameInset, directionStyle, placement === 'above' && styles.backdropAbove]}
-          onPress={() => setOpen(false)}
+      {overKeyboard ? (
+        open && <OverKeyboardView visible>{menu}</OverKeyboardView>
+      ) : (
+        <Modal
+          testID={testID ? `${testID}-modal` : undefined}
+          visible={open}
+          transparent
+          animationType="fade"
+          onRequestClose={() => setOpen(false)}
         >
-          <View
-            style={[
-              styles.menu,
-              placement === 'above' && {
-                marginTop: 0,
-                marginEnd: 0,
-                marginStart: spacing.sm,
-                marginBottom: windowHeight - triggerTop + spacing.xs,
-              },
-            ]}
-          >
-            {items.map((item, index) => (
-              <React.Fragment key={item.key}>
-                {item.dividerBefore || (item.sectionLabel && index > 0) ? <View style={styles.divider} /> : null}
-                {item.sectionLabel ? <Text style={[styles.section, copyStyle]}>{item.sectionLabel}</Text> : null}
-                <Pressable
-                  testID={item.testID}
-                  disabled={item.disabled}
-                  onPress={() => {
-                    setOpen(false)
-                    if (placement === 'above' && Platform.OS === 'ios') pendingAction.current = item.onPress
-                    else item.onPress()
-                  }}
-                  style={({ pressed }) => [
-                    styles.item,
-                    { opacity: item.disabled ? 0.4 : pressed ? 0.6 : 1 },
-                  ]}
-                >
-                  <item.icon size={20} color={item.destructive ? theme.status.failed : theme.text.secondary} />
-                  <Text style={[styles.itemText, item.destructive && { color: theme.status.failed }, copyStyle]}>
-                    {item.label}
-                  </Text>
-                </Pressable>
-              </React.Fragment>
-            ))}
-          </View>
-        </Pressable>
-      </Modal>
+          {menu}
+        </Modal>
+      )}
     </>
   )
 }

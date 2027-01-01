@@ -500,7 +500,7 @@ export function ChatComposer({
     </TouchableOpacity>
   )
 
-  // Read when the menu opens: on iOS the menu itself takes the keyboard down.
+  // Read when the menu opens: off iOS the menu itself can take the keyboard down.
   const [menuOverKeyboard, setMenuOverKeyboard] = useState(false)
   const moreMenu = (
     <View style={styles.iconBtn}>

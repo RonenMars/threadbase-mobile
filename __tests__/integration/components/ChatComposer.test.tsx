@@ -5,9 +5,10 @@
  * full-screen expand modal: text input, send, attach, mic, and expand/minimize.
  */
 import React from 'react'
-import { AppState, Keyboard, Platform, StyleSheet, TextInput, type ViewStyle } from 'react-native'
-import { fireEvent, screen, cleanup } from '@testing-library/react-native'
+import { AppState, Keyboard, Platform, StyleSheet, TextInput, View, type ViewStyle } from 'react-native'
+import { fireEvent, screen, cleanup, within } from '@testing-library/react-native'
 import { ChatComposer, type ChatComposerProps } from '@/components/conversation/ChatComposer'
+import { HeaderOverflowMenu } from '@/components/shared/HeaderOverflowMenu'
 import { lendComposerFocus, returnComposerFocus } from '@/hooks/useComposerFocus'
 import { DirectionRoot } from '@/lib/direction-root'
 import { renderWithI18n } from '@/test-utils/render'
@@ -27,7 +28,10 @@ const mockKeyboardHeight = { value: 0 }
 // so the resting pad and the open gap are distinguishable.
 const mockKeyboardProgress = { value: 0 }
 let mockKeyboardVisible = false
+const MockView = View
 jest.mock('react-native-keyboard-controller', () => ({
+  OverKeyboardView: ({ visible, children }: { visible: boolean; children: React.ReactNode }) =>
+    visible ? <MockView testID="over-keyboard">{children}</MockView> : null,
   useKeyboardState: (selector: (s: { isVisible: boolean }) => unknown) => selector({ isVisible: mockKeyboardVisible }),
   useReanimatedKeyboardAnimation: () => ({ height: mockKeyboardHeight, progress: mockKeyboardProgress }),
 }))
@@ -80,6 +84,30 @@ describe('ChatComposer', () => {
     expect(props.onChangeText).not.toHaveBeenCalled()
     visible.mockRestore()
     dismiss.mockRestore()
+  })
+
+  // A Modal takes the iOS keyboard down, which drops the composer away from the menu.
+  it('draws the more menu over the keyboard on iOS, and in a Modal elsewhere', async () => {
+    jest.replaceProperty(Platform, 'OS', 'ios')
+    const ios = await renderComposer()
+    expect(screen.queryByTestId('over-keyboard')).toBeNull()
+    await openComposerMenu()
+    expect(within(screen.getByTestId('over-keyboard')).getByTestId('expand-input-button')).toBeTruthy()
+    expect(screen.queryByTestId('chat-more-button-modal')).toBeNull()
+    await fireEvent.press(screen.getByTestId('chat-more-button-backdrop'))
+    expect(screen.queryByTestId('over-keyboard')).toBeNull()
+    await ios.unmount()
+
+    const header = await renderWithI18n(<HeaderOverflowMenu testID="header-menu" items={[]} />)
+    await fireEvent.press(screen.getByTestId('header-menu'))
+    expect(screen.getByTestId('header-menu-modal')).toBeTruthy()
+    await header.unmount()
+
+    jest.replaceProperty(Platform, 'OS', 'android')
+    await renderComposer()
+    await openComposerMenu()
+    expect(within(screen.getByTestId('chat-more-button-modal')).getByTestId('expand-input-button')).toBeTruthy()
+    expect(screen.queryByTestId('over-keyboard')).toBeNull()
   })
 
   it('has a hide-keyboard button in the expanded editor, only while the keyboard is open', async () => {

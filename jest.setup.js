@@ -466,6 +466,7 @@ jest.mock('react-native-keyboard-controller', () => {
       height: { value: 0 },
       progress: { value: 0 },
     }),
+    OverKeyboardView: ({ visible, children }) => (visible ? children : null),
     useKeyboardState: (selector) => {
       const state = { isVisible: false, height: 0 }
       return selector ? selector(state) : state
