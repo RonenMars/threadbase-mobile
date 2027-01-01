@@ -1,5 +1,5 @@
-import React from 'react'
-import { Modal, Pressable, StyleSheet, Text, View } from 'react-native'
+import React, { useState } from 'react'
+import { Modal, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native'
 import type { IconProps } from 'phosphor-react-native'
 import { useTranslation } from 'react-i18next'
 import { font, radius, spacing, type Theme } from '@/constants/theme'
@@ -21,17 +21,31 @@ export interface SessionActionItem {
   testID?: string
 }
 
+/** Window-space box of the ⋮ button that opened the menu. */
+export interface MenuAnchor {
+  x: number
+  y: number
+  width: number
+  height: number
+}
+
+const POPOVER_WIDTH = 280
+const POPOVER_GAP = 4
+const POPOVER_MARGIN = 8
+
 interface Props {
   visible: boolean
   title: string
   /** "Agent · status · server". */
   meta: string
   items: SessionActionItem[]
+  /** On web, a tap on ⋮ opens a popover at the button instead of the bottom sheet. */
+  anchor?: MenuAnchor | null
   onClose: () => void
 }
 
-/** Bottom sheet behind a session card's ⋮ and long-press. */
-export function SessionActionSheet({ visible, title, meta, items, onClose }: Props) {
+/** Menu behind a session card's ⋮ and long-press: a bottom sheet, or on web a popover at the ⋮. */
+export function SessionActionSheet({ visible, title, meta, items, anchor, onClose }: Props) {
   const { t } = useTranslation(['sessions', 'common'])
   const theme = useTheme()
   const styles = makeStyles(theme)
@@ -39,6 +53,61 @@ export function SessionActionSheet({ visible, title, meta, items, onClose }: Pro
   const directionStyle = useDirectionStyle()
   const { direction } = useAppDirection()
   const copyStyle = textDirectionStyle(direction)
+  const win = useWindowDimensions()
+  const [popoverHeight, setPopoverHeight] = useState(0)
+  const popover = Platform.OS === 'web' && anchor ? anchor : null
+
+  const renderItems = () =>
+    items.map((item) => {
+      const color = item.destructive ? theme.status.failed : theme.text.primary
+      return (
+        <React.Fragment key={item.key}>
+          {item.endSection ? <Text style={[styles.section, copyStyle]}>{t('endSession.section')}</Text> : null}
+          {item.dividerBefore ? <View style={styles.divider} /> : null}
+          <Pressable
+            testID={item.testID}
+            onPress={() => {
+              onClose()
+              item.onPress()
+            }}
+            accessibilityRole="button"
+            accessibilityLabel={item.label}
+            accessibilityHint={item.hint}
+            style={({ pressed }) => [styles.item, { opacity: pressed ? 0.6 : 1 }]}
+          >
+            <item.icon size={20} color={item.destructive ? color : theme.text.secondary} />
+            <View style={styles.itemCopy}>
+              <Text style={[styles.itemLabel, { color }, copyStyle]}>{item.label}</Text>
+              {item.hint ? <Text style={[styles.itemHint, copyStyle]}>{item.hint}</Text> : null}
+            </View>
+          </Pressable>
+        </React.Fragment>
+      )
+    })
+
+  if (popover) {
+    const width = Math.min(POPOVER_WIDTH, win.width - 2 * POPOVER_MARGIN)
+    const left = Math.max(POPOVER_MARGIN, Math.min(popover.x + popover.width - width, win.width - width - POPOVER_MARGIN))
+    const below = popover.y + popover.height + POPOVER_GAP
+    // Flip above the button when the menu would run off the bottom of the window.
+    const top = below + popoverHeight > win.height - POPOVER_MARGIN
+      ? Math.max(POPOVER_MARGIN, popover.y - POPOVER_GAP - popoverHeight)
+      : below
+    return (
+      <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
+        <View style={[styles.popoverRoot, directionStyle]}>
+          <Pressable style={styles.popoverBackdrop} onPress={onClose} accessibilityLabel={t('common:button.cancel')} />
+          <View
+            style={[styles.popover, { top, left, width, opacity: popoverHeight ? 1 : 0 }]}
+            onLayout={(e) => setPopoverHeight(e.nativeEvent.layout.height)}
+            testID="session-action-popover"
+          >
+            {renderItems()}
+          </View>
+        </View>
+      </Modal>
+    )
+  }
 
   return (
     <Modal
@@ -56,34 +125,7 @@ export function SessionActionSheet({ visible, title, meta, items, onClose }: Pro
             <Text style={[styles.title, copyStyle]} numberOfLines={2}>{title}</Text>
             <Text style={[styles.meta, copyStyle]} numberOfLines={1}>{meta}</Text>
           </View>
-          {items.map((item) => {
-            const color = item.destructive ? theme.status.failed : theme.text.primary
-            return (
-              <React.Fragment key={item.key}>
-                {item.endSection ? (
-                  <Text style={[styles.section, copyStyle]}>{t('endSession.section')}</Text>
-                ) : null}
-                {item.dividerBefore ? <View style={styles.divider} /> : null}
-                <Pressable
-                  testID={item.testID}
-                  onPress={() => {
-                    onClose()
-                    item.onPress()
-                  }}
-                  accessibilityRole="button"
-                  accessibilityLabel={item.label}
-                  accessibilityHint={item.hint}
-                  style={({ pressed }) => [styles.item, { opacity: pressed ? 0.6 : 1 }]}
-                >
-                  <item.icon size={20} color={item.destructive ? color : theme.text.secondary} />
-                  <View style={styles.itemCopy}>
-                    <Text style={[styles.itemLabel, { color }, copyStyle]}>{item.label}</Text>
-                    {item.hint ? <Text style={[styles.itemHint, copyStyle]}>{item.hint}</Text> : null}
-                  </View>
-                </Pressable>
-              </React.Fragment>
-            )
-          })}
+          {renderItems()}
         </View>
       </View>
     </Modal>
@@ -96,6 +138,16 @@ function makeStyles(theme: Theme) {
       flex: 1,
       justifyContent: 'flex-end',
       backgroundColor: 'rgba(0,0,0,0.5)',
+    },
+    popoverRoot: { flex: 1 },
+    popoverBackdrop: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 },
+    popover: {
+      position: 'absolute',
+      backgroundColor: theme.bg.secondary,
+      borderRadius: radius.md,
+      borderWidth: 1,
+      borderColor: theme.border,
+      paddingVertical: spacing.xs,
     },
     sheet: {
       ...webSheetWidth,
