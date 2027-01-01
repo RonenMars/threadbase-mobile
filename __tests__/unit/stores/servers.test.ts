@@ -409,6 +409,12 @@ describe('reorderServers', () => {
     expect(setItemAsync).toHaveBeenCalledWith('threadbase_servers', expect.stringContaining('"srv_b"'))
   })
 
+  it('drops repeated and unknown ids so per-server fetches do not fan out', () => {
+    seedTwoServers()
+    useServersStore.getState().reorderServers(['srv_b', 'srv_b', 'srv_a', 'srv_gone', 'srv_a'])
+    expect(useServersStore.getState().activeServerIds).toEqual(['srv_b', 'srv_a'])
+  })
+
   it('calls persistServerList (SecureStore.setItemAsync)', () => {
     const SecureStore = require('expo-secure-store')
     seedTwoServers()
@@ -906,5 +912,26 @@ describe('addServer clears a permanent E2EE refusal', () => {
     await useServersStore.getState().addServer('http://192.168.1.55:7070', 'key-new')
 
     expect(_openRefusalCount()).toBe(1)
+  })
+})
+
+describe('loadPersistedServers – repeated entries', () => {
+  it('hydrates each server id once', async () => {
+    const SecureStore = require('expo-secure-store')
+    const entry = { id: 'srv_a', url: 'http://a.local:7070' }
+    ;(SecureStore.getItemAsync as jest.Mock).mockImplementation(async (k: string) =>
+      k === 'threadbase_servers'
+        ? JSON.stringify({ list: [entry, entry, entry, entry, entry], displayedServerIds: ['srv_a', 'srv_a'] })
+        : null,
+    )
+    try {
+      useServersStore.setState({ servers: {}, activeServerIds: [], displayedServerIds: [] })
+      await useServersStore.getState().loadPersistedServers()
+      const { activeServerIds, displayedServerIds } = useServersStore.getState()
+      expect(activeServerIds).toEqual(['srv_a'])
+      expect(displayedServerIds).toEqual(['srv_a'])
+    } finally {
+      ;(SecureStore.getItemAsync as jest.Mock).mockReset().mockResolvedValue(null)
+    }
   })
 })
