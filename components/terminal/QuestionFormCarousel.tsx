@@ -37,6 +37,8 @@ interface Props {
   /** The one request is in flight: nothing can change under it. */
   busy?: boolean
   verdict?: FormVerdict | null
+  /** Full-screen presentation: larger question and option text, like the single-question card. */
+  large?: boolean
 }
 
 const questionTitle = (q: QuestionItem) => q.header ?? q.question
@@ -46,7 +48,7 @@ const chosenLabels = (q: QuestionItem, selections: FormSelections) => {
   return q.options.filter((o) => o.optionId !== undefined && chosen.includes(o.optionId)).map((o) => o.label)
 }
 
-export function QuestionFormCarousel({ block, onSubmit, busy = false, verdict = null }: Props) {
+export function QuestionFormCarousel({ block, onSubmit, busy = false, verdict = null, large = false }: Props) {
   const { t } = useTranslation('common')
   const { styles, theme } = useThemedStyles(makeStyles)
   const { questions, promptId, promptRevision } = block
@@ -87,10 +89,13 @@ export function QuestionFormCarousel({ block, onSubmit, busy = false, verdict = 
   }
   const onLayout = (e: LayoutChangeEvent) => setWidth(e.nativeEvent.layout.width)
 
-  const choose = (q: QuestionItem, optionId: string) => {
+  const choose = (q: QuestionItem, index: number, optionId: string) => {
     if (locked) return
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)
     setSelections((prev) => toggleSelection(prev, q, optionId))
+    // A single-select answer is final, so it moves on; the last one lands on the review page.
+    // A multi-select has no "done" tap of its own, so it waits for Next.
+    if (!q.multiSelect) setPage(index + 1)
   }
 
   const complete = isFormComplete(questions, selections)
@@ -137,10 +142,10 @@ export function QuestionFormCarousel({ block, onSubmit, busy = false, verdict = 
       >
         {questions.map((q, i) => (
           <View key={q.questionId ?? i} testID={`question-form-page-${i}`} style={{ width }}>
-            <Text testID={`question-form-title-${i}`} style={styles.title}>
+            <Text testID={`question-form-title-${i}`} style={[styles.title, large && styles.titleLarge]}>
               {questionTitle(q)}
             </Text>
-            {q.header !== undefined && <Text style={styles.question}>{q.question}</Text>}
+            {q.header !== undefined && <Text style={[styles.question, large && styles.questionLarge]}>{q.question}</Text>}
             {q.options.map((o) => {
               const optionId = o.optionId ?? ''
               const checked = (selections[q.questionId ?? ''] ?? []).includes(optionId)
@@ -152,7 +157,7 @@ export function QuestionFormCarousel({ block, onSubmit, busy = false, verdict = 
                   accessibilityState={{ checked, disabled: locked }}
                   accessibilityLabel={o.label}
                   disabled={locked}
-                  onPress={() => choose(q, optionId)}
+                  onPress={() => choose(q, i, optionId)}
                   style={[styles.option, checked && styles.optionSelected]}
                 >
                   {q.multiSelect ? (
@@ -167,7 +172,7 @@ export function QuestionFormCarousel({ block, onSubmit, busy = false, verdict = 
                     </View>
                   )}
                   <View style={styles.optionBody}>
-                    <Text style={[styles.optionText, checked && styles.optionTextSelected]}>{o.label}</Text>
+                    <Text style={[styles.optionText, large && styles.optionTextLarge, checked && styles.optionTextSelected]}>{o.label}</Text>
                     {o.description !== undefined && <Text style={styles.optionDescription}>{o.description}</Text>}
                   </View>
                 </TouchableOpacity>
@@ -264,6 +269,9 @@ const makeStyles = (theme: Theme, rtl: RtlStyleKit) =>
       marginBottom: spacing.sm,
       ...rtl.copy,
     },
+    titleLarge: { fontSize: 17, lineHeight: 24 },
+    questionLarge: { fontSize: 15, lineHeight: 21 },
+    optionTextLarge: { fontSize: 15, lineHeight: 21 },
     question: { color: theme.text.secondary, fontSize: 13, lineHeight: 18, marginBottom: spacing.sm, ...rtl.copy },
     option: {
       flexDirection: 'row',
