@@ -18,6 +18,12 @@ export function openTicketedSocket(url: string, ticket: string): WebSocket {
   return new HeaderWebSocket(url, null, { headers: { 'X-TB-Ticket': ticket } })
 }
 
+/**
+ * The header path sends `X-TB-Ticket` directly, so it does not require the
+ * browser subprotocol capability on `GET /api/info`.
+ */
+export const TICKETED_SOCKET_REQUIRES_SUBPROTOCOL = false
+
 /** The header path negotiates no subprotocol, so there is nothing to verify. */
 export function ticketedSocketProtocolOk(_socket: WebSocket): boolean {
   return true

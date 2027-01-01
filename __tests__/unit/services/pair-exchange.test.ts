@@ -56,6 +56,14 @@ jest.mock('@/services/e2ee/device-key', () => ({
   canHoldDeviceStaticKey: jest.fn(async () => mockCanHoldDeviceKey),
 }))
 
+let mockTicketedSocketRequiresSubprotocol = false
+jest.mock('@/services/e2ee/ticketed-socket', () => ({
+  __esModule: true,
+  get TICKETED_SOCKET_REQUIRES_SUBPROTOCOL() {
+    return mockTicketedSocketRequiresSubprotocol
+  },
+}))
+
 describe('classifyPairCredential', () => {
   it('detects threadbase:// pair URIs', () => {
     expect(
@@ -582,6 +590,7 @@ describe('exchangeToken — the pairing handshake', () => {
     mockKeychain.clear()
     mockHasSecureKeychain = true
     mockCanHoldDeviceKey = true
+    mockTicketedSocketRequiresSubprotocol = false
     jest.clearAllMocks()
   })
   afterEach(() => {
@@ -1299,6 +1308,7 @@ describe('exchangeToken — the pairing handshake', () => {
   it('web pairs when the sealed /api/info, read with the new pairing, advertises browser tickets', async () => {
     // The positive control for both refusals below.
     mockHasSecureKeychain = false
+    mockTicketedSocketRequiresSubprotocol = true
     const streamer = fakeStreamer()
     const probe = withSealedInfo(streamer.fetch, CAPABLE_INFO)
     global.fetch = probe.fetch
@@ -1338,6 +1348,7 @@ describe('exchangeToken — the pairing handshake', () => {
   ])('web refuses, clears the new key and returns nothing when the server %s', async (_label, info) => {
     expect.assertions(5)
     mockHasSecureKeychain = false
+    mockTicketedSocketRequiresSubprotocol = true
     const streamer = fakeStreamer()
     const probe = withSealedInfo(streamer.fetch, info)
     global.fetch = probe.fetch
@@ -1374,6 +1385,7 @@ describe('exchangeToken — the pairing handshake', () => {
   it('web blames the browser, not the streamer, when the key it just stored is gone', async () => {
     expect.assertions(3)
     mockHasSecureKeychain = false
+    mockTicketedSocketRequiresSubprotocol = true
     const streamer = fakeStreamer()
     const probe = withSealedInfo(streamer.fetch, CAPABLE_INFO)
     _setRestOpenForTests(async () => {
@@ -1399,5 +1411,80 @@ describe('exchangeToken — the pairing handshake', () => {
 
     expect(result.apiKey).toBe('tb_handshake_key')
     expect(mockKeychain.size).toBe(0)
+  })
+
+  it('checks sealed /api/info when the socket requires subprotocol even with a native keychain', async () => {
+    mockHasSecureKeychain = true
+    mockTicketedSocketRequiresSubprotocol = true
+    const streamer = fakeStreamer()
+    const probe = withSealedInfo(streamer.fetch, CAPABLE_INFO)
+    global.fetch = probe.fetch
+
+    const result = await exchangeToken({
+      url: SERVER_URL,
+      token: PAIR_TOKEN,
+      serverPublicKey: SERVER_SPK,
+    })
+
+    expect(result.e2eeRequired).toBe(true)
+    expect(probe.calls.map((c) => c.url)).toEqual([
+      `${SERVER_URL}/api/pair/exchange`,
+      `${SERVER_URL}/api/info`,
+    ])
+  })
+
+  it('refuses without plaintext retry when native keychain + subprotocol socket sees missing capability', async () => {
+    mockHasSecureKeychain = true
+    mockTicketedSocketRequiresSubprotocol = true
+    const streamer = fakeStreamer()
+    const probe = withSealedInfo(streamer.fetch, { e2ee: { ...E2EE_ON, wsTicketSubprotocol: false } })
+    global.fetch = probe.fetch
+
+    await expect(
+      exchangeToken({ url: SERVER_URL, token: PAIR_TOKEN, serverPublicKey: SERVER_SPK }),
+    ).rejects.toMatchObject({ kind: 'e2ee-web-server-unsupported' })
+
+    expect(mockKeychain.size).toBe(0)
+    expect(_restLiveCount()).toBe(0)
+    expect(probe.calls.filter((c) => c.url.endsWith('/api/info'))).toHaveLength(1)
+  })
+
+  it.each([
+    ['the sealed capability probe fails', 'reject' as const],
+    ['wsTicketSubprotocol is false', { e2ee: { ...E2EE_ON, wsTicketSubprotocol: false } }],
+  ])('preserves an existing device key when re-pairing fails because %s', async (_label, info) => {
+    mockHasSecureKeychain = true
+    mockTicketedSocketRequiresSubprotocol = true
+
+    // Initial successful pairing establishes the device key.
+    const firstStreamer = fakeStreamer()
+    global.fetch = withSealedInfo(firstStreamer.fetch, CAPABLE_INFO).fetch
+    await exchangeToken({ url: SERVER_URL, token: PAIR_TOKEN, serverPublicKey: SERVER_SPK })
+    const establishedKey = mockKeychain.get(DEVICE_KEY)
+    expect(establishedKey).toBeDefined()
+
+    // Re-pairing against the same URL fails the capability check.
+    const failingStreamer = fakeStreamer()
+    const failingProbe = withSealedInfo(failingStreamer.fetch, info)
+    global.fetch = failingProbe.fetch
+    await expect(
+      exchangeToken({ url: SERVER_URL, token: PAIR_TOKEN, serverPublicKey: SERVER_SPK }),
+    ).rejects.toMatchObject({ kind: 'e2ee-web-server-unsupported' })
+
+    // REST context is invalidated, but the established device identity is preserved.
+    expect(_restLiveCount()).toBe(0)
+    expect(mockKeychain.get(DEVICE_KEY)).toBe(establishedKey)
+    expect(failingProbe.calls.filter((c) => c.url.endsWith('/api/info'))).toHaveLength(1)
+
+    // Subsequent retry succeeds and reuses the same identity.
+    const retryStreamer = fakeStreamer()
+    global.fetch = withSealedInfo(retryStreamer.fetch, CAPABLE_INFO).fetch
+    const retried = await exchangeToken({
+      url: SERVER_URL,
+      token: PAIR_TOKEN,
+      serverPublicKey: SERVER_SPK,
+    })
+    expect(retried.e2eeRequired).toBe(true)
+    expect(mockKeychain.get(DEVICE_KEY)).toBe(establishedKey)
   })
 })
