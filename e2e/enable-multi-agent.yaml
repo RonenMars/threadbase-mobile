@@ -6,13 +6,44 @@ appId: com.ronenmars.threadbase
 ---
 - tapOn:
     id: "hub-settings-btn"
-- scrollUntilVisible:
-    element:
+# Maestro's scrollUntilVisible can miss this iOS Switch even after scrolling it
+# into view; explicit swipes reliably expose its testID.
+- runFlow:
+    when:
+      notVisible:
+        id: "settings-multi-agent-sessions-toggle"
+    commands:
+      - swipe:
+          start: 50%, 90%
+          end: 50%, 20%
+- runFlow:
+    when:
+      notVisible:
+        id: "settings-multi-agent-sessions-toggle"
+    commands:
+      - swipe:
+          start: 50%, 90%
+          end: 50%, 20%
+- runFlow:
+    when:
+      notVisible:
+        id: "settings-multi-agent-sessions-toggle"
+    commands:
+      - swipe:
+          start: 50%, 90%
+          end: 50%, 20%
+- runFlow:
+    when:
+      notVisible:
+        id: "settings-multi-agent-sessions-toggle"
+    commands:
+      - swipe:
+          start: 50%, 90%
+          end: 50%, 20%
+- extendedWaitUntil:
+    visible:
       id: "settings-multi-agent-sessions-toggle"
-    direction: DOWN
-    speed: 40
-    centerElement: true
-    timeout: 30000
+    timeout: 5000
 - tapOn:
     id: "settings-multi-agent-sessions-toggle"
 # The setting is written after the tap: a relaunch right behind it loses it.

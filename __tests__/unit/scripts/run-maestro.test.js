@@ -202,10 +202,17 @@ test('caller arguments reach Maestro unmangled, without shell re-parsing', () =>
   expect(fs.existsSync(path.join(fixture.root, 'nope'))).toBe(false);
 });
 
-test('iOS suites restart Maestro before the accessibility session expires', () => {
+test('iOS suites restart Maestro before a batch can exceed the accessibility session window', () => {
   fixture = makeFixture();
   const argsLogPath = path.join(fixture.root, 'args.log');
-  const flows = Array.from({ length: 9 }, (_, index) => `e2e/flow-${index}.yaml`);
+  const flows = [
+    'e2e/07_conversation_scroll_gaps.yaml',
+    'e2e/launch.yaml',
+    'e2e/browse.yaml',
+    'e2e/session_lifecycle.yaml',
+    'e2e/server_drag_reorder.yaml',
+    'e2e/bug6_bottom_bar_inset.yaml',
+  ];
 
   const result = runGuard(fixture, {
     args: ['test', '--debug-output', 'e2e/_artifacts/debug', ...flows],
@@ -218,9 +225,31 @@ test('iOS suites restart Maestro before the accessibility session expires', () =
     .trim()
     .split('\n')
     .map((line) => JSON.parse(line));
+  expect(invocations).toHaveLength(3);
+  expect(invocations[0].slice(-1)).toEqual(flows.slice(0, 1));
+  expect(invocations[1].slice(-2)).toEqual(flows.slice(1, 3));
+  expect(invocations[2].slice(-3)).toEqual(flows.slice(3));
+});
+
+test('iOS suites cap each Maestro invocation at four flows', () => {
+  fixture = makeFixture();
+  const argsLogPath = path.join(fixture.root, 'args.log');
+  const flows = Array.from({ length: 5 }, () => 'e2e/language_direction.yaml');
+
+  const result = runGuard(fixture, {
+    args: ['test', ...flows],
+    env: { E2E_PLATFORM: 'ios', FAKE_ARGS_LOG_PATH: argsLogPath },
+  });
+
+  expect(result.status).toBe(0);
+  const invocations = fs
+    .readFileSync(argsLogPath, 'utf8')
+    .trim()
+    .split('\n')
+    .map((line) => JSON.parse(line));
   expect(invocations).toHaveLength(2);
-  expect(invocations[0].slice(-8)).toEqual(flows.slice(0, 8));
-  expect(invocations[1].slice(-1)).toEqual(flows.slice(8));
+  expect(invocations[0].slice(-4)).toEqual(flows.slice(0, 4));
+  expect(invocations[1].slice(-1)).toEqual(flows.slice(4));
 });
 
 test('a matching report written after Maestro exits is found during the grace period', () => {

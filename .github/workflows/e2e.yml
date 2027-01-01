@@ -353,9 +353,7 @@ jobs:
           ref: ${{ needs.resolve.outputs.sha }}
 
       - name: Select Xcode 27
-        # Builds with the same SDK the shipping workflows use (deploy-ios.yml), so a
-        # PR shows an Xcode 27 compile failure before a release does. The shards
-        # below stay on macos-26: check-sim.js is validated against iOS 26 runtimes.
+        # Build with the same toolchain as the iOS Maestro shards and shipping workflows.
         run: sudo xcode-select -s /Applications/Xcode_27.2.app
 
       - name: Record Xcode identity
@@ -540,7 +538,7 @@ jobs:
     name: E2E maestro (ios ${{ matrix.shard }}/${{ matrix.total }})
     needs: [resolve, ios-build]
     if: ${{ needs.resolve.outputs.ios == 'true' }}
-    runs-on: macos-26
+    runs-on: xcode-27
     timeout-minutes: 40
     strategy:
       fail-fast: false
@@ -559,13 +557,20 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Select Xcode 26
-        run: sudo xcode-select -s /Applications/Xcode_26.4.1.app
+      - name: Select Xcode 27
+        run: sudo xcode-select -s /Applications/Xcode_27.2.app
 
       - name: Download iOS Release app
         uses: actions/download-artifact@v6
         with:
           name: e2e-ios-app
+
+      - name: Install iOS 27.2 simulator runtime
+        run: |
+          set -euo pipefail
+          if ! xcrun simctl list runtimes --json | jq -e '.runtimes[]? | select(.identifier == "com.apple.CoreSimulator.SimRuntime.iOS-27-2")' >/dev/null; then
+            xcodebuild -downloadPlatform iOS -buildVersion 27.2 -architectureVariant arm64
+          fi
 
       - name: Install Maestro CLI
         run: |
@@ -581,10 +586,28 @@ jobs:
 
       - name: Boot iOS simulator
         run: |
-          DEVICE=$(xcrun simctl list devices available --json | jq -r '.devices | to_entries | map(select(.key | contains("iOS"))) | sort_by(.key) | reverse | .[0].value | map(select(.name | test("iPhone 1[5-9]"))) | .[0].udid')
+          DEVICE=$(xcrun simctl list devices available --json | jq -r '(.devices // {}) | to_entries | map(select(.key == "com.apple.CoreSimulator.SimRuntime.iOS-27-2")) | (.[0].value // []) | map(select(.name | test("iPhone 1[5-9]"))) | .[0].udid // empty')
+          if [ -z "$DEVICE" ] || [ "$DEVICE" = "null" ]; then
+            echo '::error::No iOS 27.2 iPhone simulator is available after installing the iOS 27.2 runtime.'
+            xcrun simctl list runtimes >&2
+            xcrun simctl list devices available >&2
+            exit 1
+          fi
           echo "Booting simulator: $DEVICE"
-          xcrun simctl boot "$DEVICE" || true
-          xcrun simctl bootstatus "$DEVICE" -b
+          for attempt in 1 2; do
+            xcrun simctl boot "$DEVICE" || echo "::warning::simctl boot failed on attempt $attempt."
+            xcrun simctl bootstatus "$DEVICE" -b || echo "::warning::simctl bootstatus failed on attempt $attempt."
+            STATE=$(xcrun simctl list devices --json | jq -r --arg udid "$DEVICE" '[.devices[][]? | select(.udid == $udid) | .state][0] // empty') || STATE=
+            if [ "$STATE" = "Booted" ]; then
+              break
+            fi
+            echo "::warning::Simulator state after boot attempt $attempt: ${STATE:-unavailable}."
+          done
+          if [ "$STATE" != "Booted" ]; then
+            echo '::error::The iOS simulator did not remain booted after two attempts.'
+            xcrun simctl list devices >&2
+            exit 1
+          fi
           echo "IOS_UDID=$DEVICE" >> "$GITHUB_ENV"
 
       - name: Install iOS app
@@ -598,7 +621,7 @@ jobs:
             ls -la e2e-ios-app.tgz build/ios-ci/Build/Products/Release-iphonesimulator >&2 || true
             exit 1
           fi
-          xcrun simctl install booted "$APP_PATH"
+          xcrun simctl install "$IOS_UDID" "$APP_PATH"
 
       # A freshly booted runner simulator hangs the XCTest driver on the first
       # flow of a shard (screenshot / accessibility-query timeouts), after which

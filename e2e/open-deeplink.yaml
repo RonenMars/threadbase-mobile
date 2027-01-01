@@ -53,6 +53,33 @@ appId: com.ronenmars.threadbase
             id: "conversation-bottom-bar|session-detail-screen"
           timeout: 40000
           optional: true
+      # iOS can dismiss the confirmation without delivering the URL. Retry
+      # once from a stopped app if the destination did not open.
+      - runFlow:
+          when:
+            notVisible:
+              id: "conversation-bottom-bar|session-detail-screen"
+          commands:
+            - stopApp
+            - openLink: ${DEEPLINK}
+            - waitForAnimationToEnd
+            - extendedWaitUntil:
+                visible: "Open"
+                timeout: 8000
+                optional: true
+            - runFlow:
+                when:
+                  visible: "Open"
+                commands:
+                  - tapOn:
+                      text: "Open"
+                      retryTapIfNoChange: true
+                  - waitForAnimationToEnd
+            - extendedWaitUntil:
+                visible:
+                  id: "conversation-bottom-bar|session-detail-screen"
+                timeout: 40000
+                optional: true
 
 - runFlow:
     when:
