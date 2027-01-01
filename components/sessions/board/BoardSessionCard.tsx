@@ -75,7 +75,7 @@ function BoardCardFrame({
   const hasDraft = useHasDraft(draft?.serverId ?? '', draft?.sessionId ?? '')
   const subagentCount = group?.items.length ?? 0
   const parentLabel = pathDisplay(projectPath, { mode: 'smart' }).suffix || undefined
-  const tierLabel = tier ? getSessionTierLabel(tier, t) : undefined
+  const tierLabel = tier && tier !== 'resumable' ? getSessionTierLabel(tier, t) : undefined
   const activity = [tierLabel, formatListTime(ms)].filter(Boolean).join(' · ')
   const needsYou = tier === 'needsYou'
   const waiting = theme.status.waiting

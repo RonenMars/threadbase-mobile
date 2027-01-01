@@ -92,6 +92,11 @@ describe('ConversationListItem', () => {
     expect(text).toContain('14:34')
   })
 
+  it('shows no state word on a resumable row', async () => {
+    const tree = await render(<ConversationListItem title="held" tier="resumable" />)
+    expect(collectText(tree.toJSON() as unknown as Json)).not.toContain('Resumable')
+  })
+
   it('drops the leading dot when the state badge already shows one', async () => {
     const tree = await render(
       <ConversationListItem title="running" density="compact" leading="dot" tier="working" />,
