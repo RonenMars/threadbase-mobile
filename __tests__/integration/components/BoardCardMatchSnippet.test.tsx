@@ -13,7 +13,7 @@ jest.mock('expo-router', () => ({
 
 const match: SearchMatch = { field: 'content', snippet: 'we fixed the zebra crossing bug', highlights: [{ start: 13, end: 18 }] }
 
-async function renderCard(matches: SearchMatch[] | undefined, searchQuery: string) {
+async function renderCard(matches: SearchMatch[] | undefined, searchQuery: string, tier: NowEntry['tier'] = null) {
   const conversation = {
     id: 'c1',
     serverId: 's1',
@@ -25,7 +25,7 @@ async function renderCard(matches: SearchMatch[] | undefined, searchQuery: strin
   } as MultiConversation
   const entry = {
     item: { kind: 'conversation', ms: Date.now() - 60_000, item: conversation },
-    tier: null,
+    tier,
     title: { title: 'Some chat', rung: 'intent' },
     statusLabel: null,
   } as NowEntry
@@ -57,4 +57,8 @@ describe('BoardSessionCard match snippet', () => {
   it('shows nothing without an active query', async () => {
     expect((await renderCard([match], '  ')).queryByTestId('search-snippet')).toBeNull()
   })
+})
+
+it('shows no state word on a resumable board card', async () => {
+  expect((await renderCard(undefined, '', 'resumable')).queryByText(/Resumable/)).toBeNull()
 })
