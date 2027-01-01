@@ -75,10 +75,22 @@ async function renderScreen() {
 }
 
 describe('browse → session navigation race', () => {
+  it('labels the compact actions and opens the folder name field', async () => {
+    const { getByTestId, getByText, getByPlaceholderText } = await renderScreen()
+    expect(getByText('Start')).toBeTruthy()
+    expect(getByTestId('browse-start-session').props.accessibilityLabel).toBe('Start Session Here')
+    const newFolder = getByTestId('browse-new-folder')
+    expect(newFolder.props.accessibilityLabel).toBe('New Folder')
+    await fireEvent.press(newFolder)
+    expect(getByPlaceholderText('Folder name')).toBeTruthy()
+    await fireEvent.press(getByText('Cancel'))
+    expect(getByTestId('browse-start-session')).toBeTruthy()
+  })
+
   it('dismisses the modal first, then pushes /session/new one frame later', async () => {
     const { getByText } = await renderScreen()
 
-    await fireEvent.press(getByText('Start Session Here'))
+    await fireEvent.press(getByText('Start'))
 
     expect(mockBack).toHaveBeenCalledTimes(1)
     await waitFor(() => expect(mockPush).toHaveBeenCalledTimes(1))
@@ -91,10 +103,10 @@ describe('browse → session navigation race', () => {
   it('disables the start button once navigation kicked off', async () => {
     const { getByText, queryByText } = await renderScreen()
 
-    await fireEvent.press(getByText('Start Session Here'))
+    await fireEvent.press(getByText('Start'))
 
     // The button swaps to a disabled spinner, so a second tap has no target.
-    expect(queryByText('Start Session Here')).toBeNull()
+    expect(queryByText('Start')).toBeNull()
     await waitFor(() => expect(mockPush).toHaveBeenCalledTimes(1))
     expect(mockBack).toHaveBeenCalledTimes(1)
   })

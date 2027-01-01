@@ -8,6 +8,9 @@ import {
   Alert,
   StyleSheet,
   ActivityIndicator,
+  Modal,
+  Pressable,
+  ScrollView,
   Keyboard,
 } from 'react-native'
 import { useRouter, useLocalSearchParams, useNavigation, type Href } from 'expo-router'
@@ -15,7 +18,9 @@ import { Gesture, GestureDetector } from 'react-native-gesture-handler'
 import { runOnJS } from 'react-native-reanimated'
 import { FlashList } from '@shopify/flash-list'
 import { SafeAreaView } from 'react-native-safe-area-context'
-import { CaretDown, CaretRight, ClockCounterClockwise, File, Folder, PushPin, PushPinSlash, X } from 'phosphor-react-native'
+import {
+  CaretDown, CaretRight, ClockCounterClockwise, DotsThree, File, Folder, FolderPlus, Play, PushPin, PushPinSlash, X,
+} from 'phosphor-react-native'
 import { useBrowse, useCreateDirectory } from '@/hooks/useBrowse'
 import { useFlowsOffered } from '@/hooks/useFlows'
 import { usePinDir, usePinnedDirs, useUnpinDir } from '@/hooks/usePinnedDirs'
@@ -34,6 +39,7 @@ import {
   additionalPathsForStart,
   canAddAdditionalPath,
   encodeAdditionalPathsParam,
+  MAX_ADDITIONAL_PATHS,
 } from '@/lib/additionalPaths'
 import { useLoadingStateStore } from '@/stores/loading-state'
 import { useServerFetchStatusStore } from '@/stores/serverFetchStatus'
@@ -54,7 +60,9 @@ import { useProviderHealth } from '@/hooks/useProviderHealth'
 import { useViewPrefsStore } from '@/stores/viewPrefs'
 import { findProviderHealth } from '@/types/provider-health'
 import { useSettingsStore } from '@/stores/settings'
-import { ltrContentStyle, textDirectionStyle, useAppDirection } from '@/lib/rtl'
+import { MIN_TOUCH_TARGET } from '@/constants/a11y'
+import { layoutDirectionStyle, ltrContentStyle, textDirectionStyle, useAppDirection } from '@/lib/rtl'
+import { useWebFrameInset, WEB_FRAME_GUTTER } from '@/lib/webModal'
 
 const MAX_RECENT_DIRS = 8
 const PREVIEW_RECENT_DIRS = 3
@@ -73,6 +81,7 @@ export default function BrowseScreen() {
   const { t } = useTranslation(['browse', 'common', 'sessions'])
   const { direction } = useAppDirection()
   const copyStyle = textDirectionStyle(direction)
+  const frameInset = useWebFrameInset()
   const router = useRouter()
   const { server: serverId, path: initialPath } = useLocalSearchParams<{ server: string; path?: string }>()
   // Pre-fill cwd when the caller passes ?path=... (TreeView drill → FAB).
@@ -86,6 +95,7 @@ export default function BrowseScreen() {
   const setRecentsOpen = useViewPrefsStore((s) => s.setRecentsOpen)
   const isPinnedOpen = useViewPrefsStore((s) => s.pinnedOpen)
   const setPinnedOpen = useViewPrefsStore((s) => s.setPinnedOpen)
+  const [folderMenuOpen, setFolderMenuOpen] = useState(false)
   const [showAllRecents, setShowAllRecents] = useState(false)
   const flowsOffered = useFlowsOffered(serverId)
   const [flowSheet, setFlowSheet] = useState<FlowSheet | null>(null)
@@ -279,6 +289,7 @@ export default function BrowseScreen() {
   // mutate() callbacks when their component unmounts.
   const leaveAndPush = useCallback(
     (target: Href) => {
+      setFolderMenuOpen(false)
       router.back()
       // One frame is enough: back() has already committed the pop, and the
       // rAF outlives this screen's unmount (router is the global ref, not
@@ -436,39 +447,11 @@ export default function BrowseScreen() {
   const unableToLoadSubtitle =
     error instanceof Error && error.message ? error.message : t('error.unknownError')
 
-  return (
-    <GestureDetector gesture={swipeBack}>
-    <SafeAreaView style={styles.container} edges={['bottom']} testID="browse-screen">
-      {/* Breadcrumbs */}
-      <View style={[styles.breadcrumbs, ltrContentStyle]} testID={`browse-cwd-${currentPath || '~'}`}>
-        <TouchableOpacity onPress={() => navigateToBreadcrumb(-1)} disabled={actionsDisabled}>
-          <Text style={[styles.crumb, currentPath === '' && styles.crumbActive, actionsDisabled && styles.actionDisabled]}>~</Text>
-        </TouchableOpacity>
-        {breadcrumbs.map((segment, i) => (
-          <React.Fragment key={i}>
-            <Text style={styles.crumbSeparator}>/</Text>
-            <TouchableOpacity onPress={() => navigateToBreadcrumb(i)} disabled={actionsDisabled}>
-              <Text style={[styles.crumb, i === breadcrumbs.length - 1 && styles.crumbActive, actionsDisabled && styles.actionDisabled]}>
-                {segment}
-              </Text>
-            </TouchableOpacity>
-          </React.Fragment>
-        ))}
-        {pinned.supported ? (
-          <TouchableOpacity
-            style={[styles.pinToggle, actionsDisabled && styles.actionDisabled]}
-            onPress={togglePinCurrent}
-            disabled={actionsDisabled || pinBusy}
-            hitSlop={8}
-            accessibilityRole="button"
-            accessibilityLabel={pinCurrentLabel}
-            testID="browse-pin-toggle"
-          >
-            <PushPin size={18} color={theme.text.accent} weight={currentPinned ? 'fill' : 'regular'} />
-          </TouchableOpacity>
-        ) : null}
-      </View>
-
+  const hasFolderActions = multiDirSupported || (pinned.supported && pinned.dirs.length > 0) || recentDirs.length > 0
+  // Unpinning the last folder can remove the menu's only action.
+  if (folderMenuOpen && !hasFolderActions) setFolderMenuOpen(false)
+  const directoryLists = folderMenuOpen ? (
+    <>
       {/* Pinned folders accordion (servers that report pinnedDirs, once something is pinned) */}
       {pinned.supported && pinned.dirs.length > 0 ? (
         <View style={styles.recents}>
@@ -587,18 +570,41 @@ export default function BrowseScreen() {
           ) : null}
         </View>
       ) : null}
+    </>
+  ) : null
 
-      <RecentDirsModal
-        visible={showAllRecents}
-        dirs={recentDirs}
-        onClose={() => setShowAllRecents(false)}
-        onSelect={handleStartFromRecent}
-        disabled={isStarting || actionsDisabled}
-        onResume={flowsOffered ? openUnfinished : undefined}
-      >
-        {showAllRecents ? renderFlowSheet() : null}
-      </RecentDirsModal>
-      {showAllRecents ? null : renderFlowSheet()}
+  return (
+    <GestureDetector gesture={swipeBack}>
+    <SafeAreaView style={styles.container} edges={['bottom']} testID="browse-screen">
+      {/* Breadcrumbs */}
+      <View style={[styles.breadcrumbs, ltrContentStyle]} testID={`browse-cwd-${currentPath || '~'}`}>
+        <TouchableOpacity onPress={() => navigateToBreadcrumb(-1)} disabled={actionsDisabled}>
+          <Text style={[styles.crumb, currentPath === '' && styles.crumbActive, actionsDisabled && styles.actionDisabled]}>~</Text>
+        </TouchableOpacity>
+        {breadcrumbs.map((segment, i) => (
+          <React.Fragment key={i}>
+            <Text style={styles.crumbSeparator}>/</Text>
+            <TouchableOpacity onPress={() => navigateToBreadcrumb(i)} disabled={actionsDisabled}>
+              <Text style={[styles.crumb, i === breadcrumbs.length - 1 && styles.crumbActive, actionsDisabled && styles.actionDisabled]}>
+                {segment}
+              </Text>
+            </TouchableOpacity>
+          </React.Fragment>
+        ))}
+        {pinned.supported ? (
+          <TouchableOpacity
+            style={[styles.pinToggle, actionsDisabled && styles.actionDisabled]}
+            onPress={togglePinCurrent}
+            disabled={actionsDisabled || pinBusy}
+            hitSlop={8}
+            accessibilityRole="button"
+            accessibilityLabel={pinCurrentLabel}
+            testID="browse-pin-toggle"
+          >
+            <PushPin size={18} color={theme.text.accent} weight={currentPinned ? 'fill' : 'regular'} />
+          </TouchableOpacity>
+        ) : null}
+      </View>
 
       {!showNewFolder ? (
         providerHealthLoading ? (
@@ -723,25 +729,37 @@ export default function BrowseScreen() {
             ) : null}
           </View>
         ) : null}
-        {multiDirSupported ? (
-          <SelectedDirsTray
-            paths={extraPaths}
-            canAdd={canAddAdditionalPath(extraPaths, currentPath)}
-            disabled={actionsDisabled || isStarting}
-            onAdd={() => setExtraPaths((list) => addAdditionalPath(list, currentPath))}
-            onRemove={(path) => setExtraPaths((list) => list.filter((p) => p !== path))}
-          />
-        ) : null}
-        <View style={styles.footer}>
+        <View style={styles.folderActions}>
           <TouchableOpacity
-            style={[styles.newFolderToggle, actionsDisabled && styles.actionDisabled]}
+            style={[styles.iconButton, actionsDisabled && styles.actionDisabled]}
             onPress={() => setShowNewFolder(true)}
             disabled={actionsDisabled}
+            accessibilityRole="button"
+            accessibilityLabel={t('nav.newFolder')}
             testID="browse-new-folder"
           >
-            <Text style={styles.newFolderToggleText}>{t('nav.newFolder')}</Text>
+            <FolderPlus size={24} color={theme.text.accent} />
           </TouchableOpacity>
-
+          {hasFolderActions ? (
+            <TouchableOpacity
+              style={[styles.iconButton, actionsDisabled && styles.actionDisabled]}
+              onPress={() => setFolderMenuOpen(true)}
+              disabled={actionsDisabled || isStarting}
+              accessibilityRole="button"
+              accessibilityLabel={t('common:button.moreOptions')}
+              accessibilityState={{ expanded: folderMenuOpen }}
+              testID="browse-folder-menu"
+            >
+              {multiDirSupported && extraPaths.length > 0 ? (
+                <Text style={[styles.selectionCount, copyStyle]}>
+                  {t('nav.extraDirsTitle', { selected: extraPaths.length, max: MAX_ADDITIONAL_PATHS })}
+                </Text>
+              ) : null}
+              <DotsThree size={26} weight="bold" color={theme.text.accent} />
+            </TouchableOpacity>
+          ) : null}
+        </View>
+        <View style={styles.footer}>
           <TouchableOpacity
             style={[
               styles.startBtn,
@@ -749,17 +767,65 @@ export default function BrowseScreen() {
             ]}
             onPress={handleStartSession}
             disabled={isStarting || selectedUnavailable || actionsDisabled}
+            accessibilityRole="button"
+            accessibilityLabel={t('nav.startSession')}
             testID="browse-start-session"
           >
             {isStarting ? (
               <ActivityIndicator size="small" color="#fff" />
             ) : (
-              <Text style={styles.startBtnText}>{t('nav.startSession')}</Text>
+              <>
+                <Play size={18} weight="fill" color={theme.text.onAccent} />
+                <Text style={styles.startBtnText}>{t('sessions:nameSession.start')}</Text>
+              </>
             )}
           </TouchableOpacity>
         </View>
         </>
       )}
+      <Modal visible={folderMenuOpen} transparent onRequestClose={() => setFolderMenuOpen(false)}>
+        <SafeAreaView
+          style={[styles.menuOverlay, frameInset, frameInset && { paddingBottom: WEB_FRAME_GUTTER }, layoutDirectionStyle(direction)]}
+        >
+          <Pressable
+            style={StyleSheet.absoluteFill}
+            accessibilityRole="button"
+            accessibilityLabel={t('common:button.close')}
+            onPress={() => setFolderMenuOpen(false)}
+            testID="browse-folder-menu-dismiss"
+          />
+          <View style={styles.menu} testID="browse-folder-menu-content">
+            {multiDirSupported ? (
+              <View style={styles.menuTray}>
+                <SelectedDirsTray
+                  paths={extraPaths}
+                  canAdd={canAddAdditionalPath(extraPaths, currentPath)}
+                  disabled={actionsDisabled || isStarting}
+                  onAdd={() => {
+                    setExtraPaths((list) => addAdditionalPath(list, currentPath))
+                    setFolderMenuOpen(false)
+                  }}
+                  onRemove={(path) => setExtraPaths((list) => list.filter((p) => p !== path))}
+                />
+              </View>
+            ) : null}
+            <ScrollView style={styles.menuLists}>{directoryLists}</ScrollView>
+          </View>
+        </SafeAreaView>
+        {/* On iOS each sheet must be presented from inside the modal that opened it. */}
+        <RecentDirsModal
+          visible={showAllRecents}
+          dirs={recentDirs}
+          onClose={() => setShowAllRecents(false)}
+          onSelect={handleStartFromRecent}
+          disabled={isStarting || actionsDisabled}
+          onResume={flowsOffered ? openUnfinished : undefined}
+        >
+          {showAllRecents ? renderFlowSheet() : null}
+        </RecentDirsModal>
+        {folderMenuOpen && !showAllRecents ? renderFlowSheet() : null}
+      </Modal>
+      {folderMenuOpen ? null : renderFlowSheet()}
       {isBrowseSlow ? <BrowseSlowBanner onAbort={() => router.back()} /> : null}
     </SafeAreaView>
     </GestureDetector>
@@ -800,15 +866,61 @@ function makeStyles(theme: Theme) {
   },
   listContainer: {
     flex: 1,
-    // Loading skeletons are taller than the space left above the footer and would
-    // paint behind the (background-less) "Also include" tray; FlashList clips itself.
+    // Keep loading skeletons from painting behind the footer.
     overflow: 'hidden',
+  },
+  folderActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: spacing.xl,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: theme.border,
+  },
+  iconButton: {
+    flexShrink: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    minHeight: MIN_TOUCH_TARGET,
+    minWidth: MIN_TOUCH_TARGET,
+    gap: spacing.sm,
+  },
+  selectionCount: {
+    flexShrink: 1,
+    fontSize: font.sm,
+    color: theme.text.secondary,
+  },
+  menuOverlay: {
+    flex: 1,
+    justifyContent: 'flex-end',
+    alignItems: 'flex-end',
+    backgroundColor: 'rgba(0,0,0,0.3)',
+  },
+  menu: {
+    width: '92%',
+    maxWidth: 420,
+    maxHeight: '70%',
+    marginEnd: spacing.lg,
+    marginBottom: MIN_TOUCH_TARGET + spacing.xl + spacing.md,
+    borderWidth: 1,
+    borderColor: theme.border,
+    borderRadius: radius.lg,
+    overflow: 'hidden',
+    backgroundColor: theme.bg.primary,
+  },
+  menuTray: {
+    paddingTop: spacing.md,
+  },
+  menuLists: {
+    flexGrow: 0,
   },
   recents: {
     borderBottomWidth: 1,
     borderBottomColor: theme.border,
   },
   recentsHeader: {
+    minHeight: MIN_TOUCH_TARGET,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
@@ -960,6 +1072,10 @@ function makeStyles(theme: Theme) {
   },
   startBtn: {
     flex: 1,
+    flexDirection: 'row',
+    justifyContent: 'center',
+    gap: spacing.sm,
+    minHeight: MIN_TOUCH_TARGET,
     backgroundColor: theme.text.accent,
     borderRadius: radius.md,
     paddingVertical: spacing.md,

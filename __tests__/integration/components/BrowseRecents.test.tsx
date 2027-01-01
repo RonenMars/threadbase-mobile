@@ -113,6 +113,12 @@ async function renderScreen() {
   )
 }
 
+async function openFolderMenu() {
+  const view = await renderScreen()
+  await fireEvent.press(view.getByTestId('browse-folder-menu'))
+  return view
+}
+
 beforeEach(() => {
   mockPush.mockClear()
   mockBack.mockClear()
@@ -125,7 +131,8 @@ beforeEach(() => {
 
 describe('BrowseScreen — recent directories accordion', () => {
   it('hides the accordion when no prior sessions exist on this server', async () => {
-    const { queryByText } = await renderScreen()
+    const { queryByText, queryByTestId } = await renderScreen()
+    expect(queryByTestId('browse-folder-menu')).toBeNull()
     expect(queryByText(/Recent directories/)).toBeNull()
   })
 
@@ -138,7 +145,8 @@ describe('BrowseScreen — recent directories accordion', () => {
         projectName: 'proj',
       }),
     ]
-    const { queryByText } = await renderScreen()
+    const { queryByText, queryByTestId } = await renderScreen()
+    expect(queryByTestId('browse-folder-menu')).toBeNull()
     expect(queryByText(/Recent directories/)).toBeNull()
     expect(queryByText('/elsewhere/proj')).toBeNull()
   })
@@ -173,7 +181,7 @@ describe('BrowseScreen — recent directories accordion', () => {
       }),
     ]
 
-    const { getByText, queryByText } = await renderScreen()
+    const { getByText, queryByText } = await openFolderMenu()
 
     expect(getByText('Recent directories (2)')).toBeTruthy()
     expect(getByText('/home/user/projects/alpha')).toBeTruthy()
@@ -203,7 +211,7 @@ describe('BrowseScreen — recent directories accordion', () => {
       }),
     ]
 
-    const { getAllByText } = await renderScreen()
+    const { getAllByText } = await openFolderMenu()
     const paths = getAllByText(/\/home\/user\/projects\//).map(
       (node) => node.props.children as string,
     )
@@ -223,7 +231,7 @@ describe('BrowseScreen — recent directories accordion', () => {
         startedAt: `2024-01-${String(i + 1).padStart(2, '0')}T00:00:00Z`,
       }),
     )
-    const { getByText, queryByText, getByTestId } = await renderScreen()
+    const { getByText, queryByText, getByTestId } = await openFolderMenu()
     expect(getByText('Recent directories (8)')).toBeTruthy()
     // Preview shows only the 3 newest; older paths stay hidden until Display all
     expect(getByText('/home/user/projects/p11')).toBeTruthy()
@@ -243,7 +251,7 @@ describe('BrowseScreen — recent directories accordion', () => {
       }),
     )
 
-    const { getByTestId, queryByTestId, getByPlaceholderText } = await renderScreen()
+    const { getByTestId, queryByTestId, getByPlaceholderText } = await openFolderMenu()
 
     expect(queryByTestId('recent-dir-row-/home/user/projects/p1')).toBeNull()
     await fireEvent.press(getByTestId('recent-dirs-display-all'))
@@ -267,7 +275,7 @@ describe('BrowseScreen — recent directories accordion', () => {
         startedAt: `2024-01-${String(i + 1).padStart(2, '0')}T00:00:00Z`,
       }),
     )
-    const { queryByTestId } = await renderScreen()
+    const { queryByTestId } = await openFolderMenu()
     expect(queryByTestId('recent-dirs-display-all')).toBeNull()
   })
 
@@ -280,7 +288,7 @@ describe('BrowseScreen — recent directories accordion', () => {
       }),
     ]
 
-    const { getByText } = await renderScreen()
+    const { getByText } = await openFolderMenu()
     await fireEvent.press(getByText('/home/user/projects/alpha'))
 
     expect(mockBack).toHaveBeenCalledTimes(1)
@@ -294,7 +302,7 @@ describe('BrowseScreen — recent directories accordion', () => {
   it('navigates without a provider param for the default Claude start', async () => {
     const { getByText } = await renderScreen()
 
-    await fireEvent.press(getByText('Start Session Here'))
+    await fireEvent.press(getByText('Start'))
 
     await waitFor(() => expect(mockPush).toHaveBeenCalledTimes(1))
     const target = mockPush.mock.calls[0][0] as string
@@ -306,7 +314,7 @@ describe('BrowseScreen — recent directories accordion', () => {
     const { getByTestId, getByText } = await renderScreen()
 
     await fireEvent.press(getByTestId('start-provider-codex-cli'))
-    await fireEvent.press(getByText('Start Session Here'))
+    await fireEvent.press(getByText('Start'))
 
     await waitFor(() => expect(mockPush).toHaveBeenCalledTimes(1))
     const target = mockPush.mock.calls[0][0] as string
@@ -318,7 +326,7 @@ describe('BrowseScreen — recent directories accordion', () => {
     const { getByTestId, getByText } = await renderScreen()
 
     await fireEvent.press(getByTestId('start-provider-cursor'))
-    await fireEvent.press(getByText('Start Session Here'))
+    await fireEvent.press(getByText('Start'))
 
     await waitFor(() => expect(mockPush).toHaveBeenCalledTimes(1))
     const target = mockPush.mock.calls[0][0] as string
@@ -335,7 +343,7 @@ describe('BrowseScreen — recent directories accordion', () => {
       }),
     ]
 
-    const { getByText, queryByText } = await renderScreen()
+    const { getByText, queryByText } = await openFolderMenu()
 
     // Initially expanded
     expect(getByText('/home/user/projects/alpha')).toBeTruthy()
