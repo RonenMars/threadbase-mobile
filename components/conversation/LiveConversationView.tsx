@@ -38,7 +38,6 @@ import { stripBoxDrawing } from '@/utils/stripBoxDrawing'
 import { foldAnsweredQuestions } from '@/utils/foldAnsweredQuestions'
 import { dropSeenLive, mergeLiveMessages, resolveToolNames } from '@/utils/mergeLiveMessages'
 import { ChatComposer } from '@/components/conversation/ChatComposer'
-import { HideKeyboardButton } from '@/components/conversation/HideKeyboardButton'
 import { SlashCommandBoard } from '@/components/shared/SlashCommandBoard'
 import { SlashCommandArgModal } from '@/components/shared/SlashCommandArgModal'
 import { wsManager } from '@/services/ws-client'
@@ -651,8 +650,8 @@ export function LiveConversationView({
 
   return (
     <Reanimated.View style={[styles.container, keyboardInset]}>
-      {/* The floating buttons are absolute: this wrapper ends where the composer starts,
-          so they ride the keyboard lift instead of sitting behind the keyboard. */}
+      {/* The FAB is absolute: this wrapper ends where the composer starts, so it
+          rides the keyboard lift instead of sitting behind the keyboard. */}
       <MessageQuoteContext.Provider value={setQuote}>
       <View style={styles.transcript}>
       <FlashList
@@ -731,7 +730,6 @@ export function LiveConversationView({
           ) : null}
         </TouchableOpacity>
       ) : null}
-      <HideKeyboardButton />
       </View>
       </MessageQuoteContext.Provider>
       <ChatComposer

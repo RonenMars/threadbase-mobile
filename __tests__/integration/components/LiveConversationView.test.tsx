@@ -7,7 +7,7 @@
  *    back over the WebSocket.
  */
 import React from 'react'
-import { Alert, Keyboard, StyleSheet } from 'react-native'
+import { Alert, Keyboard } from 'react-native'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native'
 import { NetworkError } from '@/services/api-client'
 import { useIsFocused } from 'expo-router'
@@ -319,23 +319,6 @@ describe('LiveConversationView — optimistic sent message', () => {
   // keyboardDidShow / keyboardDidChangeFrame fired an unconditional scrollToEnd,
   // so opening the keyboard — or, on iOS, closing it — yanked a reader who had
   // scrolled up back to the newest message.
-  it('floats a button that hides the keyboard over the conversation, only while the keyboard is open', async () => {
-    const keyboard = jest.spyOn(jest.requireMock('react-native-keyboard-controller'), 'useKeyboardState')
-    const dismiss = jest.spyOn(Keyboard, 'dismiss').mockImplementation(() => {})
-    const closed = await renderView()
-    expect(screen.queryByTestId('hide-keyboard-button')).toBeNull()
-    await closed.unmount()
-
-    keyboard.mockImplementation(((select: (s: { isVisible: boolean }) => unknown) => select({ isVisible: true })) as never)
-    await renderView()
-    const button = screen.getByTestId('hide-keyboard-button')
-    expect(StyleSheet.flatten(button.props.style)).toMatchObject({ position: 'absolute' })
-    await fireEvent.press(button)
-    expect(dismiss).toHaveBeenCalledTimes(1)
-    dismiss.mockRestore()
-    keyboard.mockRestore()
-  })
-
   describe('keyboard movement and scroll position', () => {
     async function moveKeyboard(height: number) {
       const handler = mockKeyboardHandler

@@ -10,6 +10,7 @@ import {
   TouchableOpacity,
   ScrollView,
   Image,
+  Keyboard,
   Platform,
   ActivityIndicator,
   StyleSheet,
@@ -35,7 +36,7 @@ import {
 import { isPreviewableImage, pastedFiles, type ComposerAttachment } from '@/services/uploads'
 import { lendComposerFocus, returnComposerFocus, useComposerFocus } from '@/hooks/useComposerFocus'
 import { AttachmentPreview } from '@/components/conversation/AttachmentPreview'
-import { HideKeyboardButton } from '@/components/conversation/HideKeyboardButton'
+import { HideKeyboardButton, HideKeyboardIcon } from '@/components/conversation/HideKeyboardButton'
 import { HeaderOverflowMenu } from '@/components/shared/HeaderOverflowMenu'
 import { FileMentionPanel, SkillMentionPanel } from '@/components/conversation/FileMentionBoard'
 import type { ComposerMention, ComposerSlash } from '@/hooks/useFileMentions'
@@ -499,6 +500,8 @@ export function ChatComposer({
     </TouchableOpacity>
   )
 
+  // Read when the menu opens: on iOS the menu itself takes the keyboard down.
+  const [menuOverKeyboard, setMenuOverKeyboard] = useState(false)
   const moreMenu = (
     <View style={styles.iconBtn}>
       <HeaderOverflowMenu
@@ -506,6 +509,7 @@ export function ChatComposer({
         accessibilityLabel={tCommon('button.moreOptions')}
         placement="above"
         disabled={disabled}
+        onOpen={() => setMenuOverKeyboard(Keyboard.isVisible())}
         trigger={
           isUploading ? (
             <View style={styles.uploadSpinner}>
@@ -534,6 +538,15 @@ export function ChatComposer({
               setExpanded(true)
             },
           },
+          ...(menuOverKeyboard
+            ? [{
+                key: 'hide-keyboard',
+                testID: 'hide-keyboard-item',
+                label: tCommon('button.hideKeyboard'),
+                icon: HideKeyboardIcon,
+                onPress: () => Keyboard.dismiss(),
+              }]
+            : []),
         ]}
       />
     </View>

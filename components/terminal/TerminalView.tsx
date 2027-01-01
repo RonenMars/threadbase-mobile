@@ -19,7 +19,6 @@ import { useQuestionCancel } from '@/hooks/useQuestionCancel'
 import { isPromptPendingError } from '@/services/api-client'
 import { TerminalOutput } from '@/components/terminal/TerminalOutput'
 import { ChatComposer } from '@/components/conversation/ChatComposer'
-import { HideKeyboardButton } from '@/components/conversation/HideKeyboardButton'
 import { SlashCommandBoard } from '@/components/shared/SlashCommandBoard'
 import { SlashCommandArgModal } from '@/components/shared/SlashCommandArgModal'
 import { conversationHref } from '@/lib/conversationHref'
@@ -272,7 +271,6 @@ export function TerminalView({
           onSearchResumedConversation={resumedConversationId && !conversationId ? onSearchResumedConversation : undefined}
           disabled={disabled}
         />
-        <HideKeyboardButton />
       </View>
       <ChatComposer
         value={inputText}

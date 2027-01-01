@@ -1,5 +1,4 @@
 import React from 'react'
-import { Keyboard, StyleSheet } from 'react-native'
 import { act, fireEvent, render, screen } from '@testing-library/react-native'
 import { createWrapper } from '@/test-utils'
 
@@ -223,23 +222,6 @@ describe('TerminalView', () => {
     mockPrompts = []
     mockSession = undefined
     for (const key of Object.keys(wsHandlers)) delete wsHandlers[key]
-  })
-
-  it('floats a button that hides the keyboard over the terminal, only while the keyboard is open', async () => {
-    const keyboard = jest.spyOn(jest.requireMock('react-native-keyboard-controller'), 'useKeyboardState')
-    const dismiss = jest.spyOn(Keyboard, 'dismiss').mockImplementation(() => {})
-    const closed = await renderView()
-    expect(screen.queryByTestId('hide-keyboard-button')).toBeNull()
-    await closed.unmount()
-
-    keyboard.mockImplementation(((select: (s: { isVisible: boolean }) => unknown) => select({ isVisible: true })) as never)
-    await renderView()
-    const button = screen.getByTestId('hide-keyboard-button')
-    expect(StyleSheet.flatten(button.props.style)).toMatchObject({ position: 'absolute' })
-    await fireEvent.press(button)
-    expect(dismiss).toHaveBeenCalledTimes(1)
-    dismiss.mockRestore()
-    keyboard.mockRestore()
   })
 
   describe('transcript scrollback (seeded from the conversation)', () => {

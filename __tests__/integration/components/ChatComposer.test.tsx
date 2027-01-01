@@ -11,7 +11,7 @@ import { ChatComposer, type ChatComposerProps } from '@/components/conversation/
 import { lendComposerFocus, returnComposerFocus } from '@/hooks/useComposerFocus'
 import { DirectionRoot } from '@/lib/direction-root'
 import { renderWithI18n } from '@/test-utils/render'
-import { pressComposerMenuItem } from '@/test-utils/composer-menu'
+import { openComposerMenu, pressComposerMenuItem } from '@/test-utils/composer-menu'
 import i18n from '@/test-utils/i18n-setup'
 
 // Capture every AppState 'change' listener so a test can drive a background →
@@ -64,21 +64,38 @@ async function renderComposer(overrides?: Partial<ChatComposerProps>) {
 }
 
 describe('ChatComposer', () => {
-  it('has a hide-keyboard button only in the expanded editor, and only while the keyboard is open', async () => {
+  it('hides the keyboard from the more menu, and offers it only when the keyboard was open', async () => {
     const dismiss = jest.spyOn(Keyboard, 'dismiss').mockImplementation(() => {})
-    const { props, rerender } = await renderComposer()
-    mockKeyboardVisible = true
-    await rerender(<DirectionRoot><ChatComposer {...props} disabled /></DirectionRoot>)
-    // Inline, the button floats over the conversation, outside the composer.
-    expect(screen.queryByTestId('hide-keyboard-button')).toBeNull()
-    await rerender(<DirectionRoot><ChatComposer {...props} /></DirectionRoot>)
-    await fireEvent.press(screen.getByTestId('expand-input-button'))
-    await fireEvent.press(screen.getByTestId('hide-keyboard-button'))
+    const visible = jest.spyOn(Keyboard, 'isVisible').mockReturnValue(false)
+    const closed = await renderComposer()
+    await openComposerMenu()
+    expect(screen.getByTestId('expand-input-button')).toBeTruthy()
+    expect(screen.queryByTestId('hide-keyboard-item')).toBeNull()
+    await closed.unmount()
+
+    visible.mockReturnValue(true)
+    const { props } = await renderComposer()
+    await pressComposerMenuItem('hide-keyboard-item')
     expect(dismiss).toHaveBeenCalledTimes(1)
     expect(props.onChangeText).not.toHaveBeenCalled()
+    visible.mockRestore()
+    dismiss.mockRestore()
+  })
+
+  it('has a hide-keyboard button in the expanded editor, only while the keyboard is open', async () => {
+    const dismiss = jest.spyOn(Keyboard, 'dismiss').mockImplementation(() => {})
+    mockKeyboardVisible = true
+    const open = await renderComposer()
+    expect(screen.queryByTestId('hide-keyboard-button')).toBeNull()
+    await pressComposerMenuItem('expand-input-button')
+    await fireEvent.press(screen.getByTestId('hide-keyboard-button'))
+    expect(dismiss).toHaveBeenCalledTimes(1)
+    await open.unmount()
 
     mockKeyboardVisible = false
-    await rerender(<DirectionRoot><ChatComposer {...props} value="x" /></DirectionRoot>)
+    await renderComposer()
+    await pressComposerMenuItem('expand-input-button')
+    expect(screen.getByTestId('minimize-input-button')).toBeTruthy()
     expect(screen.queryByTestId('hide-keyboard-button')).toBeNull()
     dismiss.mockRestore()
   })

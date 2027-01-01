@@ -577,22 +577,19 @@ export function MultiAgentConversationView({ serverId, sessionId }: Props) {
       {run?.stale && hadSteps && !turnOpen ? (
         <Text style={styles.runNote} testID="run-steps-gone">{t('multiAgent.stepsGone')}</Text>
       ) : null}
-      <View style={styles.transcript}>
-        <FlashList
-          {...VIRTUALIZED_LIST_PROPS}
-          testID="multi-agent-conversation-list"
-          data={rows}
-          keyExtractor={(row) => row.id}
-          getItemType={(row) => row.kind}
-          renderItem={renderItem}
-          maintainVisibleContentPosition={CHAT_ANCHOR}
-          keyboardShouldPersistTaps="handled"
-          onStartReached={onStartReached}
-          ListHeaderComponent={<HistoryLoadBoundary hasOlder={Boolean(hasNextPage)} isFetching={isFetchingNextPage} />}
-          ListFooterComponent={footer}
-        />
-        <HideKeyboardButton />
-      </View>
+      <FlashList
+        {...VIRTUALIZED_LIST_PROPS}
+        testID="multi-agent-conversation-list"
+        data={rows}
+        keyExtractor={(row) => row.id}
+        getItemType={(row) => row.kind}
+        renderItem={renderItem}
+        maintainVisibleContentPosition={CHAT_ANCHOR}
+        keyboardShouldPersistTaps="handled"
+        onStartReached={onStartReached}
+        ListHeaderComponent={<HistoryLoadBoundary hasOlder={Boolean(hasNextPage)} isFetching={isFetchingNextPage} />}
+        ListFooterComponent={footer}
+      />
       {errorText ? (
         <View style={styles.errorRow}>
           <Text style={styles.errorText} testID="multi-agent-send-error">{errorText}</Text>
@@ -604,6 +601,7 @@ export function MultiAgentConversationView({ serverId, sessionId }: Props) {
         </View>
       ) : null}
       <View style={styles.composer}>
+        <HideKeyboardButton />
         <TextInput
           style={styles.input}
           value={draft}
@@ -631,7 +629,6 @@ export function MultiAgentConversationView({ serverId, sessionId }: Props) {
 function makeStyles(theme: Theme) {
   return StyleSheet.create({
     container: { flex: 1, backgroundColor: theme.bg.primary },
-    transcript: { flex: 1 },
     runNote: { color: theme.text.secondary, fontSize: font.sm, paddingHorizontal: spacing.md, paddingVertical: spacing.sm },
     failure: {
       marginHorizontal: spacing.md,

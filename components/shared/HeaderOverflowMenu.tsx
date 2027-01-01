@@ -28,6 +28,8 @@ interface Props {
   /** Replaces the dots icon, e.g. with a progress spinner. */
   trigger?: React.ReactNode
   disabled?: boolean
+  /** Called on the tap, before the menu shows. */
+  onOpen?: () => void
 }
 
 export function HeaderOverflowMenu({
@@ -37,6 +39,7 @@ export function HeaderOverflowMenu({
   placement = 'top',
   trigger,
   disabled,
+  onOpen,
 }: Props) {
   const theme = useTheme()
   const directionStyle = useDirectionStyle()
@@ -53,6 +56,7 @@ export function HeaderOverflowMenu({
   const pendingAction = useRef<(() => void) | null>(null)
 
   const openMenu = () => {
+    onOpen?.()
     // The keyboard can be up behind a bottom trigger, so anchor to where it really is.
     if (placement === 'above' && triggerRef.current?.measureInWindow) {
       triggerRef.current.measureInWindow((_x, y) => {
