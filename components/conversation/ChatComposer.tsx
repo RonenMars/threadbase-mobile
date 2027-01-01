@@ -10,6 +10,7 @@ import {
   TouchableOpacity,
   ScrollView,
   Image,
+  Keyboard,
   Platform,
   ActivityIndicator,
   StyleSheet,
@@ -35,6 +36,7 @@ import {
 import { isPreviewableImage, pastedFiles, type ComposerAttachment } from '@/services/uploads'
 import { lendComposerFocus, returnComposerFocus, useComposerFocus } from '@/hooks/useComposerFocus'
 import { AttachmentPreview } from '@/components/conversation/AttachmentPreview'
+import { HideKeyboardButton, HideKeyboardIcon } from '@/components/conversation/HideKeyboardButton'
 import { HeaderOverflowMenu } from '@/components/shared/HeaderOverflowMenu'
 import { FileMentionPanel, SkillMentionPanel } from '@/components/conversation/FileMentionBoard'
 import type { ComposerMention, ComposerSlash } from '@/hooks/useFileMentions'
@@ -498,44 +500,55 @@ export function ChatComposer({
     </TouchableOpacity>
   )
 
+  // Read when the menu opens: off iOS the menu itself can take the keyboard down.
+  const [menuOverKeyboard, setMenuOverKeyboard] = useState(false)
   const moreMenu = (
-    <View style={styles.iconBtn}>
-      <HeaderOverflowMenu
-        testID="chat-more-button"
-        accessibilityLabel={tCommon('button.moreOptions')}
-        placement="above"
-        disabled={disabled}
-        trigger={
-          isUploading ? (
-            <View style={styles.uploadSpinner}>
-              <ActivityIndicator size="small" color={theme.text.primary} />
-            </View>
-          ) : (
-            <DotsThreeVertical size={24} color={theme.text.primary} />
-          )
-        }
-        items={[
-          {
-            key: 'attach',
-            testID: 'chat-attach-button',
-            label: attachLabel,
-            icon: canCancelUpload ? X : Paperclip,
-            onPress: canCancelUpload ? onCancelUpload : onAttach,
-            disabled: isUploading && !canCancelUpload,
+    <HeaderOverflowMenu
+      triggerStyle={styles.iconBtn}
+      testID="chat-more-button"
+      accessibilityLabel={tCommon('button.moreOptions')}
+      placement="above"
+      disabled={disabled}
+      onOpen={() => setMenuOverKeyboard(Keyboard.isVisible())}
+      trigger={
+        isUploading ? (
+          <View style={styles.uploadSpinner}>
+            <ActivityIndicator size="small" color={theme.text.primary} />
+          </View>
+        ) : (
+          <DotsThreeVertical size={24} color={theme.text.primary} />
+        )
+      }
+      items={[
+        {
+          key: 'attach',
+          testID: 'chat-attach-button',
+          label: attachLabel,
+          icon: canCancelUpload ? X : Paperclip,
+          onPress: canCancelUpload ? onCancelUpload : onAttach,
+          disabled: isUploading && !canCancelUpload,
+        },
+        {
+          key: 'expand',
+          testID: 'expand-input-button',
+          label: t('input.expandLabel'),
+          icon: ArrowsOut,
+          onPress: () => {
+            onExpand()
+            setExpanded(true)
           },
-          {
-            key: 'expand',
-            testID: 'expand-input-button',
-            label: t('input.expandLabel'),
-            icon: ArrowsOut,
-            onPress: () => {
-              onExpand()
-              setExpanded(true)
-            },
-          },
-        ]}
-      />
-    </View>
+        },
+        ...(menuOverKeyboard
+          ? [{
+              key: 'hide-keyboard',
+              testID: 'hide-keyboard-item',
+              label: tCommon('button.hideKeyboard'),
+              icon: HideKeyboardIcon,
+              onPress: () => Keyboard.dismiss(),
+            }]
+          : []),
+      ]}
+    />
   )
 
   // Stop outranks Send while listening: once the first words land `hasContent`
@@ -710,6 +723,7 @@ export function ChatComposer({
               {skillClear('skill-chip-clear-expanded')}
               </View>
               <View style={styles.expandedToolbar}>
+                <HideKeyboardButton style={styles.iconBtn} />
                 <TouchableOpacity
                   testID="minimize-input-button"
                   style={styles.iconBtn}

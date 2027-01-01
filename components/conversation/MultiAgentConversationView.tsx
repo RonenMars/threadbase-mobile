@@ -16,6 +16,7 @@ import { runStateKey, useAttemptOutput, useRunState, type RunRead } from '@/hook
 import { useKeyboardInset } from '@/hooks/useKeyboardInset'
 import { CHAT_ANCHOR, VIRTUALIZED_LIST_PROPS, useVirtualizedMessageList } from '@/hooks/useVirtualizedMessageList'
 import { AttemptCard } from '@/components/conversation/AttemptCard'
+import { HideKeyboardButton } from '@/components/conversation/HideKeyboardButton'
 import { RunEndedRow } from '@/components/conversation/RunEndedRow'
 import { RunStepStrip } from '@/components/conversation/RunStepStrip'
 import { MessageItem } from '@/components/conversation/MessageItem'
@@ -600,6 +601,7 @@ export function MultiAgentConversationView({ serverId, sessionId }: Props) {
         </View>
       ) : null}
       <View style={styles.composer}>
+        <HideKeyboardButton />
         <TextInput
           style={styles.input}
           value={draft}

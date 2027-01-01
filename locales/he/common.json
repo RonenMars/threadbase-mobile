@@ -21,7 +21,8 @@
     "openSettings": "פתח הגדרות",
     "settings": "הגדרות",
     "moreOptions": "אפשרויות נוספות",
-    "hardReload": "טעינה מחדש מלאה של התמלול"
+    "hardReload": "טעינה מחדש מלאה של התמלול",
+    "hideKeyboard": "הסתרת המקלדת"
   },
   "alert": {
     "level": {

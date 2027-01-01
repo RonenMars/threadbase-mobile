@@ -1,4 +1,5 @@
 import React from 'react'
+import { Keyboard } from 'react-native'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, fireEvent, render, cleanup, waitFor } from '@testing-library/react-native'
 import { createWrapper } from '@/test-utils'
@@ -216,6 +217,21 @@ describe('MultiAgentConversationView', () => {
   afterEach(() => {
     cleanup()
     jest.useRealTimers()
+  })
+
+  it('has a button in the input row that hides the keyboard, only while the keyboard is open', async () => {
+    const keyboard = jest.spyOn(jest.requireMock('react-native-keyboard-controller'), 'useKeyboardState')
+    const dismiss = jest.spyOn(Keyboard, 'dismiss').mockImplementation(() => {})
+    const closed = await renderView()
+    expect(closed.queryByTestId('hide-keyboard-button')).toBeNull()
+    await closed.unmount()
+
+    keyboard.mockImplementation(((select: (s: { isVisible: boolean }) => unknown) => select({ isVisible: true })) as never)
+    const view = await renderView()
+    await fireEvent.press(view.getByTestId('hide-keyboard-button'))
+    expect(dismiss).toHaveBeenCalledTimes(1)
+    dismiss.mockRestore()
+    keyboard.mockRestore()
   })
 
   it('renders the saved conversation for a phone that joins after the turn ended', async () => {

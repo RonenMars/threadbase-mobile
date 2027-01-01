@@ -21,7 +21,8 @@
     "openSettings": "فتح الإعدادات",
     "settings": "الإعدادات",
     "moreOptions": "خيارات إضافية",
-    "hardReload": "إعادة تحميل كاملة للنص"
+    "hardReload": "إعادة تحميل كاملة للنص",
+    "hideKeyboard": "إخفاء لوحة المفاتيح"
   },
   "alert": {
     "level": {
