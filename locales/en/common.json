@@ -10,6 +10,9 @@
     "failed": "The run could not start.",
     "closed": "This request is no longer pending."
   },
+  "keyboard": {
+    "dismiss": "Close keyboard"
+  },
   "button": {
     "cancel": "Cancel",
     "confirm": "Confirm",
