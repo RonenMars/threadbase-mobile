@@ -6,7 +6,7 @@ import { useThemedStyles } from '@/hooks/useThemedStyles'
 import { layoutDirectionStyle, messageLineDirection, textDirectionStyle, type Direction, type RtlStyleKit } from '@/lib/rtl'
 import { useSettingsStore } from '@/stores/settings'
 import { isOpenableLinkUrl } from '@/lib/isOpenableLinkUrl'
-import { spanSource, type InlineSpan, type MarkdownBlock } from '@/lib/markdown'
+import { blockSource, spanSource, type InlineSpan, type MarkdownBlock } from '@/lib/markdown'
 import { CodeBlock } from '@/components/conversation/CodeBlock'
 import { MarkdownTable } from '@/components/conversation/MarkdownTable'
 import type { MatchAnchor } from '@/components/conversation/matchAnchor'
@@ -135,7 +135,7 @@ export function ChatMarkdown({ blocks, isUser, highlight, matchAnchor, activeMat
   const messageDirection = useSettingsStore((st) => st.messageDirection)
   // 'app' is what makeStyles already applies, so only the other modes add a per-line override.
   const lineDirection = (block: MarkdownBlock): Direction | null =>
-    messageDirection === 'app' ? null : messageLineDirection(messageDirection, rtl.direction, renderedText(block))
+    messageDirection === 'app' ? null : messageLineDirection(messageDirection, rtl.direction, hasSpans(block) ? renderedText(block) : blockSource(block))
   const textRef = useRef<HighlightLayoutHandle>(null)
   const needle = highlight && highlight.length > 0 ? highlight : undefined
 

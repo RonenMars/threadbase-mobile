@@ -3,6 +3,7 @@ import { StyleSheet, type TextStyle } from 'react-native'
 import { render } from '@testing-library/react-native'
 import { ChatMarkdown } from '@/components/conversation/ChatMarkdown'
 import { parseMarkdown } from '@/lib/markdown'
+import { useSettingsStore } from '@/stores/settings'
 import '@/test-utils/i18n-setup'
 
 const ANSWER = [
@@ -206,6 +207,16 @@ describe('ChatMarkdown – tables', () => {
     const { getByText, queryByTestId } = await renderMd(TABLE, { highlight: 'pears' })
     expect(queryByTestId('markdown-table')).toBeNull()
     expect(getByText('pears')).toBeTruthy()
+  })
+
+  it('shows a matching table when messages have their own direction', async () => {
+    useSettingsStore.setState({ messageDirection: 'auto' })
+    try {
+      const { getByText } = await renderMd(TABLE, { highlight: 'pears' })
+      expect(getByText('pears')).toBeTruthy()
+    } finally {
+      useSettingsStore.setState({ messageDirection: 'app' })
+    }
   })
 
   it('leaves a table that does not match as a grid while searching', async () => {
