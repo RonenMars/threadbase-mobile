@@ -124,9 +124,9 @@ function makeStyles(theme: Theme) {
       backgroundColor: theme.bg.card,
     },
     chipSelected: { borderColor: theme.text.accent, backgroundColor: `${theme.text.accent}24` },
-    chipText: { color: theme.text.secondary, fontSize: font.xs, fontWeight: '600' },
+    chipText: { color: theme.text.secondary, fontSize: font.xs, fontWeight: '700' },
     chipTextSelected: { color: theme.text.primary },
-    chipCount: { color: theme.text.secondary, fontSize: font.xs, fontVariant: ['tabular-nums'] },
+    chipCount: { color: theme.text.secondary, fontSize: font.xs, fontWeight: '600', fontVariant: ['tabular-nums'] },
     dot: { width: 8, height: 8, borderRadius: 4 },
   })
 }
