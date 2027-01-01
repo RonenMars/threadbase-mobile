@@ -6,7 +6,7 @@ import { useTranslation } from 'react-i18next'
 import { ArrowSquareOut, CopySimple, HourglassMedium, Lightning, PencilSimple, Power, Star, Trash } from 'phosphor-react-native'
 import { EndSessionDialogs } from '@/components/sessions/EndSessionDialogs'
 import { NameSessionModal } from '@/components/sessions/NameSessionModal'
-import { SessionActionSheet, type SessionActionItem } from '@/components/sessions/SessionActionSheet'
+import { SessionActionSheet, type MenuAnchor, type SessionActionItem } from '@/components/sessions/SessionActionSheet'
 import { getSessionTierLabel } from '@/components/sessions/StateBadge'
 import { getProviderLabel } from '@/components/sessions/providerLabel'
 import type { SwipeAction } from '@/components/sessions/shared/SwipeableRow'
@@ -61,6 +61,7 @@ export function useSessionRowActions(session: MultiSession, title: string) {
   const end = useEndSession(session.serverId, session.id, canEnd)
   const requestTerminate = useTerminateExternal(session.serverId, session.id)
   const [menuVisible, setMenuVisible] = useState(false)
+  const [menuAnchor, setMenuAnchor] = useState<MenuAnchor | null>(null)
   const [renameVisible, setRenameVisible] = useState(false)
   const favoriteId = buildFavoriteId(session.serverId, 'session', session.id)
   const isFavorite = useQuickAccessStore((s) => s.favorites.some((f) => f.id === favoriteId))
@@ -91,10 +92,14 @@ export function useSessionRowActions(session: MultiSession, title: string) {
 
   const handleLongPress = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium)
+    setMenuAnchor(null)
     setMenuVisible(true)
   }
 
-  const handleMenuPress = () => setMenuVisible(true)
+  const handleMenuPress = (anchor: MenuAnchor) => {
+    setMenuAnchor(anchor)
+    setMenuVisible(true)
+  }
 
   const agent = getProviderLabel(session.provider, t)
   const server = session.serverLabel ?? ''
@@ -216,6 +221,7 @@ export function useSessionRowActions(session: MultiSession, title: string) {
       title={title}
       meta={meta}
       items={items}
+      anchor={menuAnchor}
       onClose={() => setMenuVisible(false)}
     />
   )
