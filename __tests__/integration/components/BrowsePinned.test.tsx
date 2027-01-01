@@ -61,15 +61,19 @@ jest.mock('@/hooks/usePinnedDirs', () => ({
 
 const PROJ: PinnedDirEntry = { path: '/root/proj', name: 'proj', relativePath: 'proj' }
 
-async function renderScreen() {
-  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  return await render(
+function screenWithClient(qc: QueryClient) {
+  return (
     <ThemeProvider>
       <QueryClientProvider client={qc}>
         <BrowseScreen />
       </QueryClientProvider>
-    </ThemeProvider>,
+    </ThemeProvider>
   )
+}
+
+async function renderScreen() {
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  return await render(screenWithClient(qc))
 }
 
 beforeEach(() => {
@@ -116,7 +120,10 @@ describe('BrowseScreen — pinned folders', () => {
       cb(0)
       return 0
     })
-    const { getByText, getByTestId } = await renderScreen()
+    const { getByText, getByTestId, queryByText } = await renderScreen()
+    expect(getByTestId('provider-selector')).toBeTruthy()
+    expect(queryByText('Pinned (1)')).toBeNull()
+    await fireEvent.press(getByTestId('browse-folder-menu'))
     expect(getByText('Pinned (1)')).toBeTruthy()
     fireEvent.press(getByTestId('pinned-dir-/root/proj'))
     expect(mockBack).toHaveBeenCalled()
@@ -124,10 +131,37 @@ describe('BrowseScreen — pinned folders', () => {
     raf.mockRestore()
   })
 
+  it('dismisses the menu without starting a session', async () => {
+    mockPinned.current = { supported: true, dirs: [PROJ] }
+    const { getByTestId, queryByText } = await renderScreen()
+    await fireEvent.press(getByTestId('browse-folder-menu'))
+    await fireEvent.press(getByTestId('browse-folder-menu-dismiss'))
+    expect(queryByText('Pinned (1)')).toBeNull()
+    expect(mockPush).not.toHaveBeenCalled()
+  })
+
+  it('stays closed when the last pin disappears and a new pin arrives', async () => {
+    mockPinned.current = { supported: true, dirs: [PROJ] }
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const { getByTestId, queryByTestId, rerender } = await render(screenWithClient(qc))
+    await fireEvent.press(getByTestId('browse-folder-menu'))
+    expect(getByTestId('browse-folder-menu-content')).toBeTruthy()
+
+    mockPinned.current = { supported: true, dirs: [] }
+    await rerender(screenWithClient(qc))
+    expect(queryByTestId('browse-folder-menu')).toBeNull()
+
+    mockPinned.current = { supported: true, dirs: [PROJ] }
+    await rerender(screenWithClient(qc))
+    expect(getByTestId('browse-folder-menu')).toBeTruthy()
+    expect(queryByTestId('browse-folder-menu-content')).toBeNull()
+  })
+
   it('unpins from the row button without starting a session', async () => {
     mockPinned.current = { supported: true, dirs: [PROJ] }
     const { getByTestId } = await renderScreen()
-    fireEvent.press(getByTestId('unpin-dir-/root/proj'))
+    await fireEvent.press(getByTestId('browse-folder-menu'))
+    await fireEvent.press(getByTestId('unpin-dir-/root/proj'))
     expect(mockUnpin).toHaveBeenCalledWith('/root/proj', expect.anything())
     expect(mockPush).not.toHaveBeenCalled()
   })

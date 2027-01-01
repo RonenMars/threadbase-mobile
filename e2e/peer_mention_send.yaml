@@ -22,7 +22,7 @@ appId: com.ronenmars.threadbase
     id: "browse-first-directory"
 - waitForAnimationToEnd
 - tapOn:
-    text: "Start Session Here"
+    id: "browse-start-session"
 - extendedWaitUntil:
     visible:
       id: "session-detail-screen"

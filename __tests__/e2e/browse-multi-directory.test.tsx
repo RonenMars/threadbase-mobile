@@ -120,6 +120,7 @@ describe('BrowseScreen additional directories', () => {
     mockHealth = { data: { providers: [health('claude-code', multiDirectory)] }, isLoading: false }
     const { queryByTestId } = await renderScreen()
 
+    expect(queryByTestId('browse-folder-menu')).toBeNull()
     expect(queryByTestId('browse-extra-dirs')).toBeNull()
   })
 
@@ -128,12 +129,13 @@ describe('BrowseScreen additional directories', () => {
     const { getByTestId, getByText } = await renderScreen()
 
     await fireEvent.press(getByText('shared-lib'))
+    await fireEvent.press(getByTestId('browse-folder-menu'))
     await fireEvent.press(getByTestId('browse-add-directory'))
-    expect(getByTestId('browse-extra-dir-shared-lib')).toBeTruthy()
+    expect(getByText('Also include (1/8)')).toBeTruthy()
 
     await fireEvent.press(getByText('~'))
     await fireEvent.press(getByText('api'))
-    await fireEvent.press(getByText('Start Session Here'))
+    await fireEvent.press(getByText('Start'))
 
     await waitFor(() => expect(mockPush).toHaveBeenCalledTimes(1))
     const params = pushedParams()
@@ -146,8 +148,10 @@ describe('BrowseScreen additional directories', () => {
     const { getByTestId, getByText } = await renderScreen()
 
     await fireEvent.press(getByText('shared-lib'))
+    await fireEvent.press(getByTestId('browse-folder-menu'))
     await fireEvent.press(getByTestId('browse-add-directory'))
 
+    await fireEvent.press(getByTestId('browse-folder-menu'))
     expect(getByTestId('browse-add-directory').props.accessibilityState.disabled).toBe(true)
   })
 
@@ -156,8 +160,9 @@ describe('BrowseScreen additional directories', () => {
     const { getByTestId, getByText } = await renderScreen()
 
     await fireEvent.press(getByText('shared-lib'))
+    await fireEvent.press(getByTestId('browse-folder-menu'))
     await fireEvent.press(getByTestId('browse-add-directory'))
-    await fireEvent.press(getByText('Start Session Here'))
+    await fireEvent.press(getByText('Start'))
 
     await waitFor(() => expect(mockPush).toHaveBeenCalledTimes(1))
     expect(pushedParams().get('extra')).toBeNull()
@@ -168,7 +173,11 @@ describe('BrowseScreen additional directories', () => {
     const { getByTestId, getByText, queryByTestId } = await renderScreen()
 
     await fireEvent.press(getByText('shared-lib'))
+    await fireEvent.press(getByTestId('browse-folder-menu'))
     await fireEvent.press(getByTestId('browse-add-directory'))
+    expect(queryByTestId('browse-add-directory')).toBeNull()
+    await fireEvent.press(getByTestId('browse-folder-menu'))
+    expect(getByTestId('browse-extra-dir-shared-lib')).toBeTruthy()
     await fireEvent.press(getByTestId('browse-remove-extra-dir-shared-lib'))
 
     expect(queryByTestId('browse-extra-dir-shared-lib')).toBeNull()
@@ -182,13 +191,15 @@ describe('BrowseScreen additional directories', () => {
     const { getByTestId, getByText, queryByTestId } = await renderScreen()
 
     await fireEvent.press(getByText('shared-lib'))
+    await fireEvent.press(getByTestId('browse-folder-menu'))
     await fireEvent.press(getByTestId('browse-add-directory'))
     await fireEvent.press(getByText('~'))
     await fireEvent.press(getByText('api'))
     await fireEvent.press(getByTestId('start-provider-cursor'))
 
+    expect(queryByTestId('browse-folder-menu')).toBeNull()
     expect(queryByTestId('browse-extra-dirs')).toBeNull()
-    await fireEvent.press(getByText('Start Session Here'))
+    await fireEvent.press(getByText('Start'))
     await waitFor(() => expect(mockPush).toHaveBeenCalledTimes(1))
     expect(pushedParams().get('extra')).toBeNull()
     expect(pushedParams().get('provider')).toBe('cursor')

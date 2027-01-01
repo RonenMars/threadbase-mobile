@@ -127,7 +127,7 @@ describe('BrowseScreen e2e provider flow', () => {
   it('starts Claude by default without an explicit provider', async () => {
     const { getByText } = await renderScreen()
 
-    await fireEvent.press(getByText('Start Session Here'))
+    await fireEvent.press(getByText('Start'))
 
     await waitFor(() => expect(mockPush).toHaveBeenCalledTimes(1))
     const target = mockPush.mock.calls[0][0] as string
@@ -139,7 +139,7 @@ describe('BrowseScreen e2e provider flow', () => {
     const { getByTestId, getByText } = await renderScreen()
 
     await fireEvent.press(getByTestId('start-provider-codex-cli'))
-    await fireEvent.press(getByText('Start Session Here'))
+    await fireEvent.press(getByText('Start'))
 
     await waitFor(() => expect(mockPush).toHaveBeenCalledTimes(1))
     const target = mockPush.mock.calls[0][0] as string
@@ -151,7 +151,7 @@ describe('BrowseScreen e2e provider flow', () => {
     const { getByTestId, getByText } = await renderScreen()
 
     await fireEvent.press(getByTestId('start-provider-cursor'))
-    await fireEvent.press(getByText('Start Session Here'))
+    await fireEvent.press(getByText('Start'))
 
     await waitFor(() => expect(mockPush).toHaveBeenCalledTimes(1))
     const target = mockPush.mock.calls[0][0] as string
@@ -163,7 +163,7 @@ describe('BrowseScreen e2e provider flow', () => {
     mockHealth = { data: {providers: [health('copilot', true)]}, isLoading: false }
     const {getByTestId, getByText} = await renderScreen()
     await fireEvent.press(getByTestId('start-provider-copilot'))
-    await fireEvent.press(getByText('Start Session Here'))
+    await fireEvent.press(getByText('Start'))
     await waitFor(() => expect(mockPush).toHaveBeenCalledTimes(1))
     expect(mockPush.mock.calls[0][0]).toContain('provider=copilot')
   })
@@ -173,7 +173,7 @@ describe('BrowseScreen e2e provider flow', () => {
     const {getByTestId, getByText} = await renderScreen()
     expect(getByTestId('start-provider-copilot').props.accessibilityState.disabled).toBe(true)
     await fireEvent.press(getByTestId('start-provider-copilot'))
-    await fireEvent.press(getByText('Start Session Here'))
+    await fireEvent.press(getByText('Start'))
     expect(mockPush.mock.calls.every(([route]) => !route.includes('provider=copilot'))).toBe(true)
   })
 
@@ -355,7 +355,7 @@ describe('BrowseScreen flow picker', () => {
 
   it('asks for the flow after the project, then starts it with a retry key', async () => {
     const view = await renderScreen()
-    await fireEvent.press(view.getByText('Start Session Here'))
+    await fireEvent.press(view.getByText('Start'))
     expect(mockPush).not.toHaveBeenCalled()
 
     await fireEvent.press(await waitFor(() => view.getByTestId('flow-option-fix-website')))
@@ -371,7 +371,7 @@ describe('BrowseScreen flow picker', () => {
   ])('starts a terminal session when %s', async (_name, arrange) => {
     arrange()
     const view = await renderScreen()
-    await fireEvent.press(view.getByText('Start Session Here'))
+    await fireEvent.press(view.getByText('Start'))
     await waitFor(() => expect(mockPush).toHaveBeenCalledTimes(1))
     expect(query().has('flow')).toBe(false)
     expect(query().has('idempotencyKey')).toBe(false)
@@ -382,7 +382,7 @@ describe('BrowseScreen flow picker', () => {
     seedFlows(false)
     mockGetFlows.mockRejectedValue(new Error('503'))
     const view = await renderScreen()
-    await fireEvent.press(view.getByText('Start Session Here'))
+    await fireEvent.press(view.getByText('Start'))
     await waitFor(() => view.getByTestId('flow-only-default'))
     await fireEvent.press(view.getByTestId('flow-start'))
     await waitFor(() => expect(mockPush).toHaveBeenCalledTimes(1))
@@ -392,6 +392,7 @@ describe('BrowseScreen flow picker', () => {
   it('shows the picker on a tap on a Recent folder', async () => {
     mockSessions = [site]
     const view = await renderScreen()
+    await fireEvent.press(view.getByTestId('browse-folder-menu'))
     await fireEvent.press(await waitFor(() => view.getByTestId('recent-dir-preview-/work/site')))
     await waitFor(() => view.getByTestId('flow-option-fix-website'))
     await fireEvent.press(view.getByTestId('flow-start'))
@@ -404,6 +405,7 @@ describe('BrowseScreen flow picker', () => {
     mockSessions = [site]
     mockGet.mockResolvedValue([{ ...site, sessionName: 'Smaller header', ending: 'stopped' }])
     const view = await renderScreen()
+    await fireEvent.press(view.getByTestId('browse-folder-menu'))
     await fireEvent.press(await waitFor(() => view.getByTestId('resume-dir-/work/site')))
     await fireEvent.press(await waitFor(() => view.getByTestId('unfinished-session-s1')))
     await waitFor(() => expect(mockPush).toHaveBeenCalledWith('/session/s1?server=srv_alpha'))
@@ -415,6 +417,7 @@ describe('BrowseScreen flow picker', () => {
       ...site, id: `s${i}`, projectPath: `/work/p${i}`, projectName: `p${i}`,
     }))
     const view = await renderScreen()
+    await fireEvent.press(view.getByTestId('browse-folder-menu'))
     await fireEvent.press(view.getByTestId('recent-dirs-display-all'))
     const modal = within(view.getByTestId('recent-dirs-modal'))
     await fireEvent.press(modal.getByTestId('resume-dir-/work/p7'))
@@ -430,6 +433,7 @@ describe('BrowseScreen flow picker', () => {
     seedFlows(undefined)
     mockSessions = [site]
     const view = await renderScreen()
+    await fireEvent.press(view.getByTestId('browse-folder-menu'))
     await waitFor(() => view.getByTestId('recent-dir-preview-/work/site'))
     expect(view.queryByTestId('resume-dir-/work/site')).toBeNull()
   })
