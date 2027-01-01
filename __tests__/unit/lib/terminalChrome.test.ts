@@ -69,6 +69,7 @@ describe("copilot terminal chrome", () => {
     expect(filter).toBe(isCopilotTerminalChrome)
     expect(getTerminalChromeFilter("mystery-agent")).toBe(isPassthroughChrome)
     expect(getTerminalChromeFilter("cursor")).toBe(isPassthroughChrome)
+    expect(getTerminalChromeFilter("grok-build")).toBe(isPassthroughChrome)
     expect(getTerminalChromeFilter("copilot", { raw: true })).toBe(isPassthroughChrome)
   })
 

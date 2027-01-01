@@ -177,6 +177,28 @@ describe('BrowseScreen e2e provider flow', () => {
     expect(mockPush.mock.calls.every(([route]) => !route.includes('provider=copilot'))).toBe(true)
   })
 
+  it('sends grok-build when the server advertises an installed Grok Build', async () => {
+    mockHealth = { data: { providers: [health('grok-build', true)] }, isLoading: false }
+    const { getByTestId, getByText } = await renderScreen()
+    await fireEvent.press(getByTestId('start-provider-grok-build'))
+    await fireEvent.press(getByText('Start Session Here'))
+    await waitFor(() => expect(mockPush).toHaveBeenCalledTimes(1))
+    expect(mockPush.mock.calls[0][0]).toContain('provider=grok-build')
+    expect(mockPush.mock.calls[0][0]).not.toContain('provider=cursor')
+  })
+
+  it.each([undefined, false])('disables Grok Build when availability is %s', async (available) => {
+    mockHealth = {
+      data: { providers: available === undefined ? [] : [health('grok-build', available)] },
+      isLoading: false,
+    }
+    const { getByTestId, getByText } = await renderScreen()
+    expect(getByTestId('start-provider-grok-build').props.accessibilityState.disabled).toBe(true)
+    await fireEvent.press(getByTestId('start-provider-grok-build'))
+    await fireEvent.press(getByText('Start Session Here'))
+    expect(mockPush.mock.calls.every(([route]) => !String(route).includes('provider=grok-build'))).toBe(true)
+  })
+
   // `available === false` cannot express "we do not know yet": an undefined
   // health reads as not-unavailable, so the buttons painted enabled and then
   // greyed out once the answer arrived. They sit outside the directory list's
@@ -192,9 +214,11 @@ describe('BrowseScreen e2e provider flow', () => {
       expect(getByTestId('start-provider-skeleton-claude-code')).toBeTruthy()
       expect(getByTestId('start-provider-skeleton-codex-cli')).toBeTruthy()
       expect(getByTestId('start-provider-skeleton-cursor')).toBeTruthy()
+      expect(getByTestId('start-provider-skeleton-grok-build')).toBeTruthy()
       expect(queryByTestId('start-provider-claude-code')).toBeNull()
       expect(queryByTestId('start-provider-codex-cli')).toBeNull()
       expect(queryByTestId('start-provider-cursor')).toBeNull()
+      expect(queryByTestId('start-provider-grok-build')).toBeNull()
     })
   })
 
@@ -224,6 +248,7 @@ describe('BrowseScreen e2e provider flow', () => {
     expect(queryByTestId('start-provider-skeleton-codex-cli')).toBeNull()
     expect(queryByTestId('start-provider-skeleton-cursor')).toBeNull()
     expect(getByTestId('start-provider-codex-cli').props.accessibilityState.disabled).toBe(false)
+    expect(getByTestId('start-provider-grok-build').props.accessibilityState.disabled).toBe(true)
   })
 
   // The "you'll answer in the RAW terminal" note moved to the session screen's

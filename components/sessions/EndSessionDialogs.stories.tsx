@@ -21,4 +21,5 @@ type Story = StoryObj<typeof EndSessionDialogs>
 export const DeleteClaude: Story = { args: { dialog: 'delete', provider: 'claude-code' } }
 export const DeleteCodex: Story = { args: { dialog: 'delete', provider: 'codex-cli' } }
 export const DeleteCursor: Story = { args: { dialog: 'delete', provider: 'cursor' } }
+export const DeleteGrok: Story = { args: { dialog: 'delete', provider: 'grok-build' } }
 export const Watchers: Story = { args: { dialog: 'watchers', provider: 'claude-code' } }

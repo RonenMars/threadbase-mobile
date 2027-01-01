@@ -33,6 +33,8 @@ describe('buildSharedInfoFields — provider', () => {
     ['codex-cli', 'Codex'],
     ['cursor', 'Cursor'],
     ['cursor-cli', 'Cursor'],
+    ['copilot', 'Copilot'],
+    ['grok-build', 'Grok Build'],
   ])('labels %s as %s', (provider, label) => {
     expect(rows({ conversationId: 'c', provider }).Provider).toBe(label)
   })

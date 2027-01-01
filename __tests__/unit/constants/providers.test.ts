@@ -35,3 +35,15 @@ describe('Copilot identity', () => {
     expect(providerColor('copilot')).not.toBe(providerColor('claude-code'))
   })
 })
+
+describe('Grok Build identity', () => {
+  it('keeps grok-build distinct from cursor and cursor-cli', () => {
+    expect(isProviderName('grok-build')).toBe(true)
+    expect(isProviderName('cursor-cli')).toBe(true)
+    expect(providerLabelKey('grok-build')).toBe('grok')
+    expect(providerLabelKey('cursor')).toBe('cursor')
+    expect(providerLabelKey('cursor-cli')).toBe('cursor')
+    expect(providerColor('grok-build')).not.toBe(providerColor('cursor'))
+    expect(providerColor('grok-build')).not.toBe(providerColor('claude-code'))
+  })
+})
