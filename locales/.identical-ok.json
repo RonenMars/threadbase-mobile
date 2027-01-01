@@ -17,5 +17,7 @@
   "terminal.json:rawKeyboard.escape": "physical keyboard keycap label",
   "terminal.json:rawKeyboard.tab": "physical keyboard keycap label",
   "terminal.json:rawKeyboard.shiftTab": "physical keyboard keycap label",
-  "terminal.json:rawKeyboard.enter": "physical keyboard keycap label"
+  "terminal.json:rawKeyboard.enter": "physical keyboard keycap label",
+  "terminal.json:liveControl.key.enter": "physical keyboard keycap label",
+  "terminal.json:liveControl.key.interrupt": "physical keyboard chord label, Ctrl-C"
 }
