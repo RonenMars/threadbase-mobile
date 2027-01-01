@@ -5,6 +5,7 @@ import BrowseScreen from '@/app/browse'
 import { ThemeProvider } from '@/contexts/ThemeContext'
 import { useServersStore } from '@/stores/servers'
 import { useSettingsStore } from '@/stores/settings'
+import { useViewPrefsStore } from '@/stores/viewPrefs'
 import type { Session } from '@/types/api'
 
 // Browse no longer fires the start POST itself — it hands the parameters to
@@ -427,6 +428,27 @@ describe('BrowseScreen flow picker', () => {
     await waitFor(() => view.getByTestId('flow-option-default'))
     // iOS presents one modal at a time: the recents list stays up underneath.
     view.getByTestId('recent-dirs-modal')
+  })
+
+  it('opens the picker inside the full list of pinned folders, and closes that list on start', async () => {
+    useServersStore.setState({
+      servers: { srv_alpha: { id: 'srv_alpha', url: 'http://stub', serverInfo: { flows: true, pinnedDirs: true } } },
+    } as never)
+    useViewPrefsStore.setState({ pinnedOpen: true })
+    mockGet.mockResolvedValue({
+      dirs: Array.from({ length: 5 }, (_, i) => ({ path: `/work/p${i}`, relativePath: `p${i}` })),
+    })
+    const view = await renderScreen()
+    await fireEvent.press(await waitFor(() => view.getByTestId('browse-folder-menu')))
+    await fireEvent.press(await waitFor(() => view.getByTestId('pinned-dirs-display-all')))
+    const modal = within(view.getByTestId('recent-dirs-modal'))
+    await fireEvent.press(modal.getByTestId('recent-dir-row-/work/p4'))
+    // iOS presents one modal at a time, so the picker has to sit inside the list.
+    await waitFor(() => modal.getByTestId('flow-option-default'))
+    await fireEvent.press(modal.getByTestId('flow-start'))
+    await waitFor(() => expect(mockPush).toHaveBeenCalledTimes(1))
+    expect(query().get('path')).toBe('/work/p4')
+    expect(view.queryByTestId('recent-dirs-modal')).toBeNull()
   })
 
   it('has no "Resume" on a Recent folder without flow support', async () => {
