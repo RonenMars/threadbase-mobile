@@ -37,6 +37,16 @@ describe('parseQuestionBlock', () => {
     expect(result!.selectedIndex).toBe(0)
   })
 
+  it('ignores a Codex async question printed as transcript bullets', () => {
+    const lines = ['? Continue?', '  • Yes', '  • No', '  Worked for 5s • 10:54']
+    expect(parseQuestionBlock(lines)).toBeNull()
+  })
+
+  it('keeps a bullet list with a real picker cursor', () => {
+    const lines = ['? Continue?', '  • Yes', '❯ • No']
+    expect(parseQuestionBlock(lines)?.selectedIndex).toBe(1)
+  })
+
   it('detects selectedIndex from ❯ position', () => {
     const lines = [
       '? Choose an option',

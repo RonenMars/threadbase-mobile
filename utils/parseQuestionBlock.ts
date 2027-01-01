@@ -244,7 +244,7 @@ export function parseQuestionBlock(lines: string[]): QuestionBlock | null {
   if (questionLineIndex !== -1) {
     const questionText = stripped[questionLineIndex].match(QUESTION_RE)![1].trim()
     const options: QuestionOption[] = []
-    let selectedIndex = 0
+    let selectedIndex: number | undefined
 
     for (let i = questionLineIndex + 1; i < stripped.length; i++) {
       const line = stripped[i]
@@ -264,11 +264,15 @@ export function parseQuestionBlock(lines: string[]): QuestionBlock | null {
       }
     }
 
+    // Codex prints async questions as transcript bullets. Without a picker
+    // cursor, sending arrow keys here would target the composer.
+    if (selectedIndex === undefined && options[0]?.label.startsWith('• ')) return null
+
     if (options.length > 0) {
       return {
         source: 'pty',
         questions: [{ question: questionText, multiSelect: false, options }],
-        selectedIndex,
+        selectedIndex: selectedIndex ?? 0,
         questionLineIndex,
       }
     }
