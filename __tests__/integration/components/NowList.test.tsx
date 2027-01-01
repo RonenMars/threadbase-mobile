@@ -107,7 +107,7 @@ describe('NowList', () => {
     expect(onPromptsChanged).toHaveBeenCalledTimes(1)
   })
 
-  it('orders by state: needs you, then working, then earlier — and a held session is never live', async () => {
+  it('orders by state: working, then needs you, then earlier — and a held session is never live', async () => {
     const waiting = session({ id: 'w', status: 'waiting_input', ptyAttached: true, lifecycle: 'attached', sessionName: 'Why sessions open in terminal view' })
     const running = session({ id: 'r', status: 'running', ptyAttached: true, lifecycle: 'attached', sessionName: 'Scan all worktrees for stale ones' })
     const held = session({ id: 'h', status: 'waiting_input', ptyAttached: false, lifecycle: 'resumable', sessionName: 'Report slow streamer requests' })
@@ -117,6 +117,10 @@ describe('NowList', () => {
       asItem(waiting, NOW - 30_000),
     ])
 
+    const keys = (getByTestId('now-list-scroll').props.data as { key: string }[]).map((f) => f.key)
+    expect(keys.indexOf('eyebrow-working')).toBeLessThan(keys.indexOf('session:server-1::r'))
+    expect(keys.indexOf('session:server-1::r')).toBeLessThan(keys.indexOf('eyebrow-needsYou'))
+    expect(keys.indexOf('eyebrow-needsYou')).toBeLessThan(keys.indexOf('session:server-1::w'))
     expect(getByText('NEEDS YOU · 1')).toBeTruthy()
     expect(getByText('WORKING · 1')).toBeTruthy()
     expect(getByText('LAST HOUR')).toBeTruthy()

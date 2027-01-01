@@ -10,7 +10,7 @@ Fidelity: **high** — colours, type, spacing and row anatomy are taken from `co
 
 The app currently ships **three interchangeable top-level views** over one dataset (Classic, Tree, Hub) plus a pinned `LIVE · N` widget. This redesign collapses that to **two views with distinct jobs**:
 
-- **Now** — default. A flat list ordered by *state*, not by clock: `Needs you` → `Working` → `Earlier`. Replaces Classic **and** the LIVE widget.
+- **Now** — default. A flat list ordered by *state*, not by clock: `Working` → `Needs you` → `Earlier`. Replaces Classic **and** the LIVE widget.
 - **Projects** — grouped by project/repo. Hub's card model survives; **Tree becomes a path drill** reached from a project card, plus a path filter field.
 
 It also fixes one system-level problem: **the same fact is currently told three or four different ways**. Liveness is an amber rail + the word "Resumed" in Classic, an amber `LIVE` pill in Hub, a coloured dot in Tree, and `Running / Active / Idle` in the Filter sheet — while `lib/sessionPresentation.ts` defines 15 status labels. This brief replaces all of that with **two colour tiers and five words**.
