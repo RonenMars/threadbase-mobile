@@ -20,6 +20,7 @@ import { spacing } from '@/constants/theme'
 import { useTheme } from '@/contexts/ThemeContext'
 import { promptRefetchKey } from '@/lib/boardPrompts'
 import { conversationHref } from '@/lib/conversationHref'
+import { openSearchTerm } from '@/components/sessions/shared/MessagePreview'
 import type { SessionStatusLabel } from '@/lib/sessionPresentation'
 import { useNavLockStore } from '@/stores/navLock'
 import { useQuickAccessStore, buildFavoriteId } from '@/stores/quickAccess'
@@ -138,7 +139,7 @@ function CantResumeConversationRow({
   const handlePress = useCallback(() => {
     Haptics.selectionAsync()
     useNavLockStore.getState().lock()
-    router.push(conversationHref(conv.id, conv.serverId, highlight))
+    router.push(conversationHref(conv.id, conv.serverId, openSearchTerm(highlight, conv.matches)))
   }, [conv, highlight, router])
   return (
     <CantResumeRow
@@ -463,7 +464,7 @@ export const NowList = React.memo(function NowList({
             icon: ArrowSquareOut,
             onPress: () => {
               useNavLockStore.getState().lock()
-              router.push(conversationHref(activeConv.id, activeConv.serverId, searchQuery))
+              router.push(conversationHref(activeConv.id, activeConv.serverId, openSearchTerm(searchQuery, activeConv.matches)))
             },
             testID: 'session-action-open',
           },

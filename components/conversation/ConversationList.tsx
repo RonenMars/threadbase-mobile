@@ -30,6 +30,7 @@ import { SwipeableRow } from '@/components/sessions/shared/SwipeableRow'
 import { useConversationSwipe } from '@/hooks/useConversationSwipe'
 import type { MultiConversation } from '@/types/api'
 import { conversationHref } from '@/lib/conversationHref'
+import { openSearchTerm } from '@/components/sessions/shared/MessagePreview'
 import { useTextDirectionStyle } from '@/lib/rtl'
 
 const CONV_SKELETON_KEYS = Array.from({ length: 12 }, (_, i) => `conv-sk-${i}`)
@@ -92,7 +93,7 @@ const ConversationRow = React.memo(function ConversationRow({
       highlight={highlight}
       onPress={() => {
         useNavLockStore.getState().lock()
-        router.push(conversationHref(c.id, c.serverId, highlight))
+        router.push(conversationHref(c.id, c.serverId, openSearchTerm(highlight, c.matches)))
       }}
     />
     </SwipeableRow>

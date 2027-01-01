@@ -30,6 +30,7 @@ import { useQuickAccessStore, buildFavoriteId } from '@/stores/quickAccess'
 import { useViewPrefsStore } from '@/stores/viewPrefs'
 import { conversationTier } from '@/lib/externalSession'
 import { conversationHref } from '@/lib/conversationHref'
+import { openSearchTerm } from '@/components/sessions/shared/MessagePreview'
 
 // Memoized: the Hub root re-renders on every fetch-progress tick; with stable
 // props (query data is a stable ref mid-drain) this skips re-running the whole tree.
@@ -148,7 +149,7 @@ export const TreeSessionsList = React.memo(function TreeSessionsList({
           provider={c.provider}
           onPress={() => {
             useNavLockStore.getState().lock()
-            router.push(conversationHref(c.id, c.serverId, debouncedQuery))
+            router.push(conversationHref(c.id, c.serverId, openSearchTerm(debouncedQuery, c.matches)))
           }}
           onLongPress={() => setActiveConvItem(c)}
         />
@@ -466,7 +467,7 @@ export const TreeSessionsList = React.memo(function TreeSessionsList({
             onOpenSession={() => {
               setActiveConvItem(null)
               useNavLockStore.getState().lock()
-              router.push(conversationHref(activeConvItem.id, activeConvItem.serverId, debouncedQuery))
+              router.push(conversationHref(activeConvItem.id, activeConvItem.serverId, openSearchTerm(debouncedQuery, activeConvItem.matches)))
             }}
             onTogglePin={() => {
               if (isFav) {

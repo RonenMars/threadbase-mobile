@@ -119,6 +119,24 @@ function splitSnippet(snippet: string, highlights: SearchHighlight[] | undefined
 }
 
 /**
+ * The text to open a search result with. The streamer's search-target route and
+ * the in-chat highlight both look for the text literally, so a typo ("recnonect")
+ * that the streamer corrected to "reconnect" must open with the word the row
+ * actually contains. Anything but a single typed word that the row's snippet does
+ * not contain keeps the typed text, so a normal search is untouched.
+ */
+export function openSearchTerm(
+  typed: string | undefined,
+  matches: SearchMatch[] | null | undefined,
+): string | undefined {
+  const query = typed?.trim()
+  if (!typed || !query || /\s/.test(query)) return typed
+  const match = pickMatch(matches)
+  if (match?.field !== 'content' || match.snippet.toLowerCase().includes(query.toLowerCase())) return typed
+  return splitSnippet(match.snippet, match.highlights).find((p) => p.match)?.text.trim() || typed
+}
+
+/**
  * Case-insensitive substring split on the query. Used when the server gave no
  * highlight ranges — an older streamer, or a metadata / `preview` fallback hit.
  */

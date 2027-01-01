@@ -13,8 +13,9 @@ import { useViewPrefsStore } from '@/stores/viewPrefs'
 import i18n from '@/test-utils/i18n-setup'
 import type { MultiConversation, MultiSession } from '@/types/api'
 
+const mockPush = jest.fn()
 jest.mock('expo-router', () => ({
-  useRouter: () => ({ push: jest.fn(), replace: jest.fn(), back: jest.fn() }),
+  useRouter: () => ({ push: mockPush, replace: jest.fn(), back: jest.fn() }),
   useLocalSearchParams: () => ({}),
   useGlobalSearchParams: () => ({}),
   usePathname: () => '/',
@@ -471,5 +472,43 @@ describe('NowList', () => {
       expect(mockSetString).toHaveBeenCalledWith('conv-42')
       expect(queryByTestId('session-action-copy-id')).toBeNull()
     })
+  })
+})
+
+describe('NowList opening a search result', () => {
+  const found = (o: Partial<MultiConversation> = {}) =>
+    conversation({
+      id: 'c1',
+      matches: [{ field: 'content', snippet: 'the reconnect timeout was not cleared', highlights: [{ start: 4, end: 13 }] }],
+      ...o,
+    })
+  const search = (query: string, c: MultiConversation) =>
+    renderList([asConv(c)], 'lastActivity', { searchQuery: query, conversationsFromServer: true })
+
+  beforeEach(() => mockPush.mockClear())
+
+  it('opens a corrected history row with the word the row contains', async () => {
+    const { getByTestId } = await search('recnonect', found())
+    await fireEvent.press(getByTestId('conversation-row-c1'))
+    expect(mockPush).toHaveBeenCalledWith('/conversation/c1?server=server-1&search=reconnect')
+  })
+
+  it('opens a normal history row with the typed text', async () => {
+    const { getByTestId } = await search('reconnect', found())
+    await fireEvent.press(getByTestId('conversation-row-c1'))
+    expect(mockPush).toHaveBeenCalledWith('/conversation/c1?server=server-1&search=reconnect')
+  })
+
+  it('opens a corrected cannot-resume row with the word the row contains', async () => {
+    const { getByTestId } = await search('recnonect', found({ resumable: false, unavailableReason: 'worktree_removed' }))
+    await fireEvent.press(getByTestId('conversation-row-c1'))
+    expect(mockPush).toHaveBeenCalledWith('/conversation/c1?server=server-1&search=reconnect')
+  })
+
+  it('opens a corrected row from the long-press sheet with the found word', async () => {
+    const { getByTestId } = await search('recnonect', found())
+    await fireEvent(getByTestId('conversation-row-c1'), 'longPress')
+    await fireEvent.press(getByTestId('session-action-open'))
+    expect(mockPush).toHaveBeenCalledWith('/conversation/c1?server=server-1&search=reconnect')
   })
 })

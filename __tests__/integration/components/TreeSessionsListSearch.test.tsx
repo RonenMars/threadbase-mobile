@@ -1,5 +1,6 @@
 import React from 'react'
-import { act } from '@testing-library/react-native'
+import { act, fireEvent } from '@testing-library/react-native'
+import { useRouter } from 'expo-router'
 import { TreeSessionsList } from '@/components/sessions/tree/TreeSessionsList'
 import { renderWithI18n } from '@/test-utils/render'
 import i18n from '@/test-utils/i18n-setup'
@@ -64,4 +65,50 @@ it('renders pluralised, translated search section headers', async () => {
   })
   expect(getByText('Conversations · 1 result')).toBeTruthy()
   expect(getByText('Sessions · 2 results')).toBeTruthy()
+})
+
+describe('opening a search result', () => {
+  const mockPush = jest.fn()
+  beforeEach(() => {
+    mockPush.mockClear()
+    jest.mocked(useRouter).mockReturnValue({ push: mockPush } as never)
+  })
+
+  const renderSearch = (query: string, c: MultiConversation) => {
+    mockSearch.mockReturnValue({ data: { conversations: [c] } })
+    return renderWithI18n(
+      <TreeSessionsList
+        sessions={[]}
+        summaries={[]}
+        refreshing={false}
+        onRefresh={() => {}}
+        searchOpen
+        searchQuery={query}
+      />,
+    )
+  }
+
+  const corrected = {
+    ...conversation('c1'),
+    matches: [{ field: 'content', snippet: 'the reconnect timeout was not cleared', highlights: [{ start: 4, end: 13 }] }],
+  } as MultiConversation
+
+  it('opens a corrected result with the word the row contains', async () => {
+    const { getByTestId } = await renderSearch('recnonect', corrected)
+    await fireEvent.press(getByTestId('conversation-row-c1'))
+    expect(mockPush).toHaveBeenCalledWith('/conversation/c1?server=srv-1&search=reconnect')
+  })
+
+  it('opens a normal result with the typed text', async () => {
+    const { getByTestId } = await renderSearch('reconnect', corrected)
+    await fireEvent.press(getByTestId('conversation-row-c1'))
+    expect(mockPush).toHaveBeenCalledWith('/conversation/c1?server=srv-1&search=reconnect')
+  })
+
+  it('opens a corrected result from the long-press sheet with the found word', async () => {
+    const { getByTestId, getByText } = await renderSearch('recnonect', corrected)
+    await fireEvent(getByTestId('conversation-row-c1'), 'longPress')
+    await fireEvent.press(getByText('Open session'))
+    expect(mockPush).toHaveBeenCalledWith('/conversation/c1?server=srv-1&search=reconnect')
+  })
 })

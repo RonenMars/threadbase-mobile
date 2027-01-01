@@ -1,5 +1,6 @@
 import React from 'react'
 import { fireEvent, waitFor } from '@testing-library/react-native'
+import { useRouter } from 'expo-router'
 import { ProjectHubList } from '@/components/sessions/hub/ProjectHubList'
 import type { MultiProjectSummary } from '@/hooks/useProjectSummaries'
 import { renderWithI18n } from '@/test-utils/render'
@@ -7,11 +8,17 @@ import { useServersStore } from '@/stores/servers'
 import { useServerFetchStatusStore } from '@/stores/serverFetchStatus'
 import { seedServerFailure } from '@/test-utils/serverFailure'
 import i18n from '@/test-utils/i18n-setup'
-import type { MultiSession, ServerConfig } from '@/types/api'
+import type { MultiConversation, MultiSession, ServerConfig } from '@/types/api'
 
-jest.mock('@/hooks/useConversations', () => ({
-  useConversationSearch: () => ({ data: undefined }),
+jest.mock('use-debounce', () => ({
+  useDebounce: <T,>(value: T): [T] => [value],
 }))
+
+const mockSearch = jest.fn(() => ({ data: undefined as { conversations: MultiConversation[] } | undefined }))
+jest.mock('@/hooks/useConversations', () => ({
+  useConversationSearch: () => mockSearch(),
+}))
+
 
 jest.mock('@/hooks/useProjectConversations', () => ({
   useProjectConversations: () => ({ conversations: [], isLoading: false }),
@@ -227,5 +234,65 @@ describe('ProjectHubList External turn', () => {
       />,
     )
     await waitFor(() => expect(getByLabelText('External, working')).toBeTruthy())
+  })
+})
+
+describe('ProjectHubList opening a search result', () => {
+  const corrected = {
+    id: 'c1',
+    serverId: 'srv-1',
+    projectPath: '/home/user/app',
+    projectName: 'app',
+    title: 'Socket work',
+    messageCount: 4,
+    lastActivity: new Date(NOW - DAY).toISOString(),
+    matches: [{ field: 'content', snippet: 'the reconnect timeout was not cleared', highlights: [{ start: 4, end: 13 }] }],
+  } as MultiConversation
+
+  const renderSearch = (query: string, conv: MultiConversation) => {
+    mockSearch.mockReturnValue({ data: { conversations: [conv] } })
+    return renderWithI18n(
+      <ProjectHubList
+        sessions={[]}
+        summaries={[]}
+        sortBy="lastActivity"
+        sortOrder="desc"
+        refreshing={false}
+        onRefresh={() => {}}
+        searchOpen
+        searchQuery={query}
+      />,
+    )
+  }
+
+  const mockPush = jest.fn()
+  beforeEach(() => {
+    mockPush.mockClear()
+    jest.mocked(useRouter).mockReturnValue({ push: mockPush } as never)
+  })
+
+  it('opens a corrected result with the word the row contains', async () => {
+    const { getByTestId } = await renderSearch('recnonect', corrected)
+    await fireEvent.press(getByTestId('conversation-row-c1'))
+    expect(mockPush).toHaveBeenCalledWith('/conversation/c1?server=srv-1&search=reconnect')
+  })
+
+  it('opens a normal result with the typed text', async () => {
+    const { getByTestId } = await renderSearch('reconnect', corrected)
+    await fireEvent.press(getByTestId('conversation-row-c1'))
+    expect(mockPush).toHaveBeenCalledWith('/conversation/c1?server=srv-1&search=reconnect')
+  })
+
+  it('keeps the typed text for a row from a streamer that sends no highlights', async () => {
+    const { getByTestId } = await renderSearch('recnonect', { ...corrected, matches: undefined })
+    await fireEvent.press(getByTestId('conversation-row-c1'))
+    expect(mockPush).toHaveBeenCalledWith('/conversation/c1?server=srv-1&search=recnonect')
+  })
+
+  it('opens a corrected result from the long-press sheet with the found word', async () => {
+    const { getByTestId, getByText } = await renderSearch('recnonect', corrected)
+    await fireEvent(getByTestId('conversation-row-c1'), 'longPress')
+    await fireEvent.press(getByText('Open session'))
+    expect(mockPush).toHaveBeenCalledWith('/conversation/c1?server=srv-1&search=reconnect')
   })
 })
