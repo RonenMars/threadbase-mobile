@@ -1,7 +1,7 @@
 import React from 'react'
 import { Keyboard } from 'react-native'
 import { fireEvent, render, waitFor } from '@testing-library/react-native'
-import ProjectsHub from '@/app/index'
+import { ProjectsHub } from '@/app/index'
 import { useServersStore } from '@/stores/servers'
 import { useSettingsStore } from '@/stores/settings'
 import { useViewPrefsStore } from '@/stores/viewPrefs'
