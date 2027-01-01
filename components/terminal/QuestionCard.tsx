@@ -265,8 +265,28 @@ export const QuestionCard = memo(function QuestionCard({ block, onSelect, onSubm
   if (block.form && onSubmitForm) {
     return (
       <View style={[styles.container, large && styles.containerLarge, ghost && styles.ghost]} testID={ghost ? 'question-card-ghost' : 'question-card'}>
-        <QuestionFormCarousel block={block} onSubmit={onSubmitForm} busy={locked} verdict={formVerdict} />
+        {onCancel && !ghost ? (
+          <TouchableOpacity
+            style={styles.closeButton}
+            onPress={onCancel}
+            accessibilityRole="button"
+            accessibilityLabel={t('button.cancel')}
+          >
+            <X size={16} color={theme.text.secondary} />
+          </TouchableOpacity>
+        ) : null}
+        <QuestionFormCarousel block={block} onSubmit={onSubmitForm} busy={locked} verdict={formVerdict} large={large} />
         {ghost ? <Text style={styles.ghostNote}>{t('question.answerSent')}</Text> : null}
+        {onCancel && !ghost ? (
+          <TouchableOpacity
+            style={styles.cancelButton}
+            onPress={onCancel}
+            accessibilityRole="button"
+            accessibilityLabel={t('button.cancel')}
+          >
+            <Text style={styles.cancelText}>{t('button.cancel')}</Text>
+          </TouchableOpacity>
+        ) : null}
       </View>
     )
   }
